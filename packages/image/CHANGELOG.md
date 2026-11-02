@@ -1,5 +1,12 @@
 # @nxgt/image
 
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [[`1f99286`](https://github.com/softistx/nxgt-data/commit/1f99286667ecf6cb91f5bb940788206403ac4d56)]:
+  - @nxgt/s3@0.10.0
+
 ## 0.2.2
 
 ### Patch Changes
