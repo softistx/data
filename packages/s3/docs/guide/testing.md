@@ -101,9 +101,28 @@ In this order:
    `TEST_SEAWEEDFS_VERSION` (4.47);
 4. a download, once, into that cache.
 
-`cacheDir` defaults to `node_modules/.cache/@nxgt/s3/seaweedfs`, under the
-nearest `node_modules` found from `process.cwd()`. Pass `cacheDir` to put it
-elsewhere, and cache that folder in CI so the download happens once.
+`cacheDir` defaults to `$XDG_CACHE_HOME/nxgt/seaweedfs`, else
+`~/.cache/nxgt/seaweedfs`: a per-user folder outside `node_modules`, so a clean
+install keeps the binary and every repository on the machine shares one copy.
+Pass `cacheDir` to put it elsewhere.
+
+### Caching it in CI
+
+A CI checkout starts empty, so cache the folder, keyed on the SeaweedFS
+version (`TEST_SEAWEEDFS_VERSION`, 4.47) and the runner OS. With
+`actions/cache`:
+
+```yaml
+- uses: actions/cache@v4
+  with:
+    path: ~/.cache/nxgt/seaweedfs
+    key: seaweedfs-${{ runner.os }}-${{ runner.arch }}-4.47
+```
+
+Bump the version in the key when `@nxgt/s3` moves `TEST_SEAWEEDFS_VERSION`. If
+the job sets `XDG_CACHE_HOME` or passes `cacheDir`, give `path` that folder.
+Two processes downloading at once is safe: each unpacks into its own folder and
+renames the checked binary into place.
 
 The first run downloads the release archive. Give `beforeAll` a timeout that allows
 it (120 s above), or download ahead of the suite from a script your `test`
