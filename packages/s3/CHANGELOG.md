@@ -1,5 +1,11 @@
 # @nxgt/s3
 
+## 0.10.0
+
+### Minor Changes
+
+- [#335](https://github.com/softistx/nxgt-data/pull/335) [`1f99286`](https://github.com/softistx/nxgt-data/commit/1f99286667ecf6cb91f5bb940788206403ac4d56) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `@nxgt/s3/testing` caches the SeaweedFS binary in a per-user folder by default, `$XDG_CACHE_HOME/nxgt/seaweedfs` else `~/.cache/nxgt/seaweedfs`, instead of `node_modules/.cache/@nxgt/s3/seaweedfs`: a clean install keeps it and repositories share one copy. `cacheDir`, `binary` and `$WEED_BIN` keep their precedence, the checksum check stays, and concurrent first downloads stay safe. The docs show how to cache it in CI with `actions/cache`.
+
 ## 0.9.1
 
 ### Patch Changes
