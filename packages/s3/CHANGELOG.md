@@ -1,5 +1,11 @@
 # @nxgt/s3
 
+## 0.9.1
+
+### Patch Changes
+
+- [#332](https://github.com/softistx/nxgt-data/pull/332) [`4763740`](https://github.com/softistx/nxgt-data/commit/4763740268f51562355568582c625f1d3484c034) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `@nxgt/s3/testing` retries the SeaweedFS download on a transient failure: a network error (also while the archive is read), a 5xx or a 429, four tries with a growing pause. A 404 and a checksum mismatch still fail at once. `download` takes `attempts` and `delay` for the specs.
+
 ## 0.9.0
 
 ### Minor Changes
