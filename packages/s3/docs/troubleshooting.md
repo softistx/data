@@ -609,9 +609,22 @@ own spec rules out for the shipped platforms.
 
 **When:** the first run, downloading SeaweedFS.
 **Why:** GitHub did not serve the asset: the network is down or filtered, a
-rate limit answered, or the release was withdrawn.
+rate limit answered, or the release was withdrawn. A dropped connection
+(including one cut while the archive is read), a 5xx and a 429 are retried
+four times with a growing pause before this error; a 404 and a checksum
+mismatch are not retried.
 **Fix:** retry; in a sandbox without network, download once elsewhere and
 cache `node_modules/.cache/@nxgt/s3/seaweedfs`, or set `$WEED_BIN`.
+
+### `GET https://github.com/seaweedfs/seaweedfs/releases/download/4.47/linux_amd64.tar.gz failed: read ECONNRESET`
+
+**When:** the first run, downloading SeaweedFS.
+**Why:** the connection dropped, while connecting or while the archive was
+read, on all four tries (a 5xx or a 429 on every try ends as `answered 503`
+or `answered 429` instead).
+**Fix:** rerun on a stable connection; behind a flaky proxy or in a sandbox,
+install `weed` and set `$WEED_BIN`, or cache
+`node_modules/.cache/@nxgt/s3/seaweedfs`.
 
 ### `SeaweedFS did not serve S3 on http://127.0.0.1:24561 in 90s (bucket "avatars"). Its log, …/weed.log, says:`
 

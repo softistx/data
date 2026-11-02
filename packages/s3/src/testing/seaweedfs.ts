@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { $, CryptoHasher } from 'bun';
+import { fetchWithRetry } from './fetch-archive';
 
 /** The SeaweedFS release the test server runs: the one place it is pinned. */
 export const TEST_SEAWEEDFS_VERSION = '4.47';
@@ -133,6 +134,10 @@ export interface DownloadDeps {
 	fetch?: typeof fetch;
 	/** The SHA-256 the archive must have. Defaults to the pinned one. */
 	sha256?: string;
+	/** Tries at fetching and reading the archive, the first included. Defaults to 4. */
+	attempts?: number;
+	/** Waits `ms` between two tries. Defaults to a timer; the specs pass a no-op. */
+	delay?: (ms: number) => Promise<void>;
 }
 
 export async function download(
@@ -145,9 +150,7 @@ export async function download(
 		`Downloading SeaweedFS ${TEST_SEAWEEDFS_VERSION} (${asset}) into ${dirname(target)}`,
 		{ code: 'NxgtS3Download' },
 	);
-	const response = await (deps.fetch ?? fetch)(url);
-	if (!response.ok) throw new Error(`GET ${url} answered ${response.status}`);
-	const bytes = new Uint8Array(await response.arrayBuffer());
+	const bytes = await fetchWithRetry(url, deps);
 	verifyArchive(asset, bytes, deps.sha256 ?? TEST_SEAWEEDFS_SHA256[asset]);
 
 	// Unpacked into a directory of this process's own, then renamed: two runs
