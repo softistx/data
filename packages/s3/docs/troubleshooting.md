@@ -609,7 +609,10 @@ own spec rules out for the shipped platforms.
 
 **When:** the first run, downloading SeaweedFS.
 **Why:** GitHub did not serve the asset: the network is down or filtered, a
-rate limit answered, or the release was withdrawn.
+rate limit answered, or the release was withdrawn. A dropped connection
+(including one cut while the archive is read), a 5xx and a 429 are retried
+four times with a growing pause before this error; a 404 and a checksum
+mismatch are not retried.
 **Fix:** retry; in a sandbox without network, download once elsewhere and
 cache `node_modules/.cache/@nxgt/s3/seaweedfs`, or set `$WEED_BIN`.
 

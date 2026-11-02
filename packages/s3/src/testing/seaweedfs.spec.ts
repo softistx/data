@@ -130,6 +130,114 @@ describe('the download', () => {
 		}
 	});
 
+	/** A fetch that plays `steps` in order; a function step throws or builds the response. */
+	const scripted = (steps: Array<() => Response>) => {
+		let calls = 0;
+		const fn = (async () => {
+			const step = steps[Math.min(calls, steps.length - 1)];
+			calls += 1;
+			return step!();
+		}) as unknown as typeof fetch;
+		return { fn, calls: () => calls };
+	};
+	const reset = () => {
+		const error = new Error('read ECONNRESET') as Error & { code: string };
+		error.code = 'ECONNRESET';
+		return error;
+	};
+	const resetBody = () =>
+		new Response(
+			new ReadableStream({
+				start(controller) {
+					controller.error(reset());
+				},
+			}),
+		);
+
+	test('retries a network error, a reset while reading the body, a 5xx and a 429', async () => {
+		const { bytes, sha256 } = await archiveOf('#!/bin/sh\necho version\n');
+		const cache = await mkdtemp(join(tmpdir(), 'weed-dl-'));
+		try {
+			const target = join(cache, 'v', 'weed');
+			const delays: number[] = [];
+			const source = scripted([
+				() => {
+					throw reset();
+				},
+				resetBody,
+				() => new Response('busy', { status: 503 }),
+				() => new Response('slow down', { status: 429 }),
+				() => new Response(Buffer.from(bytes)),
+			]);
+			await download('linux_amd64.tar.gz', target, {
+				fetch: source.fn,
+				sha256,
+				attempts: 5,
+				delay: async (ms) => {
+					delays.push(ms);
+				},
+			});
+			expect(source.calls()).toBe(5);
+			expect(delays).toHaveLength(4);
+			expect(await Bun.file(target).text()).toContain('echo version');
+		} finally {
+			await rm(cache, { recursive: true, force: true });
+		}
+	});
+
+	test('gives up with the last error once the attempts are spent', async () => {
+		const cache = await mkdtemp(join(tmpdir(), 'weed-dl-'));
+		try {
+			const source = scripted([
+				() => {
+					throw reset();
+				},
+			]);
+			const message = await rejectionMessage(
+				download('linux_amd64.tar.gz', join(cache, 'v', 'weed'), {
+					fetch: source.fn,
+					attempts: 3,
+					delay: async () => {},
+				}),
+			);
+			expect(message).toContain('ECONNRESET');
+			expect(source.calls()).toBe(3);
+		} finally {
+			await rm(cache, { recursive: true, force: true });
+		}
+	});
+
+	test('does not retry a 404 nor an archive that does not match', async () => {
+		const { bytes } = await archiveOf('#!/bin/sh\n');
+		const cache = await mkdtemp(join(tmpdir(), 'weed-dl-'));
+		try {
+			const missing = scripted([() => new Response('', { status: 404 })]);
+			expect(
+				await rejectionMessage(
+					download('linux_amd64.tar.gz', join(cache, 'a', 'weed'), {
+						fetch: missing.fn,
+						delay: async () => {},
+					}),
+				),
+			).toContain('answered 404');
+			expect(missing.calls()).toBe(1);
+
+			const wrong = scripted([() => new Response(Buffer.from(bytes))]);
+			expect(
+				await rejectionMessage(
+					download('linux_amd64.tar.gz', join(cache, 'b', 'weed'), {
+						fetch: wrong.fn,
+						sha256: '0'.repeat(64),
+						delay: async () => {},
+					}),
+				),
+			).toContain('refusing to run it');
+			expect(wrong.calls()).toBe(1);
+		} finally {
+			await rm(cache, { recursive: true, force: true });
+		}
+	});
+
 	test('refuses an archive that does not match, and caches nothing', async () => {
 		const { bytes } = await archiveOf('#!/bin/sh\n');
 		const cache = await mkdtemp(join(tmpdir(), 'weed-dl-'));
