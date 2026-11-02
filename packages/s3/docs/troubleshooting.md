@@ -614,7 +614,7 @@ rate limit answered, or the release was withdrawn. A dropped connection
 four times with a growing pause before this error; a 404 and a checksum
 mismatch are not retried.
 **Fix:** retry; in a sandbox without network, download once elsewhere and
-cache `node_modules/.cache/@nxgt/s3/seaweedfs`, or set `$WEED_BIN`.
+cache `~/.cache/nxgt/seaweedfs` (or `$XDG_CACHE_HOME/nxgt/seaweedfs`), or set `$WEED_BIN`.
 
 ### `GET https://github.com/seaweedfs/seaweedfs/releases/download/4.47/linux_amd64.tar.gz failed: read ECONNRESET`
 
@@ -624,7 +624,7 @@ read, on all four tries (a 5xx or a 429 on every try ends as `answered 503`
 or `answered 429` instead).
 **Fix:** rerun on a stable connection; behind a flaky proxy or in a sandbox,
 install `weed` and set `$WEED_BIN`, or cache
-`node_modules/.cache/@nxgt/s3/seaweedfs`.
+`~/.cache/nxgt/seaweedfs` (or `$XDG_CACHE_HOME/nxgt/seaweedfs`).
 
 ### `SeaweedFS did not serve S3 on http://127.0.0.1:24561 in 90s (bucket "avatars"). Its log, …/weed.log, says:`
 

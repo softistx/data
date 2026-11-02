@@ -92,9 +92,10 @@ test('stores an avatar', async () => {
   downloaded.
 - `startTestS3(options?: TestS3Options)` — `{ binary?, cacheDir? }`: `binary`
   wins over `$WEED_BIN`, which wins over the cache. `cacheDir` defaults to
-  `node_modules/.cache/@nxgt/s3/seaweedfs`, under the nearest `node_modules`
-  from the working directory; the binary lives in `<cacheDir>/<version>/weed`
-  (`TEST_SEAWEEDFS_VERSION`). Cache that folder in CI.
+  `$XDG_CACHE_HOME/nxgt/seaweedfs`, else `~/.cache/nxgt/seaweedfs`, outside
+  `node_modules`; the binary lives in `<cacheDir>/<version>/weed`
+  (`TEST_SEAWEEDFS_VERSION`). In CI, give `actions/cache` that folder with a key
+  on the version (see `docs/guide/testing.md`).
 - It resolves to `{ endpoint, accessKeyId, secretAccessKey, region, options,
   createBucket(name, { timeoutMs }?), reset(bucket, { timeoutMs }?), stop() }`.
   `timeoutMs` makes a stuck server fail with `S3Error` `TIMEOUT` instead of

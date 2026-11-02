@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rejectionMessage } from '../../test/rejection';
@@ -59,18 +59,19 @@ describe('the SeaweedFS asset', () => {
 });
 
 describe('the cache', () => {
-	test('defaults to node_modules/.cache/@nxgt/s3/seaweedfs under the nearest node_modules', async () => {
-		const dir = await mkdtemp(join(tmpdir(), 'weed-cache-'));
-		try {
-			await mkdir(join(dir, 'node_modules'));
-			await mkdir(join(dir, 'a', 'b'), { recursive: true });
-			expect(defaultCacheDir(join(dir, 'a', 'b'))).toEndWith(
-				'/node_modules/.cache/@nxgt/s3/seaweedfs',
-			);
-			expect(defaultCacheDir(join(dir, 'a', 'b'))).toStartWith(dir);
-		} finally {
-			await rm(dir, { recursive: true, force: true });
-		}
+	test('defaults to ~/.cache/nxgt/seaweedfs, outside node_modules', () => {
+		expect(defaultCacheDir({}, '/home/u')).toBe(
+			'/home/u/.cache/nxgt/seaweedfs',
+		);
+	});
+
+	test('honours an absolute XDG_CACHE_HOME and ignores a relative one', () => {
+		expect(defaultCacheDir({ XDG_CACHE_HOME: '/x/cache' }, '/home/u')).toBe(
+			'/x/cache/nxgt/seaweedfs',
+		);
+		expect(defaultCacheDir({ XDG_CACHE_HOME: 'rel' }, '/home/u')).toBe(
+			'/home/u/.cache/nxgt/seaweedfs',
+		);
 	});
 
 	test('finds a binary already in cacheDir, downloading nothing', async () => {

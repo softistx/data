@@ -12,9 +12,9 @@
  * below. A download that does not match is refused and never cached.
  */
 
-import { existsSync } from 'node:fs';
 import { chmod, mkdir, rename, rm } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, join } from 'node:path';
 import { $, CryptoHasher } from 'bun';
 import { fetchWithRetry } from './fetch-archive';
 
@@ -56,8 +56,7 @@ export interface SeaweedfsOptions {
 	binary?: string;
 	/**
 	 * Where the download is cached; the binary lives in `<cacheDir>/<version>/weed`.
-	 * Defaults to `node_modules/.cache/@nxgt/s3/seaweedfs`, found from the
-	 * working directory.
+	 * Defaults to `$XDG_CACHE_HOME/nxgt/seaweedfs`, else `~/.cache/nxgt/seaweedfs`.
 	 */
 	cacheDir?: string;
 }
@@ -114,19 +113,19 @@ export function verifyArchive(
 	}
 }
 
-/** `node_modules/.cache/@nxgt/s3/seaweedfs` under the nearest `node_modules`. */
-export function defaultCacheDir(cwd = process.cwd()): string {
-	let dir = resolve(cwd);
-	for (;;) {
-		if (existsSync(join(dir, 'node_modules'))) break;
-		const parent = dirname(dir);
-		if (parent === dir) {
-			dir = resolve(cwd);
-			break;
-		}
-		dir = parent;
-	}
-	return join(dir, 'node_modules', '.cache', '@nxgt', 's3', 'seaweedfs');
+/**
+ * `$XDG_CACHE_HOME/nxgt/seaweedfs`, else `~/.cache/nxgt/seaweedfs`: a per-user
+ * folder outside `node_modules`, so a clean install keeps the binary and every
+ * repository on the machine shares one copy. A relative `$XDG_CACHE_HOME` is
+ * ignored, as the XDG specification says.
+ */
+export function defaultCacheDir(
+	env: Record<string, string | undefined> = process.env,
+	home: string = homedir(),
+): string {
+	const xdg = env['XDG_CACHE_HOME'];
+	const base = xdg && isAbsolute(xdg) ? xdg : join(home, '.cache');
+	return join(base, 'nxgt', 'seaweedfs');
 }
 
 /** What `download` takes from outside; the specs replace both. */
