@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, rename, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { $, CryptoHasher } from 'bun';
+import { fetchWithRetry } from './fetch-archive';
 
 /** The SeaweedFS release the test server runs: the one place it is pinned. */
 export const TEST_SEAWEEDFS_VERSION = '4.47';
@@ -137,54 +138,6 @@ export interface DownloadDeps {
 	attempts?: number;
 	/** Waits `ms` between two tries. Defaults to a timer; the specs pass a no-op. */
 	delay?: (ms: number) => Promise<void>;
-}
-
-/** A failure worth another try: the error carries no `status` (network), or a 5xx or 429. */
-class TransientDownloadError extends Error {}
-
-async function fetchArchive(
-	url: string,
-	fetcher: typeof fetch,
-): Promise<Uint8Array> {
-	let response: Response;
-	let bytes: Uint8Array | undefined;
-	try {
-		response = await fetcher(url);
-		if (response.ok) bytes = new Uint8Array(await response.arrayBuffer());
-	} catch (cause) {
-		throw new TransientDownloadError(
-			`GET ${url} failed: ${cause instanceof Error ? cause.message : String(cause)}`,
-			{ cause },
-		);
-	}
-	if (!response.ok || !bytes) {
-		const message = `GET ${url} answered ${response.status}`;
-		if (response.status >= 500 || response.status === 429) {
-			throw new TransientDownloadError(message);
-		}
-		throw new Error(message);
-	}
-	return bytes;
-}
-
-/** Fetches and reads the whole archive, retrying transient failures with a growing pause. */
-async function fetchWithRetry(
-	url: string,
-	deps: DownloadDeps,
-): Promise<Uint8Array> {
-	const attempts = Math.max(1, deps.attempts ?? 4);
-	const delay =
-		deps.delay ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-	for (let attempt = 1; ; attempt++) {
-		try {
-			return await fetchArchive(url, deps.fetch ?? fetch);
-		} catch (error) {
-			if (!(error instanceof TransientDownloadError) || attempt >= attempts) {
-				throw error;
-			}
-			await delay(500 * 2 ** (attempt - 1));
-		}
-	}
 }
 
 export async function download(
