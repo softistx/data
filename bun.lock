@@ -208,7 +208,7 @@
     },
     "packages/s3": {
       "name": "@nxgt/s3",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "devDependencies": {
         "@types/bun": "^1.4.4",
       },
