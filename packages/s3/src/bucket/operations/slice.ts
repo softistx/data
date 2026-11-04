@@ -26,8 +26,12 @@ function checkRange<P>(
 }
 
 const streamOf = (bytes: Uint8Array): ReadableStream<Uint8Array> =>
-	new Response(bytes as BodyInit).body ??
-	new ReadableStream({ start: (c) => c.close() });
+	new ReadableStream({
+		start(controller) {
+			if (bytes.length > 0) controller.enqueue(bytes);
+			controller.close();
+		},
+	});
 
 /**
  * Bun's lazy stream fails on first read when the object is missing, so the
