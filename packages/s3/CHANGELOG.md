@@ -1,5 +1,13 @@
 # @nxgt/s3
 
+## 0.11.0
+
+### Minor Changes
+
+- [#338](https://github.com/softistx/nxgt-data/pull/338) [`77b0e74`](https://github.com/softistx/nxgt-data/commit/77b0e745b50f9b6a8c73b3916fd96b5c1d3345c2) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `BoundBucket.list` takes `startAfter` (ListObjectsV2 `start-after`): `bucket.list({ prefix: 'items/', startAfter: 'items/0042' })` returns the keys after that key, on both the Bun path and the signed path used under a `timeoutMs`, so a consumer resuming from a known key no longer needs the raw client outside the deadline.
+
+- [#341](https://github.com/softistx/nxgt-data/pull/341) [`f2ee0d4`](https://github.com/softistx/nxgt-data/commit/f2ee0d47727a1033de252e954fbb4a62c9d86d8a) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `BoundBucket.slice(params, { start, end }, options?)`, a ranged read that honours `timeoutMs`. It streams exactly bytes `[start, end)` (end exclusive): over a signed `fetch` with an HTTP `Range` header under a deadline, through Bun's `S3File` slice without one. A missing object is `undefined`, an `end` past the object is cut, a `start` at or past it gives an empty stream, and a bad range is a `WRONG_OPTION`. Fixes [#339](https://github.com/softistx/nxgt-data/issues/339).
+
 ## 0.10.0
 
 ### Minor Changes
