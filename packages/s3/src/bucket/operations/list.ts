@@ -11,6 +11,7 @@ type ListOptions = {
 	prefix?: string;
 	limit?: number;
 	cursor?: string | null;
+	startAfter?: string;
 } & CallOptions;
 
 /** One page of the bucket, in this repository's cursor shape. */
@@ -27,6 +28,8 @@ export async function listObjects<P>(
 	if (options.prefix !== undefined) query['prefix'] = options.prefix;
 	if (options.limit !== undefined) query['max-keys'] = String(options.limit);
 	if (options.cursor != null) query['continuation-token'] = options.cursor;
+	if (options.startAfter !== undefined)
+		query['start-after'] = options.startAfter;
 	const url = signedBucketGet(signerOf(context, 'list'), query);
 	return withDeadline(context, '', 'list', timeoutMs, async (signal) =>
 		pageOf(parseListing(await getListing(context, url, signal))),
@@ -41,6 +44,7 @@ async function viaBun<P>(
 	if (options.prefix !== undefined) request.prefix = options.prefix;
 	if (options.limit !== undefined) request.maxKeys = options.limit;
 	if (options.cursor != null) request.continuationToken = options.cursor;
+	if (options.startAfter !== undefined) request.startAfter = options.startAfter;
 	const answer = await context.client.list(request);
 	const contents: NonNullable<S3ListObjectsResponse['contents']> =
 		answer.contents ?? [];

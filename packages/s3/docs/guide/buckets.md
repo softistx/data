@@ -77,6 +77,7 @@ interface BoundBucket<P> {
 		prefix?: string;
 		limit?: number;
 		cursor?: string | null;
+		startAfter?: string;
 	}): Promise<ObjectPage>;
 	presignGet(params: P, options?: PresignGetOptions): string;
 	presignPut(params: P, options?: PresignOptions): string;

@@ -42,6 +42,7 @@ list(
 		prefix?: string;
 		limit?: number;
 		cursor?: string | null;
+		startAfter?: string;
 	} & CallOptions,
 ): Promise<ObjectPage>;
 
@@ -137,7 +138,7 @@ path sends a plain request there, without the signed query, and Bun's sends no
 
 ### `list` and `put` under a deadline
 
-`list({ prefix, limit, cursor, timeoutMs })` rejects with `list on "reports":
+`list({ prefix, limit, cursor, startAfter, timeoutMs })` rejects with `list on "reports":
 no answer in 5000ms`. Bun cannot presign a bucket-level request, so the
 listing signs its own ListObjectsV2 GET (SigV4, in the query, with the
 credentials Bun's signer holds) and sends it with `fetch`; the XML answer is
@@ -203,6 +204,19 @@ nothing under it gives an empty page rather than nothing:
 
 ```ts
 await store.list({ prefix: 'nothing-here/' }); // { items: [], nextCursor: null }
+```
+
+`startAfter` lists only the keys after a key you already know (ListObjectsV2
+`start-after`), for example to resume a sweep after the last key handled. It
+goes through the same paths as the rest, so a `timeoutMs` bounds it too, and
+`nextCursor` pages on from there:
+
+```ts
+const page = await store.list({
+	prefix: 'items/',
+	startAfter: 'items/0042',
+	timeoutMs: 5000,
+});
 ```
 
 `list` is the bucket's, not an object's, so it takes no key parameters — and

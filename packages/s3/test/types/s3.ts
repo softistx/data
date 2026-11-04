@@ -230,6 +230,9 @@ bindBucket(avatars, { timeoutMs: '5000' });
 // A write and a listing wait on the service too.
 store.put({ userId: 'u1' }, 'body', { type: 'image/png', timeoutMs: 5000 });
 void store.list({ prefix: 'u', limit: 10, timeoutMs: 5000 });
+void store.list({ prefix: 'u', startAfter: 'u/0042', timeoutMs: 5000 });
+// @ts-expect-error startAfter is a key
+void store.list({ startAfter: 42 });
 // @ts-expect-error `timeoutMs` is a number on a write
 store.put({ userId: 'u1' }, 'body', { timeoutMs: '5000' });
 // @ts-expect-error and on a listing

@@ -206,7 +206,7 @@ const store = bindBucket(avatars, {
 | `exists(params, { timeoutMs }?)` | |
 | `stat(params, { timeoutMs }?)` | Bun's `S3Stats` — `size`, `lastModified`, `etag`, `type` — or `undefined`. Note `etag`, lower case: that is Bun's field. A listing's `StoredObject` says `eTag` |
 | `delete(params, { timeoutMs }?)` | |
-| `list({ prefix, limit, cursor, timeoutMs }?)` | one `ObjectPage` |
+| `list({ prefix, limit, cursor, startAfter, timeoutMs }?)` | one `ObjectPage`; `startAfter: 'items/0042'` lists only the keys after that one |
 | `presignGet(params, { expiresIn, acl, contentDisposition })` | a signed URL that reads it. `contentDisposition` makes the service serve it as that download, a filename included — see below |
 | `presignPut(params, { expiresIn, acl })` | a signed URL that writes it. It takes no `type` — see the Traps |
 | `presignPost(params, { expiresIn, maxSize, minSize, type, acl, contentDisposition })` | `{ url, fields }`, the form a browser posts to upload it. The **service** holds the upload to a size range and a content type — see below |
