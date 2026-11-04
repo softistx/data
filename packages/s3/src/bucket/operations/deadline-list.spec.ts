@@ -70,6 +70,32 @@ describe('a list under a deadline gives the page a list without one gives', () =
 		expect(new Set(keys).size).toBe(8);
 	});
 
+	test('startAfter lists the keys after it, with and without a deadline', async () => {
+		const bucket = await fill();
+		const plain = bindBucket(uploads, servers.s3.options);
+		const all = (await plain.list()).items.map((item) => item.key);
+		expect(all.length).toBe(8);
+		// The service's own order (SeaweedFS lists a folder apart), not a JS sort.
+		for (const at of [0, 3, 7]) {
+			const startAfter = all[at] as string;
+			const expected = all.slice(at + 1);
+			const timed = await bucket.list({ startAfter, ...limit });
+			const untimed = await bucket.list({ startAfter });
+			expect(timed.items.map((item) => item.key)).toEqual(expected);
+			expect(timed).toEqual(untimed);
+		}
+		// With a prefix, a limit and the next page by cursor.
+		const first = await bucket.list({
+			prefix: 'a',
+			startAfter: 'a b/1',
+			limit: 2,
+			...limit,
+		});
+		expect(first.items.length).toBe(2);
+		expect(first.items[0]?.key).toBe('a b/2');
+		expect(first.nextCursor).not.toBeNull();
+	});
+
 	test('a service refusal is Bun’s own kind of error', async () => {
 		const bucket = bindBucket(uploads, {
 			...servers.s3.options,

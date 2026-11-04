@@ -101,12 +101,17 @@ export interface BoundBucket<P> {
 	stat(params: P, options?: CallOptions): Promise<S3Stats | undefined>;
 	/** Removes it. S3 does not say whether anything was there, and nor does this. */
 	delete(params: P, options?: CallOptions): Promise<void>;
-	/** One page of the bucket, in this repository's cursor shape. */
+	/**
+	 * One page of the bucket, in this repository's cursor shape. `startAfter`
+	 * lists only the keys after that key (ListObjectsV2 `start-after`), to
+	 * resume from a key already known; later pages follow by `cursor`.
+	 */
 	list(
 		options?: {
 			prefix?: string;
 			limit?: number;
 			cursor?: string | null;
+			startAfter?: string;
 		} & CallOptions,
 	): Promise<ObjectPage>;
 	/**
