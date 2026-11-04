@@ -146,6 +146,31 @@ export async function getObject<P>(
 	throw error;
 }
 
+/**
+ * GET with a `Range` header: bytes [start, end) as a plain request header
+ * (not signed, which the service accepts). `undefined` when there is no such
+ * object. A start at or past the object's end (S3 answers 416) is empty, and
+ * an end past it is cut by the service. A service that ignores `Range` and
+ * answers 200 with the whole object is cut here.
+ */
+export async function getRange<P>(
+	context: BucketContext<P>,
+	key: string,
+	range: { start: number; end: number },
+	signal: AbortSignal,
+): Promise<Uint8Array | undefined> {
+	const response = await send(context, key, 'GET', signal, {
+		headers: { Range: `bytes=${range.start}-${range.end - 1}` },
+	});
+	if (response.status === 206) return response.body;
+	if (response.status === 200)
+		return response.body.slice(range.start, range.end);
+	if (response.status === 416) return new Uint8Array();
+	const error = failure(response, key);
+	if ((error as { code?: string }).code === 'NoSuchKey') return undefined;
+	throw error;
+}
+
 /** DELETE: S3 answers the same for an object that was not there. */
 export async function removeObject<P>(
 	context: BucketContext<P>,

@@ -19,10 +19,12 @@ import {
 	readText,
 	statObject,
 } from './operations/reads';
+import { sliceObject } from './operations/slice';
 import { deleteObject, putObject } from './operations/writes';
 import { shapeOf } from './shape';
 import type {
 	BucketDefinition,
+	ByteRange,
 	CallOptions,
 	ObjectPage,
 	PutBody,
@@ -31,7 +33,7 @@ import type {
 
 /**
  * Bun's own `S3Options` without `bucket`, plus the bucket's default
- * `timeoutMs` for `put`, `bytes`, `text`, `exists`, `stat`, `delete` and
+ * `timeoutMs` for `put`, `bytes`, `slice`, `text`, `exists`, `stat`, `delete` and
  * `list`. A call's own `timeoutMs` wins. It never reaches the `S3Client`.
  * It bounds a whole `put`, an upload included: give a large one its own.
  */
@@ -94,6 +96,24 @@ export interface BoundBucket<P> {
 	): Promise<void>;
 	/** The bytes, or `undefined` when there is no such object. */
 	bytes(params: P, options?: CallOptions): Promise<Uint8Array | undefined>;
+	/**
+	 * A stream of exactly bytes `[start, end)` of the object (`end` exclusive,
+	 * like `Blob.slice`), or `undefined` when there is no such object.
+	 *
+	 * An `end` past the object is cut at its end, and a `start` at or past it
+	 * gives an empty stream, as does `start === end`. A range that is not two
+	 * whole numbers with `0 <= start <= end` is a `WRONG_OPTION`.
+	 *
+	 * With a deadline (`timeoutMs`, or the bucket's) it is a signed `fetch`
+	 * with an HTTP `Range` header, so a stalled service rejects with `TIMEOUT`;
+	 * the range is then **read into memory** inside the deadline and the
+	 * stream replays it. Without one it is Bun's `file.slice(start, end)`.
+	 */
+	slice(
+		params: P,
+		range: ByteRange,
+		options?: CallOptions,
+	): Promise<ReadableStream<Uint8Array> | undefined>;
 	/** The body as text, or `undefined` when there is no such object. */
 	text(params: P, options?: CallOptions): Promise<string | undefined>;
 	exists(params: P, options?: CallOptions): Promise<boolean>;
@@ -202,6 +222,8 @@ export function bindBucket<P>(
 		put: (params, body, putOptions) =>
 			putObject(context, params, body, putOptions),
 		bytes: (params, callOptions) => readBytes(context, params, callOptions),
+		slice: (params, range, callOptions) =>
+			sliceObject(context, params, range, callOptions),
 		text: (params, callOptions) => readText(context, params, callOptions),
 		exists: (params, callOptions) => objectExists(context, params, callOptions),
 		stat: (params, callOptions) => statObject(context, params, callOptions),

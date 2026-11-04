@@ -670,7 +670,7 @@ and fifty random blocks between 20000 and 30000 all had one taken.
 ### `timeoutMs is a whole number of milliseconds, 1 or more; got a fraction (stat on "avatars")`
 
 **When:** a `timeoutMs` that is zero, negative, a fraction, `NaN` or not a
-number, on `stat`, `exists`, `bytes`, `text` or `delete`. `code:
+number, on `stat`, `exists`, `bytes`, `slice`, `text` or `delete`. `code:
 'WRONG_OPTION'`, thrown before anything is sent. On `bindBucket` the same
 mistake is wiring, not a request: a bare `TypeError` reading `bindBucket on
 "avatars": timeoutMs is a whole number of milliseconds, 1 or more; got …`.
@@ -696,7 +696,7 @@ the entry above.
 ### `stat on "avatars": no answer in 5000ms`
 
 **When:** a call with a `timeoutMs` — its own or the bucket's — got no answer
-in time. The message starts with the call: `put`, `stat`, `exists`, `bytes`,
+in time. The message starts with the call: `put`, `stat`, `exists`, `bytes`, `slice`,
 `text`, `delete` or `list` (`put on "avatars": no answer in 5000ms`).
 `code: 'TIMEOUT'`; the message names the call and the bucket, and the `key` is
 on the error (empty for a `list`, which is about no one key).
@@ -755,7 +755,7 @@ try {
 }
 ```
 
-`bytes`, `text` and `stat` are the exception: they turn S3's own `NoSuchKey`
+`bytes`, `slice`, `text` and `stat` are the exception: they turn S3's own `NoSuchKey`
 into `undefined`, so `undefined` means "no such object" and nothing else.
 Every other failure comes back as the error it is.
 

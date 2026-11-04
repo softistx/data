@@ -31,7 +31,17 @@ interface CallOptions {
 	timeoutMs?: number | undefined;
 }
 
+interface ByteRange {
+	start: number; // first byte read
+	end: number; // first byte NOT read
+}
+
 bytes(params: P, options?: CallOptions): Promise<Uint8Array | undefined>;
+slice(
+	params: P,
+	range: ByteRange,
+	options?: CallOptions,
+): Promise<ReadableStream<Uint8Array> | undefined>;
 text(params: P, options?: CallOptions): Promise<string | undefined>;
 stat(params: P, options?: CallOptions): Promise<S3Stats | undefined>;
 exists(params: P, options?: CallOptions): Promise<boolean>;
@@ -59,10 +69,34 @@ interface StoredObject {
 }
 ```
 
+## A byte range with `slice`
+
+```ts
+// bytes 100..199: 100 bytes. `end` is exclusive, like Blob.slice.
+const part = await store.slice('big', { start: 100, end: 200 }, { timeoutMs: 5000 });
+if (part === undefined) throw new Error('no such object');
+const bytes = new Uint8Array(await new Response(part).arrayBuffer());
+```
+
+- **`end` is exclusive**: the stream holds exactly bytes `[start, end)`.
+  `start` and `end` are whole numbers with `0 <= start <= end`, else a
+  `WRONG_OPTION` before anything is sent.
+- **Past the end**: an `end` beyond the object is cut at the object's last
+  byte; a `start` at or past its end gives an **empty stream**, as does
+  `start === end`. It never throws for that.
+- **A missing object** is `undefined`, as for `bytes`.
+- **With a deadline** (`timeoutMs`, or the bucket's) it goes over `fetch` on a
+  signed URL with an HTTP `Range` header, and a stalled service rejects with
+  `TIMEOUT` (`slice on "reports": no answer in 5000ms`). The range is read
+  **into memory** inside the deadline and the stream replays it, so keep
+  ranges modest. Without a deadline it is Bun's `file.slice(start, end)`,
+  streamed as it arrives.
+
 ## `undefined` means "no such object", and nothing else
 
 ```ts
 await store.bytes('nobody'); // undefined
+await store.slice('nobody', { start: 0, end: 10 }); // undefined
 await store.text('nobody');  // undefined
 await store.stat('nobody');  // undefined
 await store.exists('nobody'); // false
@@ -111,7 +145,7 @@ try {
 }
 ```
 
-`stat`, `exists`, `bytes`, `text`, `delete`, `list` and `put` take
+`stat`, `exists`, `bytes`, `slice`, `text`, `delete`, `list` and `put` take
 `{ timeoutMs }`: whole milliseconds, 1 or more. No answer in time rejects with an `S3Error` coded
 `TIMEOUT`, and the request is aborted. Bind a default for the whole bucket
 with `bindBucket(definition, { ...credentials, timeoutMs })`; a call's own
