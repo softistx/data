@@ -161,7 +161,7 @@ environment variables. Each bound bucket holds an `S3Client` of its own: S3 is
 stateless HTTP, so there is no connection to share and nothing to close.
 
 `options` also takes `timeoutMs`, the bucket's default deadline for `put`,
-`stat`, `exists`, `bytes`, `text`, `delete` and `list`; a call's own
+`stat`, `exists`, `bytes`, `slice`, `text`, `delete` and `list`; a call's own
 `{ timeoutMs }` wins. It is not passed to the `S3Client`. A bad value is a
 `WRONG_OPTION` from `bindBucket` itself.
 
@@ -202,6 +202,7 @@ const store = bindBucket(avatars, {
 | `file(params)` | Bun's lazy `S3File`: `.stream()`, `.slice()`, `.writer()` |
 | `put(params, body, options?)` | writes it, once the content type and size have accepted it. See `PutOptions` below; `options` also takes `timeoutMs` |
 | `bytes(params, { timeoutMs }?)` | the bytes, or `undefined` when there is no such object |
+| `slice(params, { start, end }, { timeoutMs }?)` | a `ReadableStream` of exactly bytes `[start, end)` — **end exclusive**, like `Blob.slice` — or `undefined` when there is no such object. An `end` past the object is cut at its end; a `start` at or past it, or `start === end`, gives an empty stream. Under a deadline it is a signed `fetch` with an HTTP `Range` header, read into memory inside the deadline; without one it is Bun's `file.slice().stream()` |
 | `text(params, { timeoutMs }?)` | the body as text, or `undefined` |
 | `exists(params, { timeoutMs }?)` | |
 | `stat(params, { timeoutMs }?)` | Bun's `S3Stats` — `size`, `lastModified`, `etag`, `type` — or `undefined`. Note `etag`, lower case: that is Bun's field. A listing's `StoredObject` says `eTag` |
@@ -331,8 +332,10 @@ it carries.
 | --- | --- |
 | `BucketDefinition<P>` | what `defineBucket` takes and gives back |
 | `BoundBucket<P>` | what `bindBucket` gives back |
-| `CallOptions` | `{ timeoutMs?: number \| undefined }`, the optional second argument of `stat`, `exists`, `bytes`, `text` and `delete`, and a part of `put`'s and `list`'s options |
+| `CallOptions` | `{ timeoutMs?: number \| undefined }`, the optional second argument of `stat`, `exists`, `bytes`, `text` and `delete` (the third of `slice`), and a part of `put`'s and `list`'s options |
 | `BindOptions` | what `bindBucket` takes: Bun's `S3Options` without `bucket`, plus `timeoutMs` and `publicEndpoint` |
+| `ByteRange` | `{ start, end }`, end exclusive, the range `slice` reads |
+| `ByteRange` | `{ start: number; end: number }`, end exclusive: the range `slice` reads |
 | `ObjectPage` | `{ items: StoredObject[]; nextCursor: string \| null }` |
 | `StoredObject` | `{ key: string; size: number \| undefined; lastModified: Date \| undefined; eTag: string \| undefined }` — S3 does not promise the last three, so they are optional here |
 | `PresignOptions` | `{ expiresIn?: number \| undefined; acl?: … }` — what `presignPut` takes |
@@ -372,8 +375,8 @@ if (error instanceof S3Error && error.code === 'TOO_LARGE') {
 | `WRONG_TYPE` | the body's content type is not one this bucket accepts — or the write named none and the bucket names some. From `presignPost` too, and for a `{ startsWith }` on a bucket that names its types |
 | `TOO_LARGE` | the body is bigger than `maxSize` |
 | `UNMEASURABLE` | `maxSize` is set and the body's size cannot be known before sending |
-| `TIMEOUT` | a call with a `timeoutMs` (its own, or the bucket's) got no answer in time: `stat on "avatars": no answer in 5000ms`. The request is aborted, but it was **sent**: a `delete` may still have happened. On `put`, `stat`, `exists`, `bytes`, `text`, `delete` and `list`: a `put` may have stored the object all the same |
-| `WRONG_OPTION` | an option's own value is not one the service accepts: `acl` or `storageClass` on a write, `acl` or `expiresIn` on a presigned URL, and a `contentDisposition` that is not a non-empty string of printable ASCII on a write, a `presignGet` or a `presignPost`. On `presignPost`, also a `maxSize` or `minSize` that is not a whole number of bytes, a `maxSize` above the bucket's own or missing on a bucket without one, a `minSize` above the `maxSize`, and a `type` that is neither a string nor `{ startsWith }`. A `timeoutMs` that is not a whole number of milliseconds, 1 or more, on any call that takes one (`bindBucket` throws a bare `TypeError` for its default) |
+| `TIMEOUT` | a call with a `timeoutMs` (its own, or the bucket's) got no answer in time: `stat on "avatars": no answer in 5000ms`. The request is aborted, but it was **sent**: a `delete` may still have happened. On `put`, `stat`, `exists`, `bytes`, `slice`, `text`, `delete` and `list`: a `put` may have stored the object all the same |
+| `WRONG_OPTION` | an option's own value is not one the service accepts: a `slice` range that is not whole numbers with `0 <= start <= end`, `acl` or `storageClass` on a write, `acl` or `expiresIn` on a presigned URL, and a `contentDisposition` that is not a non-empty string of printable ASCII on a write, a `presignGet` or a `presignPost`. On `presignPost`, also a `maxSize` or `minSize` that is not a whole number of bytes, a `maxSize` above the bucket's own or missing on a bucket without one, a `minSize` above the `maxSize`, and a `type` that is neither a string nor `{ startsWith }`. A `timeoutMs` that is not a whole number of milliseconds, 1 or more, on any call that takes one (`bindBucket` throws a bare `TypeError` for its default) |
 
 `defineBucket` throws a `TypeError` for a definition that could never work: an
 empty `bucket`, a `maxSize` that is not a positive number, an empty list of
@@ -442,7 +445,7 @@ Each is a `@ts-expect-error` case in `test/types/s3.ts`.
 - A `presignPut` given a `contentDisposition`: only `presignGet`, `presignPost`
   and `put` take one.
 - A `timeoutMs` that is a string, a `signal` on `put` or `list`, and any
-  option other than `timeoutMs` on `stat`, `exists`, `bytes`, `text` or
+  option other than `timeoutMs` on `stat`, `exists`, `bytes`, `slice`, `text` or
   `delete`.
 - A listing asked for by page number, or a page read for a `total` — it pages
   by cursor, and S3 does not count.

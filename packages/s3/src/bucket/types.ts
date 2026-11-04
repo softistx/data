@@ -104,3 +104,14 @@ export interface CallOptions {
 	 */
 	timeoutMs?: number | undefined;
 }
+
+/**
+ * A byte range of an object, **end exclusive** like `Blob.slice`: `start`
+ * is the first byte read and `end` the first byte not read, so
+ * `{ start: 100, end: 200 }` is 100 bytes. Both are whole numbers, `start`
+ * from 0 and `end` at or above `start`.
+ */
+export interface ByteRange {
+	start: number;
+	end: number;
+}
