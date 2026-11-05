@@ -1,4 +1,4 @@
-# @nxgt/s3
+# @softistx/s3
 
 S3 on **Bun's own client** — no AWS SDK. A bucket is described once: which
 bucket, how a key is built from the things that identify an object, and what
@@ -7,7 +7,7 @@ refused **before anything is sent**, and presigned URLs come from the same
 definition.
 
 ```ts
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 export const avatars = defineBucket({
 	bucket: 'avatars',
@@ -33,8 +33,19 @@ everything this package does not wrap is still there.
 
 ## Install
 
+`@softistx/s3` is a private package on GitHub Packages. It moved from
+`@nxgt/s3` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+```
+
 ```sh
-bun add @nxgt/s3 typescript @types/bun
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/s3 typescript @types/bun
 ```
 
 - **Bun 1.4 or later, and Bun only.** `S3Client` is built into Bun, which is
@@ -50,13 +61,13 @@ bun add @nxgt/s3 typescript @types/bun
 
 ## Testing
 
-`@nxgt/s3/testing` starts a real S3 API for a suite — SeaweedFS, on free
+`@softistx/s3/testing` starts a real S3 API for a suite — SeaweedFS, on free
 ports, with no Docker and no dependency to install:
 
 ```ts
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
-import { bindBucket, defineBucket } from '@nxgt/s3';
-import { startTestS3, type TestS3 } from '@nxgt/s3/testing';
+import { bindBucket, defineBucket } from '@softistx/s3';
+import { startTestS3, type TestS3 } from '@softistx/s3/testing';
 
 const avatars = defineBucket({
 	bucket: 'avatars',
@@ -321,8 +332,8 @@ do {
 } while (cursor !== null);
 ```
 
-`ObjectPage` is the same shape as the `CursorPage` of `@nxgt/drizzle` and
-`@nxgt/mongo`, so a caller pages the same way everywhere: `items`, and a
+`ObjectPage` is the same shape as the `CursorPage` of `@softistx/drizzle` and
+`@softistx/mongo`, so a caller pages the same way everywhere: `items`, and a
 `nextCursor` that is `null` on the last page. S3's `continuationToken` is what
 it carries.
 
@@ -412,7 +423,7 @@ used from here from one that is the caller's. It reads the `code` of an
   (4xx); per-request codes such as `NoSuchKey`; anything else.
 
 ```ts
-import { isBucketUnavailable } from '@nxgt/s3';
+import { isBucketUnavailable } from '@softistx/s3';
 
 try {
 	await avatars.put(key, body);
@@ -565,7 +576,7 @@ Each is a `@ts-expect-error` case in `test/types/s3.ts`.
 - [docs/README.md](docs/README.md) — the guide index: buckets, reading,
   writing and presigned URLs, each with its options and a worked example.
 - [docs/guide/testing.md](docs/guide/testing.md) — a real S3 API for your
-  suite: `@nxgt/s3/testing`.
+  suite: `@softistx/s3/testing`.
 - [docs/troubleshooting.md](docs/troubleshooting.md) — every error this
   package can raise, by the message you will see.
 - [docs/roadmap.md](docs/roadmap.md) — what is coming, and what has been

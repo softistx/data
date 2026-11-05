@@ -28,14 +28,14 @@ refusals of `createSearchSyncs`, which are a `TypeError` too — see
 ### `npm error ERESOLVE unable to resolve dependency tree`
 
 ```
-npm error Found: @nxgt/mongo@0.14.0
+npm error Found: @softistx/mongo@0.14.0
 npm error Could not resolve dependency:
-npm error peer @nxgt/mongo@"^0.15.0" from @nxgt/mongo-meilisearch@0.1.6
+npm error peer @softistx/mongo@"^0.15.0" from @softistx/mongo-meilisearch@0.1.6
 ```
 
 **When:** `npm install`, before anything is downloaded.
 
-**Why:** this package is a bridge: `@nxgt/mongo` and `@nxgt/meilisearch` are
+**Why:** this package is a bridge: `@softistx/mongo` and `@softistx/meilisearch` are
 **required peers**, and the ranges are carets on 0.x versions, so each accepts
 one minor only. The collection and the index are built by those two packages
 and handed here, so they have to be the copies this version was built against.
@@ -44,14 +44,14 @@ and handed here, so they have to be the copies this version was built against.
 **Fix:**
 
 ```sh
-npm install @nxgt/mongo@^0.15.0 @nxgt/meilisearch@^0.1.0 @nxgt/mongo-meilisearch mongodb meilisearch zod
+npm install @softistx/mongo@^0.15.0 @softistx/meilisearch@^0.1.0 @softistx/mongo-meilisearch mongodb meilisearch zod
 ```
 
 Raise the siblings rather than install past the conflict: `--force` and
 `--legacy-peer-deps` leave two copies of a sibling in the tree, and the
 definitions one of them builds are not the ones this package reads.
 
-### `warn: incorrect peer dependency "@nxgt/mongo@0.14.0"`
+### `warn: incorrect peer dependency "@softistx/mongo@0.14.0"`
 
 **When:** `bun install`, which prints it and carries on.
 
@@ -63,28 +63,28 @@ than at install.
 **Fix:**
 
 ```sh
-bun add @nxgt/mongo@^0.15.0 @nxgt/meilisearch@^0.1.0
+bun add @softistx/mongo@^0.15.0 @softistx/meilisearch@^0.1.0
 ```
 
 Treat that warning as an error. `bun pm ls` shows which versions were resolved.
 
-### `error TS2307: Cannot find module '@nxgt/mongo' or its corresponding type declarations.`
+### `error TS2307: Cannot find module '@softistx/mongo' or its corresponding type declarations.`
 
 At run time the same tree gives
-`Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@nxgt/mongo'` under Node,
-and `error: Cannot find module '@nxgt/mongo'` under Bun.
+`Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@softistx/mongo'` under Node,
+and `error: Cannot find module '@softistx/mongo'` under Bun.
 
 **When:** the first build or the first import of your own code, typically
 under pnpm or npm with a strict `node_modules` layout.
 
 **Why:** a peer installed *for* this package is not a dependency of **yours**.
-It is resolved under the bridge alone, so `@nxgt/mongo-meilisearch` finds it
-and your own `import { getCollection } from '@nxgt/mongo'` does not.
+It is resolved under the bridge alone, so `@softistx/mongo-meilisearch` finds it
+and your own `import { getCollection } from '@softistx/mongo'` does not.
 
 **Fix:**
 
 ```sh
-bun add @nxgt/mongo @nxgt/meilisearch @nxgt/mongo-meilisearch mongodb meilisearch zod
+bun add @softistx/mongo @softistx/meilisearch @softistx/mongo-meilisearch mongodb meilisearch zod
 ```
 
 You import both siblings yourself — `getCollection` and `bindIndex` are what
@@ -269,7 +269,7 @@ The error carries the holder as `holder` and the end of its lease as
 then rather than a fixed time:
 
 ```ts
-import { type RunningSearchSync, SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { type RunningSearchSync, SearchSyncError } from '@softistx/mongo-meilisearch';
 
 // The name is held elsewhere, or was taken over while this start reindexed.
 const heldElsewhere = (error: unknown): error is SearchSyncError =>
@@ -440,13 +440,13 @@ running.closed.catch((error) => log.error(error));
 
 ### `Search sync "articles:articles" failed sending changes: Task 3 (add) on index "articles" failed: invalid_document_id`
 
-Code `FAILED`; the `cause` is `@nxgt/meilisearch`'s `SearchIndexError`,
+Code `FAILED`; the `cause` is `@softistx/meilisearch`'s `SearchIndexError`,
 carrying the failed task, and Meilisearch's own sentence is one level
 further, on `error.cause.cause.message`: *Document identifier `"…"` is
 invalid. A document identifier can be of type integer or string, only
 composed of alphanumeric characters (a-z A-Z 0-9), hyphens (-) and
 underscores (\_), and can not be more than 511 bytes.* It quotes the id, so
-the message leaves it out; before `@nxgt/meilisearch` 0.4.1 the line ended
+the message leaves it out; before `@softistx/meilisearch` 0.4.1 the line ended
 with `Task 3 (documentAdditionOrUpdate) … failed: ` and that sentence.
 Match on `code` and on `error.cause.task.error.code`, never on the text.
 
@@ -504,7 +504,7 @@ holder runs. A reindex that stopped this way is run again once the name is
 free:
 
 ```ts
-import { createSearchSync, SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { createSearchSync, SearchSyncError } from '@softistx/mongo-meilisearch';
 
 declare function follow(): Promise<void>; // the standby loop, below
 
@@ -582,7 +582,7 @@ const search = createSearchSyncs(mongo, {
 ```
 
 A key that is a member of the driver's `Db` — `command`, `watch` — is refused
-the same way: `@nxgt/mongo` never wires a collection under one of those.
+the same way: `@softistx/mongo` never wires a collection under one of those.
 
 ### `createSearchSyncs: this Mongo wires no collection called "comments"`
 
@@ -594,7 +594,7 @@ never`, a config built at run time, or JavaScript.
 It is checked again at run time because a `Db` answers to its own members: a
 key that is one would give something that is not a collection rather than
 `undefined`. The same holds for a key the Mongo wires a **GridFS bucket**
-under (`@nxgt/mongo` 0.19.0 and later): a bucket sits on the scope beside
+under (`@softistx/mongo` 0.19.0 and later): a bucket sits on the scope beside
 the collections, but there is nothing in it to search.
 
 **Fix:** write the config as a literal argument to `createSearchSyncs`, so the

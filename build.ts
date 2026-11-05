@@ -12,8 +12,8 @@
  *     `drizzle-orm` would give an app two `SQL` classes, and an `is()` that
  *     fails for one of them. With `splitting`, what two entry points of one
  *     package share goes to a chunk both import: without it,
- *     `@nxgt/drizzle/pg` would throw its own copy of `NotFoundError`, which
- *     an `instanceof` against the one from `@nxgt/drizzle` rejects.
+ *     `@softistx/drizzle/pg` would throw its own copy of `NotFoundError`, which
+ *     an `instanceof` against the one from `@softistx/drizzle` rejects.
  *   - Declarations, from `tsc --emitDeclarationOnly` against
  *     `tsconfig.build.json`, which excludes the `*.spec.ts` files that
  *     `tsconfig.json` still typechecks. Their relative imports are then

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * A local benchmark of `@nxgt/redis`'s queue: `bun run bench:queue`.
+ * A local benchmark of `@softistx/redis`'s queue: `bun run bench:queue`.
  *
  * It never runs in CI nor in `bun run test`: it takes about a minute, and the
  * numbers mean something only on the machine that printed them. It reads the
@@ -133,7 +133,7 @@ async function latency(queue: Queue): Promise<number[]> {
  * that no published version has.
  */
 async function packageVersion(): Promise<string> {
-	const tag = `@nxgt/redis@${pkg.version}`;
+	const tag = `@softistx/redis@${pkg.version}`;
 	const dir = new URL('../packages/redis/src', import.meta.url).pathname;
 	const same = (await $`git diff --quiet ${tag} -- ${dir}`.nothrow()).exitCode;
 	if (same === 0) return pkg.version;
@@ -147,7 +147,7 @@ async function environment(client: RedisClient): Promise<string> {
 	const redisVersion = /redis_version:(\S+)/.exec(info)?.[1] ?? 'unknown';
 	const cpu = cpus();
 	return renderTable(
-		['Machine', 'OS', 'Bun', 'Redis', '@nxgt/redis'],
+		['Machine', 'OS', 'Bun', 'Redis', '@softistx/redis'],
 		[
 			[
 				`${cpu[0]?.model.trim() ?? 'unknown'}, ${cpu.length} cores`,
@@ -177,7 +177,7 @@ async function main(): Promise<void> {
 	await redis.reset();
 	const samples = await latency(queue);
 
-	console.log('# `@nxgt/redis` queue benchmark\n');
+	console.log('# `@softistx/redis` queue benchmark\n');
 	console.log(`${await environment(redis.client)}\n`);
 	console.log(`## Throughput, ${JOBS} jobs\n`);
 	console.log(

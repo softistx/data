@@ -5,7 +5,7 @@ the bare `TypeError`s of wiring, and errors that pass through — and how to
 handle them.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.restore(id, target, { identities: [identity] });
@@ -125,7 +125,7 @@ A scheduled job that sorts every failure into something to retry, something
 to look at, and a bug:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 type Verdict = 'ok' | 'skipped' | 'degraded' | 'retry' | 'alert' | 'bug';
 

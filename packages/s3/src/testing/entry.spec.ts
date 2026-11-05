@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import * as root from '../index';
 
-// `@nxgt/s3/testing` is a subpath: a consumer that never imports it must not
+// `@softistx/s3/testing` is a subpath: a consumer that never imports it must not
 // load a line of it. The root entry is the only thing `dist/index.js` bundles.
 
 function sources(dir: string): string[] {

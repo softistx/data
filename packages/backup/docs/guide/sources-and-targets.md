@@ -5,7 +5,7 @@ folder source and target that ship, and the two small contracts for writing
 your own — a database dump, an in-memory target for specs.
 
 ```ts
-import { bindBackup, defineBackup, directorySource, directoryTarget, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, directorySource, directoryTarget, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -165,7 +165,7 @@ A source over `pg_dump`, one entry for the whole database, failing the
 stream when the dump fails:
 
 ```ts
-import type { BackupSource } from '@nxgt/backup';
+import type { BackupSource } from '@softistx/backup';
 
 /** pg_dump reads PGHOST, PGUSER, PGPASSWORD and PGDATABASE from the environment. */
 export function pgDumpSource(): BackupSource {
@@ -221,7 +221,7 @@ and `restore` refuses it with a `TypeError` — [troubleshooting](../troubleshoo
 An in-memory target for specs, lifted from the package's own:
 
 ```ts
-import type { RestoreTarget } from '@nxgt/backup';
+import type { RestoreTarget } from '@softistx/backup';
 
 export function memoryTarget(): RestoreTarget & { written: Map<string, Uint8Array> } {
 	const written = new Map<string, Uint8Array>();
@@ -241,7 +241,7 @@ since a database cannot un-apply half a dump:
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RestoreTarget } from '@nxgt/backup';
+import type { RestoreTarget } from '@softistx/backup';
 
 export const pgRestoreTarget: RestoreTarget = {
 	async write(name, stream) {

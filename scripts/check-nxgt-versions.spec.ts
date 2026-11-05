@@ -17,7 +17,7 @@ const manifests: Manifest[] = [
 		dir: 'packages/mongo-kit',
 		name: '@nxgt/mongo-kit',
 		devDependencies: {
-			'@nxgt/mongo': 'workspace:^',
+			'@softistx/mongo': 'workspace:^',
 			'@nxgt/openapi-codegen': '^0.18.1',
 			mongodb: '^7.6.0',
 		},
@@ -31,11 +31,11 @@ const manifests: Manifest[] = [
 			'@nxgt/openapi-hono': '0.3.1',
 		},
 	},
-	{ dir: 'packages/mongo', name: '@nxgt/mongo', devDependencies: {} },
+	{ dir: 'packages/mongo', name: '@softistx/mongo', devDependencies: {} },
 ];
 
 const lock = {
-	'@nxgt/mongo': ['@nxgt/mongo@workspace:packages/mongo'],
+	'@softistx/mongo': ['@softistx/mongo@workspace:packages/mongo'],
 	'@nxgt/openapi-codegen': ['@nxgt/openapi-codegen@0.18.1', '', {}, 'sha512-a'],
 	'@nxgt/openapi-hono': ['@nxgt/openapi-hono@0.3.1', '', {}, 'sha512-b'],
 	mongodb: ['mongodb@7.6.0', '', {}, 'sha512-c'],
@@ -59,7 +59,7 @@ describe('tracked', () => {
 
 	test('skips a sibling, even when the lock names it', () => {
 		const names = tracked(manifests, lock).map((one) => one.name);
-		expect(names).not.toContain('@nxgt/mongo');
+		expect(names).not.toContain('@softistx/mongo');
 		expect(names).not.toContain('@nxgt/mongo-kit');
 	});
 

@@ -6,7 +6,7 @@ out, as every read does. Anything else is `.aggregate()`, which is on the
 collection too.
 
 ```ts
-import { getCollection } from '@nxgt/mongo';
+import { getCollection } from '@softistx/mongo';
 import { members, teams } from './collections';
 
 const collection = getCollection(db, members);

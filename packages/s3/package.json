@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/s3",
+	"name": "@softistx/s3",
 	"version": "0.11.0",
 	"description": "S3 on Bun's own client: buckets described once, keys built by a typed function, uploads refused before they are sent, and presigned URLs from the same definition",
 	"license": "MIT",
@@ -39,8 +39,8 @@
 		"directory": "packages/s3"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",

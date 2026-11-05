@@ -6,7 +6,7 @@ whether it is allowed, how much is left, and how long to wait.
 
 ```ts
 import { RedisClient } from 'bun';
-import { bindRateLimit, defineRateLimit } from '@nxgt/redis';
+import { bindRateLimit, defineRateLimit } from '@softistx/redis';
 
 export const loginLimit = defineRateLimit({
 	name: 'login',
@@ -64,14 +64,14 @@ function defineRateLimit<P>(definition: RateLimitDefinition<P>): RateLimitDefini
 ```
 
 A stored key is `` `<name>:<key(params)>` `` — the same shape as an
-`@nxgt/redis` cache's, so one naming scheme covers all three:
+`@softistx/redis` cache's, so one naming scheme covers all three:
 
 ```ts
 login.keyFor({ ip: '203.0.113.7' });   // 'login:203.0.113.7'
 ```
 
 `bindRateLimit(client, definition)` — the by-hand way — takes any Bun `RedisClient`: one you made,
-or the `client` of an `@nxgt/redis` connection. It checks the definition
+or the `client` of an `@softistx/redis` connection. It checks the definition
 again, so one written by hand, without `defineRateLimit`, is refused the same
 way — with `bindRateLimit` in the message instead.
 
@@ -205,7 +205,7 @@ five messages.
 
 ```ts
 import { RedisClient } from 'bun';
-import { bindRateLimit, defineRateLimit } from '@nxgt/redis';
+import { bindRateLimit, defineRateLimit } from '@softistx/redis';
 
 const exportLimit = defineRateLimit({
 	name: 'export',
@@ -276,7 +276,7 @@ it a call waits as long as Bun's client does — through a reconnect, say —
 which can hold a request open far longer than a limit is worth.
 
 ```ts
-import { GuardError } from '@nxgt/redis';
+import { GuardError } from '@softistx/redis';
 
 async function allowLogin(ip: string): Promise<boolean> {
 	try {
@@ -312,7 +312,7 @@ into headers; it is plain `Headers`, so it fits `Bun.serve`, Hono, Elysia or
 anything that speaks the Fetch API.
 
 ```ts
-import type { LimitResult } from '@nxgt/redis';
+import type { LimitResult } from '@softistx/redis';
 
 /** The draft-standard RateLimit-* headers, and Retry-After on a denial. */
 export function rateLimitHeaders(result: LimitResult): Headers {
@@ -381,7 +381,7 @@ value, and each value is a fresh bucket.
 With `enforce`, in a Hono app's error handler:
 
 ```ts
-import { GuardError } from '@nxgt/redis';
+import { GuardError } from '@softistx/redis';
 
 app.onError((error, c) => {
 	if (error instanceof GuardError && error.code === 'RATE_LIMITED') {

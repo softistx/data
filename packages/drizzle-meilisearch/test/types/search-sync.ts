@@ -1,7 +1,11 @@
 // What createSearchSync refuses. Checked by `tsc --noEmit`, never run: a
 // refusal that stops holding fails the typecheck on its unused directive.
-import { createRepository, type PgDatabase, type Row } from '@nxgt/drizzle/pg';
-import { bindIndex, defineIndex } from '@nxgt/meilisearch';
+import {
+	createRepository,
+	type PgDatabase,
+	type Row,
+} from '@softistx/drizzle/pg';
+import { bindIndex, defineIndex } from '@softistx/meilisearch';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 import { Meilisearch } from 'meilisearch';
 import { createSearchSync, type ReindexReport } from '../../src';

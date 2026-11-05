@@ -10,7 +10,7 @@ export function assertBunImage(bun: unknown): void {
 		typeof (bun as { Image?: unknown }).Image !== 'function'
 	) {
 		throw new TypeError(
-			'@nxgt/image needs Bun 1.4.1 or later, where Bun.Image exists',
+			'@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists',
 		);
 	}
 }

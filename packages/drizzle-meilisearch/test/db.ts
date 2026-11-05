@@ -2,7 +2,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { DDL } from './schema';
 
-// A copy of `@nxgt/drizzle`'s `test/db.ts`, with this package's own schema:
+// A copy of `@softistx/drizzle`'s `test/db.ts`, with this package's own schema:
 // this package reaches no sibling's tests.
 
 /**

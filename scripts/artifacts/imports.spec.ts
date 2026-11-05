@@ -3,8 +3,8 @@ import { packageOf, scanFailure, undeclaredImports } from './imports';
 
 describe('packageOf', () => {
 	test('reads a scoped name and a plain one, without the subpath', () => {
-		expect(packageOf('@nxgt/mongo/gridfs')).toBe('@nxgt/mongo');
-		expect(packageOf('@nxgt/redis')).toBe('@nxgt/redis');
+		expect(packageOf('@softistx/mongo/gridfs')).toBe('@softistx/mongo');
+		expect(packageOf('@softistx/redis')).toBe('@softistx/redis');
 		expect(packageOf('lodash/fp')).toBe('lodash');
 	});
 });
@@ -15,16 +15,16 @@ describe('undeclaredImports', () => {
 	test('refuses a sibling the manifest lists only as a devDependency', () => {
 		const manifest = {
 			...kit,
-			devDependencies: { '@nxgt/redis': 'workspace:^' },
+			devDependencies: { '@softistx/redis': 'workspace:^' },
 		};
 		expect(
 			undeclaredImports(manifest, [
 				[
 					'dist/index.js',
-					'import { defineCache } from "@nxgt/redis";\nexport { defineCache };',
+					'import { defineCache } from "@softistx/redis";\nexport { defineCache };',
 				],
 			]),
-		).toEqual([['dist/index.js', '@nxgt/redis']]);
+		).toEqual([['dist/index.js', '@softistx/redis']]);
 	});
 
 	test('passes the runtime, relative files, chunks and the package itself', () => {
@@ -51,14 +51,14 @@ describe('undeclaredImports', () => {
 			undeclaredImports(
 				{
 					...kit,
-					peerDependencies: { '@nxgt/mongo': '^0.1.0' },
+					peerDependencies: { '@softistx/mongo': '^0.1.0' },
 					dependencies: { a: '1' },
 					optionalDependencies: { b: '1' },
 				},
 				[
 					[
 						'dist/index.js',
-						'import "@nxgt/mongo/migrations";\nimport "a";\nimport "b/sub";',
+						'import "@softistx/mongo/migrations";\nimport "a";\nimport "b/sub";',
 					],
 				],
 			),
@@ -79,38 +79,44 @@ describe('undeclaredImports', () => {
 	test('catches a dynamic import, a require and a re-export too', () => {
 		expect(
 			undeclaredImports(kit, [
-				['dist/a.js', 'export * from "@nxgt/redis";'],
+				['dist/a.js', 'export * from "@softistx/redis";'],
 				['dist/b.js', 'export const load = () => import("@nxgt/redis-guard");'],
-				['dist/c.js', 'module.exports = require("@nxgt/s3");'],
+				['dist/c.js', 'module.exports = require("@softistx/s3");'],
 			]),
 		).toEqual([
-			['dist/a.js', '@nxgt/redis'],
+			['dist/a.js', '@softistx/redis'],
 			['dist/b.js', '@nxgt/redis-guard'],
-			['dist/c.js', '@nxgt/s3'],
+			['dist/c.js', '@softistx/s3'],
 		]);
 	});
 
 	test('catches the type-only imports a declaration file holds', () => {
 		expect(
 			undeclaredImports(kit, [
-				['dist/a.d.ts', "export type { CacheDefinition } from '@nxgt/redis';"],
+				[
+					'dist/a.d.ts',
+					"export type { CacheDefinition } from '@softistx/redis';",
+				],
 				[
 					'dist/b.d.ts',
 					"import type { RateLimit } from '@nxgt/redis-guard';\nexport type J = RateLimit;",
 				],
-				['dist/c.d.ts', "export type R = import('@nxgt/s3').BucketDefinition;"],
+				[
+					'dist/c.d.ts',
+					"export type R = import('@softistx/s3').BucketDefinition;",
+				],
 				['dist/d.d.ts', "export type { Reply } from './protocol/reply';"],
-				['dist/e.d.ts', '/// <reference types="@nxgt/meilisearch" />'],
+				['dist/e.d.ts', '/// <reference types="@softistx/meilisearch" />'],
 				[
 					'dist/f.d.ts',
 					"import type { Server } from 'bun';\nexport type S = Server;",
 				],
 			]),
 		).toEqual([
-			['dist/a.d.ts', '@nxgt/redis'],
+			['dist/a.d.ts', '@softistx/redis'],
 			['dist/b.d.ts', '@nxgt/redis-guard'],
-			['dist/c.d.ts', '@nxgt/s3'],
-			['dist/e.d.ts', '@nxgt/meilisearch'],
+			['dist/c.d.ts', '@softistx/s3'],
+			['dist/e.d.ts', '@softistx/meilisearch'],
 		]);
 	});
 });

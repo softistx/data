@@ -4,7 +4,7 @@ Two ways to hand out a list: by page number, which can show a total and jump
 to page 7, and by cursor, which is stable while the collection is written to.
 
 ```ts
-import { getCollection } from '@nxgt/mongo';
+import { getCollection } from '@softistx/mongo';
 import { posts } from './collections';
 
 const collection = getCollection(db, posts);
@@ -204,7 +204,7 @@ are a 400, and all are an `InvalidCursorError` carrying
 them:
 
 ```ts
-import { InvalidCursorError } from '@nxgt/mongo';
+import { InvalidCursorError } from '@softistx/mongo';
 
 if (error instanceof InvalidCursorError) return c.json({ error: 'Bad page' }, 400);
 ```
@@ -264,7 +264,7 @@ import {
 	encodeCursor,
 	pageWindow,
 	toPage,
-} from '@nxgt/mongo';
+} from '@softistx/mongo';
 
 const window = pageWindow({ page: 3, pageSize: 25 });   // { page, pageSize, limit, skip }
 const documents = await collection.raw

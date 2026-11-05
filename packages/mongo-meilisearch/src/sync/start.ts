@@ -1,4 +1,4 @@
-import type { ResumeToken } from '@nxgt/mongo';
+import type { ResumeToken } from '@softistx/mongo';
 import { open } from '../run/follow';
 import {
 	acquire,

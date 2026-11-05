@@ -8,7 +8,7 @@ order.
 ```ts
 import { RedisClient } from 'bun';
 import { z } from 'zod';
-import { bindIdempotency, defineIdempotency } from '@nxgt/redis';
+import { bindIdempotency, defineIdempotency } from '@softistx/redis';
 
 export const createOrder = defineIdempotency({
 	name: 'orders.create',
@@ -75,7 +75,7 @@ The returned definition always has a `lease`, and a cache definition has none
 `<name>:<key>`, but a string and a hash, which is `WRONGTYPE` at run time.
 
 A stored key is `` `<name>:<key(params)>` `` — the same shape as a rate
-limit's and an `@nxgt/redis` cache's:
+limit's and an `@softistx/redis` cache's:
 
 ```ts
 orders.keyFor({ user: 'u1', key: 'k-123' });   // 'orders.create:u1/k-123'
@@ -96,7 +96,7 @@ result.
 ## Binding it
 
 `bindIdempotency(client, definition)` — the by-hand way — takes any Bun `RedisClient` — one you
-made, or the `client` of an `@nxgt/redis` connection — and checks the
+made, or the `client` of an `@softistx/redis` connection — and checks the
 definition again, so one written by hand is refused the same way, with
 `bindIdempotency` in the message.
 
@@ -363,7 +363,7 @@ rejects with a `TypeError` before anything is sent. Left out, or
   too long makes a repeat after a crash wait longer for `IN_PROGRESS` to
   clear. The default, 10 s, suits most.
 
-The units differ on purpose: `ttl` is Redis's `EXPIRE` and `@nxgt/redis`'s
+The units differ on purpose: `ttl` is Redis's `EXPIRE` and `@softistx/redis`'s
 `defineCache`; `lease` is every other duration in these two functions, and
 `retryAfter` with it. `lease: 86_400` is under a minute and a half.
 
@@ -437,7 +437,7 @@ client makes up a key per operation and sends it with every retry.
 | no header | 400, or run without `run` | your choice per route |
 
 ```ts
-import { GuardError, type BoundIdempotency } from '@nxgt/redis';
+import { GuardError, type BoundIdempotency } from '@softistx/redis';
 
 export async function idempotent<T>(
 	request: Request,

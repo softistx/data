@@ -1,5 +1,5 @@
-import type { AnyIndexDefinition, TypedIndex } from '@nxgt/meilisearch';
-import type { AnyCollectionDefinition, TypedCollection } from '@nxgt/mongo';
+import type { AnyIndexDefinition, TypedIndex } from '@softistx/meilisearch';
+import type { AnyCollectionDefinition, TypedCollection } from '@softistx/mongo';
 import type { Collection } from 'mongodb';
 import type { LeaseDocument } from '../run/lease';
 import type { SearchSyncOptions, SearchSyncState } from './types';

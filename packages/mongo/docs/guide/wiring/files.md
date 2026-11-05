@@ -5,7 +5,7 @@ configuration, reached off the Mongo under the key they are exported by, and
 run in the Mongo's session — so a file written inside `mongo.transaction` commits
 or rolls back with the documents written beside it.
 
-The buckets themselves are [`@nxgt/mongo/gridfs`](../gridfs.md)'s:
+The buckets themselves are [`@softistx/mongo/gridfs`](../gridfs.md)'s:
 `defineBucket` describes one, and what the Mongo hands back is the
 `TypedBucket` its `getFiles` builds. This page is about the wiring; the
 bucket's own calls — `put`, `putOnce`, `get`, `serve`, `paginate`, `delete` —
@@ -13,8 +13,8 @@ are documented there.
 
 ```ts
 // src/files/index.ts
-import { objectId } from '@nxgt/mongo';
-import { defineBucket } from '@nxgt/mongo/gridfs';
+import { objectId } from '@softistx/mongo';
+import { defineBucket } from '@softistx/mongo/gridfs';
 import { z } from 'zod';
 
 export const avatars = defineBucket({
@@ -24,7 +24,7 @@ export const avatars = defineBucket({
 export const uploads = defineBucket({ name: 'uploads' });
 
 // src/db.ts
-import { defineMongo, openMongo } from '@nxgt/mongo';
+import { defineMongo, openMongo } from '@softistx/mongo';
 import * as buckets from './files';
 import * as collections from './models';
 
@@ -78,7 +78,7 @@ defineMongo({
 ```
 
 `bucketOptions` applies to every bucket of that database. It takes
-`@nxgt/mongo/gridfs`'s `BucketOptions`, minus the two the wiring decides:
+`@softistx/mongo/gridfs`'s `BucketOptions`, minus the two the wiring decides:
 
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
@@ -106,7 +106,7 @@ It is built the first time it is read, and kept for the life of that Mongo —
 `mongo.db.avatars === mongo.db.avatars`. A Mongo from `as`, `withSession` or a
 transaction builds its own, since the session is part of the bucket.
 
-A bucket has **no actor**: `@nxgt/mongo/gridfs` stamps no `*By` field, so
+A bucket has **no actor**: `@softistx/mongo/gridfs` stamps no `*By` field, so
 `mongo.as(userId).db.avatars` is the same bucket as `mongo.db.avatars`, only
 built again. Record who uploaded a file in its metadata if you need it.
 
@@ -124,7 +124,7 @@ await mongo.transaction(async (tx) => {
 ```
 
 `tx.db.avatars` runs in the transaction's session, like every collection of
-`tx`. That is possible because `@nxgt/mongo/gridfs` writes the chunk
+`tx`. That is possible because `@softistx/mongo/gridfs` writes the chunk
 documents itself rather than through the driver's `GridFSBucket`, which takes
 no session. The limits are MongoDB's:
 
@@ -161,7 +161,7 @@ the body a second time**, and that one commits.
 
 That second run is harmless for bytes or a `Bun.file`, and the document the
 first run wrote was rolled back with it. It is not harmless for a stream,
-spent on the first run: `@nxgt/mongo/gridfs` **refuses** it on the second,
+spent on the first run: `@softistx/mongo/gridfs` **refuses** it on the second,
 before any chunk is written, and the transaction fails and commits nothing:
 
 ```
@@ -244,9 +244,9 @@ type BucketSyncReport<C> = {
 
 `BucketsOf`, `BucketsIn`, `WiredBucketOptions`, `NoBucketCollision`,
 `NoOwnedBucketOption`, `NoBucketsToOption` and `BucketSyncReport` are
-exported from `@nxgt/mongo`; `BucketDefinition`,
+exported from `@softistx/mongo`; `BucketDefinition`,
 `BucketOptions`, `TypedBucket` and `BucketIndexReport` are
-`@nxgt/mongo/gridfs`'s.
+`@softistx/mongo/gridfs`'s.
 
 ## Next
 

@@ -1,13 +1,13 @@
 # Upsert, optimistic locking and who wrote it
 
 Three things a table that several people edit needs, and that
-`@nxgt/mongo` already gives a collection: one write that inserts or updates,
+`@softistx/mongo` already gives a collection: one write that inserts or updates,
 a version that stops the second of two editors overwriting the first, and
 the id of whoever wrote each row.
 
 ```ts
 import { pgTable, text } from 'drizzle-orm/pg-core';
-import { actors, createRepository, id, softDelete, timestamps, version } from '@nxgt/drizzle/pg';
+import { actors, createRepository, id, softDelete, timestamps, version } from '@softistx/drizzle/pg';
 
 export const tickets = pgTable('tickets', {
 	id: id(),
@@ -110,7 +110,7 @@ row that exists. The types require it, so this is a compile error:
 await ticketRepository.upsert({ slug: 'login-broken' }, {});
 ```
 
-`@nxgt/mongo`'s upsert has the same rule for the same reason: nothing can
+`@softistx/mongo`'s upsert has the same rule for the same reason: nothing can
 know in advance which half will run.
 
 ### What each half writes
@@ -173,7 +173,7 @@ A repository on a table with an integer `NOT NULL` `version` column locks.
   `and "version" = 3` to the `WHERE`, and the update leaves the row at 4.
 
 ```ts
-import { OptimisticLockError } from '@nxgt/drizzle';
+import { OptimisticLockError } from '@softistx/drizzle';
 
 const ticket = await ticketRepository.getById(id);   // version 3
 try {
@@ -371,20 +371,20 @@ What to know:
   trigger still fires. Only what this package stamps is left alone.
 - `soft delete`, `restore` and `upsert` have no silent form.
 
-## How this differs from `@nxgt/mongo`
+## How this differs from `@softistx/mongo`
 
 The names and the shapes are the same — `upsert(where, values)`, a `version`
 checked by `update`, `OptimisticLockError` with `expectedVersion` and
 `actualVersion`, `as(actor)` and the `actor` option. What differs, on
 purpose:
 
-| | `@nxgt/drizzle` | `@nxgt/mongo` | Why |
+| | `@softistx/drizzle` | `@softistx/mongo` | Why |
 | --- | --- | --- | --- |
 | Turning the stamps on | read off the table, by column key | declared in `defineCollection` | a Drizzle table is already the definition; this is how `deletedAt` and `updatedAt` work here |
 | A stamp the write gives itself | kept | refused, at compile and run time | a table is the application's own, and an import keeps its author and its dates |
 | `version` given to `create` | kept | refused | the same: an import keeps its number |
 | `optimisticLock: false` | `version` is an ordinary column | an expected version is refused | the column exists without the lock here; there it exists because of it |
-| A refused version, `where` or actor | `ArgumentError` (a `TypeError`, with `code: 'INVALID_ARGUMENT'`) | a bare `TypeError` | this package has an `ArgumentError`; `@nxgt/mongo` has none |
+| A refused version, `where` or actor | `ArgumentError` (a `TypeError`, with `code: 'INVALID_ARGUMENT'`) | a bare `TypeError` | this package has an `ArgumentError`; `@softistx/mongo` has none |
 | A soft delete and a restore | also stamp `updatedAt` and `updatedBy` | stamp `deletedAt`/`deletedBy` only | this package already raised `updatedAt` on both |
 | The upsert target | a unique constraint on the `where`'s columns, which PostgreSQL requires | a unique index, which MongoDB does not require | `ON CONFLICT` needs a target; MongoDB can insert twice without one |
 | An upsert with nothing to write, on a row that is there | writes nothing: no `updatedAt`, no `updatedBy`, no version | stamps `updatedAt`, `updatedBy` and raises the version | here it is what an empty `update` does, which writes nothing either |

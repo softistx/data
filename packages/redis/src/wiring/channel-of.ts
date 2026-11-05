@@ -30,14 +30,14 @@ export function channelOf(
 			options,
 		);
 		// Recorded so `redis.close()` closes the ones nobody did. Closing it
-		// twice is safe: `@nxgt/redis` memoises its `close`.
+		// twice is safe: `@softistx/redis` memoises its `close`.
 		ctx.subscriptions.add(subscription);
 		const forget = async () => {
 			ctx.subscriptions.delete(subscription);
 			await subscription.close();
 		};
 		// `Object.create`, not a spread: a spread would snapshot the
-		// sibling's members, and the day `@nxgt/redis` puts a live one on a
+		// sibling's members, and the day `@softistx/redis` puts a live one on a
 		// `Subscription` — a `closed` promise, a counter — the copy would
 		// freeze it without a word. The prototype keeps everything but the
 		// two this layer replaces.

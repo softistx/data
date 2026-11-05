@@ -1,6 +1,6 @@
 # Upgrading from `@nxgt/redis-guard`
 
-`@nxgt/redis-guard` is deprecated: its API is `@nxgt/redis`'s now, under the
+`@nxgt/redis-guard` is deprecated: its API is `@softistx/redis`'s now, under the
 same names, and moving over is changing the import. This page keeps what the
 earlier minors of `@nxgt/redis-guard` asked for, for code still on 0.2.
 
@@ -24,7 +24,7 @@ Redis unreachable before a live run loses it.
 
 ```ts
 import { z } from 'zod';
-import { defineIdempotency } from '@nxgt/redis';
+import { defineIdempotency } from '@softistx/redis';
 
 export const createReport = defineIdempotency({
 	name: 'reports.create',
@@ -50,7 +50,7 @@ Two messages changed. Code that tested their text stops matching:
 The `code` is the contract, and did not change:
 
 ```ts
-import { GuardError } from '@nxgt/redis';
+import { GuardError } from '@softistx/redis';
 
 function isStillRunning(error: unknown): boolean {
 	// Not: error.message.includes('its lease ends')

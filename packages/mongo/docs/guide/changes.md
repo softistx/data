@@ -4,7 +4,7 @@
 package's words: a soft delete is a `delete`, not an update that set a date.
 
 ```ts
-import { getCollection } from '@nxgt/mongo';
+import { getCollection } from '@softistx/mongo';
 import { users } from './collections';
 
 const collection = getCollection(db, users);
@@ -109,7 +109,7 @@ A restarted process starts from now. Keep a token somewhere durable and pass
 it back as `startAfter`:
 
 ```ts
-import type { ResumeToken } from '@nxgt/mongo';
+import type { ResumeToken } from '@softistx/mongo';
 
 const positions = db.collection<{ _id: string; token: ResumeToken }>('positions');
 const saved = await positions.findOne({ _id: 'users' });
@@ -147,7 +147,7 @@ setInterval(() => {
 ## A worker, from start to shutdown
 
 ```ts
-import { closeMongo, connectMongo, getCollection } from '@nxgt/mongo';
+import { closeMongo, connectMongo, getCollection } from '@softistx/mongo';
 import { users } from './collections';
 
 const mongo = await connectMongo(process.env.MONGO_URL);

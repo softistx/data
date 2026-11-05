@@ -5,7 +5,7 @@ and which collections live on it — and checks that description before
 anything connects.
 
 ```ts
-import { defineMongo } from '@nxgt/mongo';
+import { defineMongo } from '@softistx/mongo';
 import * as collections from './models';
 
 export const config = defineMongo({
@@ -31,7 +31,7 @@ export * from './posts.model';
 
 ```ts
 // src/models/users.model.ts
-import { defineCollection, id, objectId } from '@nxgt/mongo';
+import { defineCollection, id, objectId } from '@softistx/mongo';
 import { z } from 'zod';
 
 export const users = defineCollection({
@@ -68,14 +68,14 @@ checked again against the object at `openMongo`.
 | `clientOptions` | `MongoClientOptions` | `{}` | Passed to the driver with `uri`. Refused beside `client`, which has its own |
 | `database` | `string` | the URI's, else `test` | The database's name |
 | `collections` | module object | — | `import * as collections from './models'` |
-| `options` | `WiredCollectionOptions<AnyCollectionDefinition>` | `{}` | `@nxgt/mongo`'s collection options, for every collection of this database |
+| `options` | `WiredCollectionOptions<AnyCollectionDefinition>` | `{}` | `@softistx/mongo`'s collection options, for every collection of this database |
 | `optionsFor` | `{ [key]?: WiredCollectionOptions<Def> }` | `{}` | The same, per key, merged **over** `options` |
 | `autoSync` | `boolean` | `false` | Sync each collection before its first operation, and create each bucket's indexes before its first call — which, [inside a transaction](#autosync), makes the driver run the body twice |
 | `buckets` | module object | — | `import * as buckets from './files'`: [GridFS buckets](files.md), on the scope beside the collections |
-| `bucketOptions` | `WiredBucketOptions` | `{}` | `@nxgt/mongo/gridfs`'s `validate`, `coerce` and `hash`, for every bucket of this database |
+| `bucketOptions` | `WiredBucketOptions` | `{}` | `@softistx/mongo/gridfs`'s `validate`, `coerce` and `hash`, for every bucket of this database |
 | `transactions` | `{ retryTransient?: boolean }` | `{}` | The Mongo's, not a database's: written beside `uri` for one database, or beside `databases` for several. `retryTransient` is the default of every transaction it starts, `true` when left out; a call's own value outranks it. See [A default for the whole client](../transactions.md#a-default-for-the-whole-client) |
 
-`options` and `optionsFor` take `@nxgt/mongo`'s own collection options —
+`options` and `optionsFor` take `@softistx/mongo`'s own collection options —
 `maxPageSize`, `cursorScope` (see [Binding a cursor to a list](../pagination.md#binding-a-cursor-to-a-list)), `coerce`, `validate`, `softDelete`, `touchUpdatedAt`,
 `optimisticLock`, `hooks` — minus the four the wiring decides itself:
 
@@ -123,7 +123,7 @@ They name themselves, and the names are the keys on `mongo.databases` and on
 the sync report:
 
 ```ts
-import { defineMongo } from '@nxgt/mongo';
+import { defineMongo } from '@softistx/mongo';
 import * as collections from './models';
 import * as events from './events';
 
@@ -156,7 +156,7 @@ single ones (a cache eviction) without cutting the rest off:
 
 ```ts
 import { MongoClient } from 'mongodb';
-import { defineMongo, openMongo } from '@nxgt/mongo';
+import { defineMongo, openMongo } from '@softistx/mongo';
 import * as collections from './models';
 
 const client = await MongoClient.connect(process.env.MONGO_URI!);
@@ -181,7 +181,7 @@ service or a module that declares it rather than reading it off
 `await openMongo(…)`:
 
 ```ts
-import { defineMongo, type MongoOf } from '@nxgt/mongo';
+import { defineMongo, type MongoOf } from '@softistx/mongo';
 import * as collections from './models';
 
 export const config = defineMongo({

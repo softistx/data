@@ -6,7 +6,7 @@ and the fields the database sent; what the *call* got wrong is an
 without anyone parsing a driver message.
 
 ```ts
-import { ConflictError } from '@nxgt/drizzle';
+import { ConflictError } from '@softistx/drizzle';
 
 try {
 	await userRepository.create({ email });
@@ -18,8 +18,8 @@ try {
 }
 ```
 
-The classes come from `@nxgt/drizzle`; the repository, `paginate` and
-`withTransaction` in `@nxgt/drizzle/pg` throw those same classes, so
+The classes come from `@softistx/drizzle`; the repository, `paginate` and
+`withTransaction` in `@softistx/drizzle/pg` throw those same classes, so
 `instanceof` works across the two subpaths.
 
 ## The classes
@@ -39,7 +39,7 @@ The classes come from `@nxgt/drizzle`; the repository, `paginate` and
 All of them extend `DataError`, so one `catch` can take the group:
 
 ```ts
-import { DataError } from '@nxgt/drizzle';
+import { DataError } from '@softistx/drizzle';
 
 if (error instanceof DataError) log.warn({ code: error.code, sqlState: error.sqlState });
 ```
@@ -90,8 +90,8 @@ input, not the query, so it is a **400** — the same answer as
 
 ```ts
 import { Hono } from 'hono';
-import { InvalidValueError } from '@nxgt/drizzle';
-import { createRepository } from '@nxgt/drizzle/pg';
+import { InvalidValueError } from '@softistx/drizzle';
+import { createRepository } from '@softistx/drizzle/pg';
 import { db } from './db';
 import { users } from './schema';
 
@@ -142,7 +142,7 @@ The repository, `paginate` and `withTransaction` map errors themselves. For a
 statement you wrote with Drizzle, `toDataError`:
 
 ```ts
-import { toDataError } from '@nxgt/drizzle';
+import { toDataError } from '@softistx/drizzle';
 
 try {
 	await db.insert(orders).values(rows);
@@ -180,7 +180,7 @@ telling apart, because a `where` or an `orderBy` assembled from a query string
 is user input: the answer is 400, not 500.
 
 ```ts
-import { ArgumentError } from '@nxgt/drizzle';
+import { ArgumentError } from '@softistx/drizzle';
 
 try {
 	await userRepository.findMany({ where: { teamId: maybeTeamId } });
@@ -250,7 +250,7 @@ Map the code once, at the edge, and let every route throw.
 
 ```ts
 import { Hono } from 'hono';
-import { ArgumentError, DataError, type DataErrorCode } from '@nxgt/drizzle';
+import { ArgumentError, DataError, type DataErrorCode } from '@softistx/drizzle';
 
 const STATUS: Record<DataErrorCode, 400 | 404 | 409 | 422 | 500> = {
 	NOT_FOUND: 404,
@@ -304,7 +304,7 @@ The classes are exported, so a service layer can raise the same errors as the
 repository and the handler above will answer them:
 
 ```ts
-import { NotFoundError } from '@nxgt/drizzle';
+import { NotFoundError } from '@softistx/drizzle';
 
 export async function getInvoice(id: string) {
 	const invoice = await cache.get(id);

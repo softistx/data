@@ -7,7 +7,7 @@ import {
 } from '../src/testing';
 
 /**
- * The Redis the specs run against: `@nxgt/redis/testing`'s
+ * The Redis the specs run against: `@softistx/redis/testing`'s
  * `startTestRedis`, which a consumer's suites run too, at the version it
  * pins (`TEST_REDIS_VERSION`, in `src/testing/test-redis.ts` — raise it
  * there). Pinned, like the mongod and the Meilisearch the other packages

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { bindIndex, defineIndex } from '@nxgt/meilisearch';
-import { defineCollection, getCollection } from '@nxgt/mongo';
+import { bindIndex, defineIndex } from '@softistx/meilisearch';
+import { defineCollection, getCollection } from '@softistx/mongo';
 import { z } from 'zod';
 import { byId, useServers } from '../../test/fixtures';
 import { createSearchSync } from '../sync/create-search-sync';

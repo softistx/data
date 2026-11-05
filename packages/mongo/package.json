@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/mongo",
+	"name": "@softistx/mongo",
 	"version": "0.26.0",
 	"description": "A typed MongoDB collection from a Zod schema: its indexes and $jsonSchema validator synced idempotently, a typed repository with pagination, transactions, optimistic locking, soft delete and its own errors",
 	"license": "MIT",
@@ -46,8 +46,8 @@
 		"directory": "packages/mongo"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",

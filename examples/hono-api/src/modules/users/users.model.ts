@@ -1,4 +1,4 @@
-import { defineCollection, id, objectId } from '@nxgt/mongo';
+import { defineCollection, id, objectId } from '@softistx/mongo';
 import { z } from 'zod';
 
 /**

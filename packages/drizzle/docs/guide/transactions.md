@@ -5,7 +5,7 @@ resolves, rolled back when it throws, and a database error turned into a
 [`DataError`](errors.md) on the way out.
 
 ```ts
-import { withTransaction } from '@nxgt/drizzle/pg';
+import { withTransaction } from '@softistx/drizzle/pg';
 import { teamRepository, userRepository } from './repositories';
 import { db } from './db';
 
@@ -105,7 +105,7 @@ is a sentence somebody wrote on purpose, and is left alone.
 | calls `tx.rollback()` | rolls back, and throws Drizzle's `TransactionRollbackError` |
 
 ```ts
-import { ConflictError } from '@nxgt/drizzle';
+import { ConflictError } from '@softistx/drizzle';
 
 try {
 	await withTransaction(db, async (tx) => {
@@ -193,7 +193,7 @@ type TransactionOf<TDb extends PgDatabase> = Parameters<Parameters<TDb['transact
 takes one stays typed:
 
 ```ts
-import type { TransactionOf } from '@nxgt/drizzle/pg';
+import type { TransactionOf } from '@softistx/drizzle/pg';
 import type { db } from './db';
 
 async function chargeCustomer(tx: TransactionOf<typeof db>, id: string) {

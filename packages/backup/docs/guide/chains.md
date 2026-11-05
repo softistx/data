@@ -11,7 +11,7 @@ import {
 	directorySource,
 	directoryTarget,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -126,7 +126,7 @@ import {
 	defineBackup,
 	localRepository,
 	type RestoreTarget,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 function memorySource(entries: Record<string, string>): BackupSource {
 	return {
@@ -332,7 +332,7 @@ name since the parent's position keeps its recorded fingerprint, so it is
 not fetched:
 
 ```ts
-import type { BackupSource, Since } from '@nxgt/backup';
+import type { BackupSource, Since } from '@softistx/backup';
 
 const api = 'http://localhost:3000/admin';
 
@@ -403,7 +403,7 @@ import {
 	defineBackup,
 	directorySource,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -464,7 +464,7 @@ hence the refusal. A full backup lands everywhere, and the chains start
 again from it:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.create(source, { kind: 'incremental', identities });
@@ -568,7 +568,7 @@ await backups.create(source, { kind: 'incremental', identities: [newIdentity] })
 
 ## Upgrade every process that prunes before the first incremental
 
-`@nxgt/backup` 0.5 reads only full manifests. To a 0.5 `prune`, an
+`@softistx/backup` 0.5 reads only full manifests. To a 0.5 `prune`, an
 incremental or differential backup is **unreadable** — `its kind is not one
 this version reads` — so it never removes one, and **does not know what it
 builds on**: its policy can remove the full backup an incremental needs,
@@ -579,7 +579,7 @@ process that reads or prunes the repository to 0.6 first, then create the
 first incremental — [upgrading](../upgrading.md#05--06).
 
 ```sh
-bun add @nxgt/backup@^0.6.0
+bun add @softistx/backup@^0.6.0
 ```
 
 ## Errors

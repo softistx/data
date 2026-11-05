@@ -1,6 +1,6 @@
 # Roadmap
 
-Where `@nxgt/redis` is going. A direction, not a commitment: the version an
+Where `@softistx/redis` is going. A direction, not a commitment: the version an
 item shipped in is the only number on this page.
 
 ## Now
@@ -56,7 +56,7 @@ item shipped in is the only number on this page.
   compare-and-delete script.
 - **Retries of its own** — Bun's client reconnects; a command that fails
   fails, and what comes back is Redis's own error, as `RedisError`.
-- **An actor, or a session** — `@nxgt/mongo`'s `openMongo` derives its object with
+- **An actor, or a session** — `@softistx/mongo`'s `openMongo` derives its object with
   `as(actor)` and `withSession`, because MongoDB has something to stamp and
   something to carry. Redis has neither, so what `openRedis` gives back is the
   same object for every request, is never derived, and `close()` always
@@ -138,7 +138,7 @@ item shipped in is the only number on this page.
   - **Benchmark** — throughput and latency, published in the
     [queue guide](guide/queues.md#benchmark).
 
-- **`@nxgt/redis/testing`** — `startTestRedis()` starts a real Redis for a
+- **`@softistx/redis/testing`** — `startTestRedis()` starts a real Redis for a
   suite, on a free port with no Docker, at the version this package is tested
   against, and resolves to `{ uri, reset, stop }` (`reset` is `FLUSHALL`);
   `buildTestRedis()` builds it ahead of the suite, and `$REDIS_BIN` (or

@@ -1,5 +1,5 @@
 import { isAbsolute } from 'node:path';
-import type { KeepPolicy, Repository } from '@nxgt/backup';
+import type { KeepPolicy, Repository } from '@softistx/backup';
 import type { Db, Document } from 'mongodb';
 import type { CollectionFilter } from '../source/collections';
 
@@ -20,7 +20,7 @@ export const DEFAULT_KEEP: KeepPolicy = {
 export interface MongoBackupsOptions {
 	/** The database backed up. */
 	db: Db;
-	/** Where backups go: an absolute folder, or `@nxgt/backup` repositories — `s3Repository` among them. */
+	/** Where backups go: an absolute folder, or `@softistx/backup` repositories — `s3Repository` among them. */
 	repository: string | Repository | readonly [Repository, ...Repository[]];
 	/** The file `nxgt-mongo-backup keygen` wrote: an absolute path. */
 	keyFile: string;
@@ -66,7 +66,7 @@ interface RestoreDocuments extends RestoreCommon {
 	replace?: never;
 }
 
-// A copy of @nxgt/backup's checkPolicy rule list (AGENTS.md, duplication):
+// A copy of @softistx/backup's checkPolicy rule list (AGENTS.md, duplication):
 // tied to KeepPolicy so a rule added there fails the typecheck here.
 const RULES = [
 	'last',

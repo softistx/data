@@ -362,7 +362,7 @@ its own; a key built from it must stay a plain relative path, as for a
 
 ```ts
 import { S3Client } from 'bun';
-import { s3Repository } from '@nxgt/backup';
+import { s3Repository } from '@softistx/backup';
 
 s3Repository({ client: new S3Client({ bucket: 'my-backups' }), prefix: 'nightly/eu' }); // not '/nightly/eu/'
 ```
@@ -558,7 +558,7 @@ reuse the staged file under the stream still reading it.
 **Fix:** resolve `write` only once the stream has ended:
 
 ```ts
-import type { RestoreTarget } from '@nxgt/backup';
+import type { RestoreTarget } from '@softistx/backup';
 
 declare function upload(name: string, body: ReadableStream<Uint8Array>): Promise<void>;
 
@@ -640,7 +640,7 @@ is there. That lock is one of:
 `LOCKED` as "skipped, try later" rather than as a failure:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.create(source);
@@ -696,7 +696,7 @@ why the store dropped out or the process stalled. If the store is known to
 drop out for minutes at a time, a longer lease rides it out:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.create(source);
@@ -819,7 +819,7 @@ end resolved anyway.
 then run the backup again and verify it from that repository.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.create(source);
@@ -964,7 +964,7 @@ has no `trusted`; for any other, do not restore it, and find out who wrote
 it.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await reader.restore(id, target, { identities });
@@ -1084,17 +1084,17 @@ package reads. The reason after the colon says which check failed:
 | `it is not JSON`, `it is not a JSON object` | a file cut short, or not a manifest |
 | `it is not an nxgt-backup manifest` | a `manifest.json` from something else |
 | `its format is one this version does not read` | written by a later version: upgrade to read it |
-| `its kind is not one this version reads` | an incremental or differential backup read by `@nxgt/backup` 0.5 or earlier — [upgrade](#incremental-backups-are-in-unreadable) — or a later version's kind, or an edit |
+| `its kind is not one this version reads` | an incremental or differential backup read by `@softistx/backup` 0.5 or earlier — [upgrade](#incremental-backups-are-in-unreadable) — or a later version's kind, or an edit |
 | `its compression is not zstd` | a later version's backup, or an edit |
 | `its parent does not fit its kind` | a full backup with a `parent`, an incremental or differential one without one, or a `parent` that is not a backup id older than the manifest's own `id`: an edited or damaged manifest |
 | `its backup name is not one`, `its id is not a backup id`, `its createdAt is not an ISO date`, `its recipients are not age public keys` | an edited or damaged manifest |
 | `an object is not a record`, `an object key is not one this format writes`, `an object size is not a whole number of bytes`, `an object sha256 is not 64 hex digits`, `its catalog key is not catalog.age`, `its objects are not a list`, `its objects are not numbered in order` | an edited or damaged manifest |
 
-**Fix:** another repository's copy; and a newer `@nxgt/backup` for a format
+**Fix:** another repository's copy; and a newer `@softistx/backup` for a format
 it does not read.
 
 ```sh
-bun add @nxgt/backup@latest
+bun add @softistx/backup@latest
 ```
 
 ### `verify on "app": the manifest is another backup’s (repository "local")`
@@ -1218,7 +1218,7 @@ place without being asked for.
 in the job:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.create(source, { kind: 'incremental', identities });
@@ -1272,7 +1272,7 @@ not be restored from it, so the repository is left out of the run.
 build on it in every repository.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 const lacksParent = (error: unknown) =>
 	error instanceof BackupError &&
@@ -1346,7 +1346,7 @@ repository is left out with this as its outcome, inside `PARTIAL`.
 **Why:** a backup of its chain — its parent, or one further down — has no
 manifest in that repository any more. Its entries may live there, so the
 backup cannot be restored whole, and is not restored in part. Most often a
-`prune` by `@nxgt/backup` 0.5, which cannot read incremental manifests and
+`prune` by `@softistx/backup` 0.5, which cannot read incremental manifests and
 so does not keep their bases; or a deletion by hand, a lifecycle rule, a
 copy that left a folder behind.
 **Fix:** restore from a repository that still holds the whole chain, or the
@@ -1510,7 +1510,7 @@ The causes are those of
 **Fix:** treat it as "skipped": the next run prunes.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.prune({ keep: { last: 7, daily: 14 } });
@@ -1533,7 +1533,7 @@ the holds cannot remove the backup after.
 **Fix:** retry once the run ends; holding or lifting again is harmless.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 for (let attempt = 1; ; attempt++) {
 	try {
@@ -1591,7 +1591,7 @@ it out rather than failing, with no error and nothing in `unreadable`.
 says so:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 const removed = await backups.verify(id).then(
 	() => false,
@@ -1802,7 +1802,7 @@ console.log(`${created.reused} of ${created.entries} entries unchanged`);
 
 ### Incremental backups are in `unreadable`
 
-**When:** `list` or `prune` from `@nxgt/backup` 0.5 or earlier, on a
+**When:** `list` or `prune` from `@softistx/backup` 0.5 or earlier, on a
 repository where 0.6 made incremental or differential backups; `verify` and
 `restore` there fail with
 `the manifest is unreadable: its kind is not one this version reads`.
@@ -1815,5 +1815,5 @@ incremental then fails with
 to 0.6, before making incrementals — [upgrading](upgrading.md#05--06).
 
 ```sh
-bun add @nxgt/backup@^0.6.0
+bun add @softistx/backup@^0.6.0
 ```

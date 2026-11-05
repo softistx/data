@@ -131,7 +131,7 @@ function valuesOf(
  * column says otherwise. PostgreSQL checks `NOT NULL` on the row it would
  * insert before it looks for a conflict, so a `version` with no default
  * would refuse every upsert — for a key that is there too — while `create`
- * is made to name it by its types. `@nxgt/mongo` starts a missing version at
+ * is made to name it by its types. `@softistx/mongo` starts a missing version at
  * 0 the same way.
  */
 function seeded(ctx: RepositoryContext, row: AnyRow): AnyRow {
@@ -149,7 +149,7 @@ const CREATION = ['createdAt', 'createdBy'];
  * Whether the update half leaves this key alone: a creation stamp, or a
  * primary-key column — every one of a composite key's. A `values` that names
  * the id chooses it for an insert; on a row that is already there it would
- * move the row to another id, which `@nxgt/mongo`'s upsert does not do to
+ * move the row to another id, which `@softistx/mongo`'s upsert does not do to
  * `_id` either, and which `update` refuses outright.
  */
 function kept(ctx: RepositoryContext, key: string): boolean {

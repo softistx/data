@@ -1,6 +1,6 @@
 // The guards an app exports, defined and bound, behind exported values whose
 // types are inferred: a declaration build must be able to name each one
-// through `@nxgt/redis` and its peers alone (TS2883 otherwise).
+// through `@softistx/redis` and its peers alone (TS2883 otherwise).
 import {
 	bindCache,
 	bindIdempotency,
@@ -11,8 +11,8 @@ import {
 	defineRateLimit,
 	defineRedis,
 	openRedis,
-} from '@nxgt/redis';
-import { startTestRedis } from '@nxgt/redis/testing';
+} from '@softistx/redis';
+import { startTestRedis } from '@softistx/redis/testing';
 import type { RedisClient } from 'bun';
 import { z } from 'zod';
 

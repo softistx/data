@@ -1,14 +1,14 @@
 // Every part of the Mongo an app exports, behind exported values whose types
 // are inferred: a declaration build must be able to name each one through
-// `@nxgt/mongo` and the peers alone (TS2883 otherwise).
+// `@softistx/mongo` and the peers alone (TS2883 otherwise).
 import {
 	defineCollection,
 	defineMongo,
 	id,
 	objectId,
 	openMongo,
-} from '@nxgt/mongo';
-import { defineBucket } from '@nxgt/mongo/gridfs';
+} from '@softistx/mongo';
+import { defineBucket } from '@softistx/mongo/gridfs';
 import type { ObjectId } from 'mongodb';
 import { z } from 'zod';
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-Where `@nxgt/s3` is going. A direction, not a commitment: the version an item
+Where `@softistx/s3` is going. A direction, not a commitment: the version an item
 shipped in is the only number on this page.
 
 ## Now
@@ -53,7 +53,7 @@ _Nothing queued._
   so a key from `list` maps back to its params without parsing it by hand —
   0.7.0.
 - **A deadline on the test S3 server's `reset` and `createBucket`** —
-  `@nxgt/s3/testing` takes `timeoutMs` on both, so a stuck server fails a test
+  `@softistx/s3/testing` takes `timeoutMs` on both, so a stuck server fails a test
   hook with `S3Error` `TIMEOUT` that names the bucket — 0.8.0.
 - **A deadline on `put` and `list`** — `timeoutMs` on both, and the bucket's
   default now bounds them too: no answer in time rejects with `S3Error`
@@ -69,7 +69,7 @@ _Nothing queued._
   `stat`, `exists`, `bytes`, `text` and `delete`, or as the bucket's default on
   `bindBucket`: no answer in time rejects with `S3Error` `TIMEOUT` and aborts
   the request, which Bun's own calls (360 s) cannot do — 0.5.0.
-- **`@nxgt/s3/testing`** — `startTestS3()` starts a real S3 API (SeaweedFS) on
+- **`@softistx/s3/testing`** — `startTestS3()` starts a real S3 API (SeaweedFS) on
   free ports for a suite, with `createBucket`, `reset` and `stop`, and the
   options `bindBucket` takes. The binary is checked against a pinned SHA-256
   before it runs. See the [testing guide](guide/testing.md) — 0.5.0.

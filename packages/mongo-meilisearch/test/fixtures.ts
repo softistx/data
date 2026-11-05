@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach } from 'bun:test';
-import { bindIndex, defineIndex } from '@nxgt/meilisearch';
+import { bindIndex, defineIndex } from '@softistx/meilisearch';
 import {
 	closeMongo,
 	defineCollection,
@@ -8,7 +8,7 @@ import {
 	type MongoOf,
 	openMongo,
 	type ReadDocumentOf,
-} from '@nxgt/mongo';
+} from '@softistx/mongo';
 import { z } from 'zod';
 import { createSearchSync } from '../src';
 import type { RunningSearchSync, SearchSyncOptions } from '../src/sync/types';

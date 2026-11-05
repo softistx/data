@@ -1,6 +1,6 @@
 // What an app exports, defined and bound, behind exported values whose types
 // are inferred: a declaration build must be able to name each one through
-// `@nxgt/backup` alone (TS2883 otherwise).
+// `@softistx/backup` alone (TS2883 otherwise).
 import {
 	bindBackup,
 	defineBackup,
@@ -8,7 +8,7 @@ import {
 	directoryTarget,
 	generateSigningKeys,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 export const appBackup = defineBackup({ name: 'app' });
 

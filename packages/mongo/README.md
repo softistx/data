@@ -1,11 +1,11 @@
-# @nxgt/mongo
+# @softistx/mongo
 
 An application's MongoDB in one object: a configuration checked once, the
 clients it needs opened from it, and every collection typed on the database it
 lives in — with its GridFS files beside them, in the same transactions.
 
 ```ts
-import { defineMongo, openMongo } from '@nxgt/mongo';
+import { defineMongo, openMongo } from '@softistx/mongo';
 import * as collections from './models';   // every `defineCollection` of the app
 
 export const mongo = await openMongo(
@@ -38,8 +38,19 @@ does not hide it: the driver's own methods are on the very same object, so
 
 ## Install
 
+`@softistx/mongo` is a private package on GitHub Packages. It moved from
+`@nxgt/mongo` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+```
+
 ```sh
-bun add @nxgt/mongo mongodb zod
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/mongo mongodb zod
 ```
 
 `mongodb` (>=7) and `zod` (>=4.6.5) are peer dependencies, so your application
@@ -50,7 +61,7 @@ is a required peer too, the range every `@nxgt` package accepts.
 
 ```ts
 import { MongoClient } from 'mongodb';
-import { defineCollection, id } from '@nxgt/mongo';
+import { defineCollection, id } from '@softistx/mongo';
 import { z } from 'zod';
 
 export const users = defineCollection({
@@ -76,9 +87,9 @@ const db = client.db('app');
 
 | import | what it holds |
 | --- | --- |
-| `@nxgt/mongo` | the collections: definitions, `getCollection`, the queries, change streams and the errors, and the [wiring](#wiring): `defineMongo`, `openMongo` and `discoverCollections`. Not migrations, and not files — those are the two subpaths below |
-| `@nxgt/mongo/migrations` | [migrations](#migrations): `defineMigration`, `migrate`, `rollback`, `migrationStatus`, `MigrationError`, `MigrationLockedError` |
-| `@nxgt/mongo/gridfs` | [files](#files): `defineBucket`, `getFiles`, `FileHandle`, `parseRange`, `resetBucketSync`, the option types `TypedPutOptions` and `PutOnceOptions`, and the errors it raises |
+| `@softistx/mongo` | the collections: definitions, `getCollection`, the queries, change streams and the errors, and the [wiring](#wiring): `defineMongo`, `openMongo` and `discoverCollections`. Not migrations, and not files — those are the two subpaths below |
+| `@softistx/mongo/migrations` | [migrations](#migrations): `defineMigration`, `migrate`, `rollback`, `migrationStatus`, `MigrationError`, `MigrationLockedError` |
+| `@softistx/mongo/gridfs` | [files](#files): `defineBucket`, `getFiles`, `FileHandle`, `parseRange`, `resetBucketSync`, the option types `TypedPutOptions` and `PutOnceOptions`, and the errors it raises |
 
 ## Definition
 
@@ -225,7 +236,7 @@ changed, creates the indexes that are missing, and rebuilds those whose options
 changed. Run it twice and the second run sends nothing.
 
 ```ts
-import { syncCollections } from '@nxgt/mongo';
+import { syncCollections } from '@softistx/mongo';
 
 const reports = await syncCollections(db, [users, teams]);
 // [{ name: 'users', created: true, validator: 'created',
@@ -251,7 +262,7 @@ keep up to date — importing the module that defines a collection is what puts
 it in:
 
 ```ts
-import { syncAll } from '@nxgt/mongo';
+import { syncAll } from '@softistx/mongo';
 import './collections';            // the definitions
 
 const reports = await syncAll(db);
@@ -303,7 +314,7 @@ no longer see is still in shape.
 ## Documents
 
 ```ts
-import { getCollection } from '@nxgt/mongo';
+import { getCollection } from '@softistx/mongo';
 
 const collection = getCollection(db, users);   // a Db, or a MongoClient
 
@@ -420,7 +431,7 @@ when you want the refusal **explicit**, so that a malformed id is a 400 of its
 own rather than the 404 an id that matches nothing gives:
 
 ```ts
-import { toObjectId, tryObjectId, isValidObjectId, objectIdParam } from '@nxgt/mongo';
+import { toObjectId, tryObjectId, isValidObjectId, objectIdParam } from '@softistx/mongo';
 
 await repo.getById(toObjectId(params.id));   // an ObjectId, or InvalidIdError
 tryObjectId(params.id);                      // an ObjectId, or undefined
@@ -795,7 +806,7 @@ The endings are in
 ## Transactions
 
 ```ts
-import { withTransaction } from '@nxgt/mongo';
+import { withTransaction } from '@softistx/mongo';
 
 await withTransaction(client, async (session) => {
 	const team = await teams.withSession(session).create({ name: 'Core' });
@@ -871,8 +882,8 @@ application never reads a numeric code:
 | `InvalidCursorError` | `INVALID_CURSOR` | a cursor this package did not write, or one written for another ordering or scope. The message names the call and the collection |
 | `InvalidIdError` | `INVALID_ID` | a value that is no `ObjectId`, nor the string of one — raised by `toObjectId`, `toObjectIds` and `objectIdParam`, and by `put({ id })`, where the id is the caller's own. Reading a string never throws: a malformed id on `findById`, `get`, `serve` or any other read matches nothing |
 | `CorruptFileError` | `CORRUPT_FILE` | a stored file is missing a chunk, or one of them is short, or one holds something that is not bytes — raised while its bytes are read, not when it is found, and naming the chunk, the file and the bucket |
-| `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@nxgt/mongo/migrations` |
-| `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@nxgt/mongo/migrations` |
+| `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@softistx/mongo/migrations` |
+| `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` closed every client while this `connectMongo` was still connecting. It carries no URI: a connection string holds the password |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` (match on that: `serverCodeName` is `undefined` on a write error, see [the errors guide](docs/guide/errors.md#what-they-carry)) — and the one answer MongoDB should never give: an `upsert` answered with no document, which says so and asks for a report |
 
@@ -890,7 +901,7 @@ driver already retries those for you.
 ## Connecting
 
 ```ts
-import { closeMongo, connectMongo, getCollection } from '@nxgt/mongo';
+import { closeMongo, connectMongo, getCollection } from '@softistx/mongo';
 
 const mongo = await connectMongo('mongodb://db.internal:27017/app', { appName: 'api' });
 const users = getCollection(mongo.db, usersDefinition);
@@ -928,7 +939,7 @@ never does — rewriting documents. They are a list, in code, applied in order
 and recorded:
 
 ```ts
-import { defineMigration, migrate, migrationStatus, rollback } from '@nxgt/mongo/migrations';
+import { defineMigration, migrate, migrationStatus, rollback } from '@softistx/mongo/migrations';
 
 export const migrations = [
 	defineMigration({
@@ -1006,13 +1017,13 @@ await migrationStatus(db, migrations, options);
 
 ## Files
 
-`@nxgt/mongo/gridfs` stores files in MongoDB itself, with the shape the rest
+`@softistx/mongo/gridfs` stores files in MongoDB itself, with the shape the rest
 of this package has: a bucket is described once, its metadata is a schema, and
 what you get back is typed.
 
 ```ts
-import { defineBucket, getFiles } from '@nxgt/mongo/gridfs';
-import { objectId } from '@nxgt/mongo';
+import { defineBucket, getFiles } from '@softistx/mongo/gridfs';
+import { objectId } from '@softistx/mongo';
 
 export const avatars = defineBucket({
 	name: 'avatars',
@@ -1276,7 +1287,7 @@ well.
 | `autoSync` | creates the bucket's indexes before the first call that needs them. Default off |
 | `session` | the session every call runs in — `withSession` is the same thing, later |
 
-`@nxgt/mongo/gridfs` re-exports the errors it raises — `NotFoundError`,
+`@softistx/mongo/gridfs` re-exports the errors it raises — `NotFoundError`,
 `ConflictError`, `ValidationError`, `CorruptFileError`, `InvalidIdError`,
 `InvalidCursorError` — so catching one does not mean importing the root
 package beside it. They are the very same classes.
@@ -1370,7 +1381,7 @@ A single database is named `default`.
 | `options` | `{}` | The collection options of this package, for every collection. |
 | `optionsFor` | `{}` | The same, per key, merged over `options`. |
 | `autoSync` | `false` | Sync each collection before its first operation, and create each bucket's indexes before its first call. A bucket's first call inside a transaction then makes the driver run the body twice: call `syncBuckets()` at start-up instead. |
-| `buckets` | — | `import * as buckets from './files'`: `@nxgt/mongo/gridfs` buckets, on the scope beside the collections. |
+| `buckets` | — | `import * as buckets from './files'`: `@softistx/mongo/gridfs` buckets, on the scope beside the collections. |
 | `bucketOptions` | `{}` | `validate`, `coerce`, `hash`, for every bucket. Not `session` or `autoSync`, and not without `buckets`. |
 | `transactions` | `{}` | `{ retryTransient: false }` makes every transaction this Mongo starts run once, unless its call says `retryTransient: true`. The Mongo's, so beside `databases` for several. See [A default for the whole client](docs/guide/transactions.md#a-default-for-the-whole-client). |
 
@@ -1413,7 +1424,7 @@ For a **script** — a sync or a migration run from the repository — the
 definitions can be read from disk instead:
 
 ```ts
-import { connectMongo, discoverCollections, syncCollections } from '@nxgt/mongo';
+import { connectMongo, discoverCollections, syncCollections } from '@softistx/mongo';
 
 const mongo = await connectMongo(process.env.MONGO_URI!);
 const definitions = await discoverCollections({ glob: 'src/**/*.model.ts' });
@@ -1482,10 +1493,10 @@ with no `buckets`.
   Pass `await new MongoClient(uri).connect()`.
 - **Bucket indexes are not created by `sync()`.** Call `syncBuckets()` beside
   it. Until one of them has run — or a database's `autoSync` has — every read
-  of a file scans the whole chunks collection, and `@nxgt/mongo/gridfs` says
+  of a file scans the whole chunks collection, and `@softistx/mongo/gridfs` says
   so once with an `NxgtGridFSMissingIndex` process warning.
 - **With `autoSync`, a bucket's first upload inside a transaction runs the
-  body twice**, and a stream source is spent by then: `@nxgt/mongo/gridfs`
+  body twice**, and a stream source is spent by then: `@softistx/mongo/gridfs`
   refuses it with a `TypeError` and the transaction commits nothing. Call
   `syncBuckets()` at start-up, before any transactional upload.
 - **`mongo.db` throws `SEVERAL_DATABASES` with several databases**, where its
@@ -1536,8 +1547,8 @@ each: [configuration](docs/guide/wiring/configuration.md), the
 | `WiringError`, `WiringErrorCode`, `WiringErrorOptions` | what the wiring refuses, a `TypeError` with a `code` |
 | `discoverCollections(options)`, `DiscoverOptions` | definitions read from a glob, for scripts, under Bun |
 | `DbScope`, `SoleScope`, `DbName`, `DbMemberName`, `DatabaseConfig`, `CollectionsIn`, `CollectionsOf`, `BucketsIn`, `BucketsOf`, `BucketSyncReport`, `NoCollision`, `NoBucketCollision`, `NoOwnedBucketOption`, `NoTransactionsInDatabase`, `NoBucketsToOption`, `Unwired` | the types the wiring is written with |
-| `defineMigration`, `migrate`, `rollback`, `migrationStatus`, `MigrationError`, `MigrationLockedError` | from `@nxgt/mongo/migrations`: migrations, in code |
-| `defineBucket`, `getFiles` | from `@nxgt/mongo/gridfs`: a bucket, described once and bound to a database |
+| `defineMigration`, `migrate`, `rollback`, `migrationStatus`, `MigrationError`, `MigrationLockedError` | from `@softistx/mongo/migrations`: migrations, in code |
+| `defineBucket`, `getFiles` | from `@softistx/mongo/gridfs`: a bucket, described once and bound to a database |
 | `TypedBucket`, `TypedPutOptions`, `PutOnceOptions` | what a bound bucket is, and what its writes take. `PutOnceOptions` is the same without `id` |
 | `FileHandle` | a file that has been found, not read: `bytes`, `text`, `json`, `blob`, `stream`, `response` |
 | `parseRange` | a `Range` header read against a known size, for a handler that serves bytes itself |
@@ -1748,7 +1759,7 @@ operator, and getting it subtly wrong is worse than being honest about it.
 - **`autoSync` remembers across a dropped database.** The memo is what makes it
   sync once rather than before every call, and `dropDatabase` does not clear
   it. `resetAutoSync(db)` does. A bucket keeps a memo of its own, and
-  `resetBucketSync(db)` — from `@nxgt/mongo/gridfs` — is what forgets it. A
+  `resetBucketSync(db)` — from `@softistx/mongo/gridfs` — is what forgets it. A
   bucket's own `drop()` calls it, for the whole **database**, since the memo
   is kept per database: dropping one bucket forgets every bucket of it. What
   is left is an index taken away from outside this process — by hand, by
@@ -1840,7 +1851,7 @@ operator, and getting it subtly wrong is worse than being honest about it.
   Measured on mongodb 7.6.0: neither `openUploadStream`, nor
   `openDownloadStream`, nor `GridFSBucket.delete`, nor `rename` has a
   `session` option — a write through the driver's bucket leaves the
-  transaction it was asked to run in, without a word. `@nxgt/mongo/gridfs`
+  transaction it was asked to run in, without a word. `@softistx/mongo/gridfs`
   writes and reads the chunk documents itself, which is what makes
   `withSession` mean anything. `files.raw` is still the driver's bucket, and
   still takes no session: it is an escape hatch, not a transactional one.

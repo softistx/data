@@ -12,7 +12,7 @@ import {
 	defineBackup,
 	directorySource,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -91,7 +91,7 @@ Each `outcome.error` is a `BackupError` with that `code`, `backup` and
 Match `LOCKED` alone when you mean "another run holds it":
 
 ```ts
-import { BackupError, type RepositoryOutcome } from '@nxgt/backup';
+import { BackupError, type RepositoryOutcome } from '@softistx/backup';
 
 /** The repositories `create` skipped because their lock was taken. */
 export function lockedIn(error: unknown): string[] {
@@ -285,7 +285,7 @@ import {
 	defineBackup,
 	directorySource,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [

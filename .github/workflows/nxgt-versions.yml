@@ -32,7 +32,7 @@ permissions:
 jobs:
   check:
     name: '@nxgt/* devDependencies at npm latest'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}

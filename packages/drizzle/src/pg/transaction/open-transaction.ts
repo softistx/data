@@ -29,7 +29,7 @@ const held = new AsyncLocalStorage<Held>();
  * pool and the call would have worked. Worse, a fire-and-forget one —
  * `setTimeout(() => { void repository.findMany() })` — became an unhandled
  * rejection, which ends the process in Bun. Both measured on bun 1.4.2;
- * `@nxgt/mongo`'s `subscription.ts` holds a closeable state in its own
+ * `@softistx/mongo`'s `subscription.ts` holds a closeable state in its own
  * `AsyncLocalStorage` for the same reason.
  */
 export async function whileHolding<T>(

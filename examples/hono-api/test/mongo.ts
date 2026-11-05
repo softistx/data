@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach } from 'bun:test';
 import { join } from 'node:path';
-import { closeMongo, defineMongo, openMongo } from '@nxgt/mongo';
+import { closeMongo, defineMongo, openMongo } from '@softistx/mongo';
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 import * as collections from '../src/collections';
 import type { AppMongo } from '../src/db';

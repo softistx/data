@@ -5,7 +5,7 @@
 client you open yourself works everywhere too.
 
 ```ts
-import { closeMongo, connectMongo, getCollection } from '@nxgt/mongo';
+import { closeMongo, connectMongo, getCollection } from '@softistx/mongo';
 import { users } from './collections';
 
 const mongo = await connectMongo(process.env.MONGO_URL, { appName: 'api' });
@@ -61,7 +61,7 @@ still waiting comes back holding nothing. It rejects rather than hand out a
 closed client, and the rejection is a `ConnectionError`:
 
 ```ts
-import { ConnectionError, closeMongo, connectMongo } from '@nxgt/mongo';
+import { ConnectionError, closeMongo, connectMongo } from '@softistx/mongo';
 
 const connecting = connectMongo(uri);
 await closeMongo();                       // a shutdown, or the end of a test file
@@ -127,8 +127,8 @@ type PingResult =
 ## Start-up, in order
 
 ```ts
-import { closeMongo, connectMongo, syncAll } from '@nxgt/mongo';
-import { migrate } from '@nxgt/mongo/migrations';
+import { closeMongo, connectMongo, syncAll } from '@softistx/mongo';
+import { migrate } from '@softistx/mongo/migrations';
 import { migrations } from './migrations';
 import './collections';
 
@@ -159,7 +159,7 @@ the same works in a consumer's test suite.
 import { afterAll, beforeAll, beforeEach } from 'bun:test';
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 import { MongoClient } from 'mongodb';
-import { getCollection, resetAutoSync } from '@nxgt/mongo';
+import { getCollection, resetAutoSync } from '@softistx/mongo';
 import { users } from './collections';
 
 let server: MongoMemoryReplSet;

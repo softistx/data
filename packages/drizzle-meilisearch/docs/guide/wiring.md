@@ -4,9 +4,9 @@ A sync is the pairing of one PostgreSQL table with one Meilisearch index:
 `createSearchSync` describes it, and the methods it gives back do the work.
 
 ```ts
-import { createRepository } from '@nxgt/drizzle/pg';
-import { bindIndex } from '@nxgt/meilisearch';
-import { createSearchSync } from '@nxgt/drizzle-meilisearch';
+import { createRepository } from '@softistx/drizzle/pg';
+import { bindIndex } from '@softistx/meilisearch';
+import { createSearchSync } from '@softistx/drizzle-meilisearch';
 import { db, meili } from './clients';              // a Drizzle db, an SDK client
 import { articles, articleIndex } from './search';
 
@@ -27,12 +27,12 @@ until [a write call](indexing-writes.md) or [`reindexAll`](reindex.md).
 
 ## The two definitions
 
-The table is declared with Drizzle and `@nxgt/drizzle`'s column helpers, the
-index with `@nxgt/meilisearch`. Neither knows about this package.
+The table is declared with Drizzle and `@softistx/drizzle`'s column helpers, the
+index with `@softistx/meilisearch`. Neither knows about this package.
 
 ```ts
-import { id, softDelete, timestamps } from '@nxgt/drizzle/pg';
-import { defineIndex } from '@nxgt/meilisearch';
+import { id, softDelete, timestamps } from '@softistx/drizzle/pg';
+import { defineIndex } from '@softistx/meilisearch';
 import { boolean, pgTable, text } from 'drizzle-orm/pg-core';
 
 export const articles = pgTable('articles', {
@@ -55,7 +55,7 @@ export const articleIndex = defineIndex<ArticleHit>()({
 });
 ```
 
-The index's **settings** are `@nxgt/meilisearch`'s to apply, as a startup or
+The index's **settings** are `@softistx/meilisearch`'s to apply, as a startup or
 deployment step:
 
 ```ts
@@ -74,7 +74,7 @@ included — and gives the index's document, typed by its definition. `null`
 keeps a row **out** of the index, and takes it out if it was in.
 
 ```ts
-import type { Transform } from '@nxgt/drizzle-meilisearch';
+import type { Transform } from '@softistx/drizzle-meilisearch';
 
 export const toHit: Transform<typeof articles, typeof articleIndex> = (
 	article,
@@ -120,13 +120,13 @@ toIndexId: (article) => article.id,
 The MongoDB bridge defaults this to `String`, because every document there has
 an `_id`. Here nothing could be defaulted to: Drizzle 1.0's column types do
 not carry `.primaryKey()`, so neither the repository nor the table can say
-which column holds the id — `@nxgt/drizzle`'s own `PrimaryKeyOf` falls back to
+which column holds the id — `@softistx/drizzle`'s own `PrimaryKeyOf` falls back to
 the key `id` for exactly that reason. One line per sync says it outright, and
 says it where the index's own id type can check it:
 
 ```ts
-import { bindIndex, defineIndex } from '@nxgt/meilisearch';
-import { createRepository } from '@nxgt/drizzle/pg';
+import { bindIndex, defineIndex } from '@softistx/meilisearch';
+import { createRepository } from '@softistx/drizzle/pg';
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
 
 const counters = pgTable('counters', {
@@ -288,8 +288,8 @@ interface SearchSync<TTable extends PgTable, I extends AnyIndexDefinition> {
 }
 ```
 
-`Row` is `@nxgt/drizzle`'s, `DocumentOf` and `IdOf` are
-`@nxgt/meilisearch`'s. The package exports one function, `createSearchSync`;
+`Row` is `@softistx/drizzle`'s, `DocumentOf` and `IdOf` are
+`@softistx/meilisearch`'s. The package exports one function, `createSearchSync`;
 one class, `SearchSyncError`; and nine types — `SearchSync`,
 `SearchSyncOptions`, `SyncRepository`, `Transform`, `ToIndexId`,
 `IndexWriteOptions`, `ReindexReport`, `SearchSyncErrorCode` and

@@ -1,4 +1,4 @@
-# @nxgt/s3
+# @softistx/s3
 
 ## 0.11.0
 

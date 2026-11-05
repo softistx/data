@@ -1,4 +1,4 @@
-import { defineRedis, type RedisOf } from '@nxgt/redis';
+import { defineRedis, type RedisOf } from '@softistx/redis';
 import { env } from './env';
 import * as articleGuards from './modules/articles/articles.guards';
 

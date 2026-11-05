@@ -5,7 +5,7 @@ and reports each under its name. It is written for a health endpoint: it
 never throws, and it answers within its deadline whatever the servers do.
 
 ```ts
-import { defineMongo, openMongo } from '@nxgt/mongo';
+import { defineMongo, openMongo } from '@softistx/mongo';
 import * as collections from './models';
 
 export const mongo = await openMongo(
@@ -31,7 +31,7 @@ app.get('/health', async (c) => {
 
 `Record<DbName, PingResult>`, where `PingResult` is the type a `connectMongo`
 connection's own `ping` answers with —
-`import type { PingResult } from '@nxgt/mongo'`:
+`import type { PingResult } from '@softistx/mongo'`:
 
 | Result | Means |
 | --- | --- |

@@ -116,7 +116,7 @@
 - Modify: `define-queue.ts` (the option), `types.ts` (at most one line for `QueueInput.groups` and one for `AddOptions.group`; put a `QueueGroups` type in `flow-types.ts`), `view.ts` (`JobView.group?: string`), and `src/index.ts`.
 - Modify: the spec ("Groups", "Storage" rows, "Scripts" CLAIM/COMPLETE/FAIL), with `ready` as the global index, the round-robin list, the invariants, and the wake rule.
 - Test: `queue/group.spec.ts` (refusals and messages), `worker/groups.spec.ts` (Review Focus: concurrency across workers on two clients, no spin with a full group, and a freed slot waking a worker at once), `test/types/queue.ts`, and `test/declarations/queue.ts`.
-- Changeset: `.changeset/redis-queue-groups.md`, `'@nxgt/redis': minor`.
+- Changeset: `.changeset/redis-queue-groups.md`, `'@softistx/redis': minor`.
 
 - [ ] **Step 1: Write the failing tests.**
   - Each refusal gives its exact message with no round trip: `group` without `groups`, a bad group name, `concurrency` 0 or 1.5.

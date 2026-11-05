@@ -254,7 +254,7 @@ Four files this slice grows would pass 250 lines: `wiring/types.ts` (231), `wiri
 
 **Files:**
 - Modify: `packages/redis/src/index.ts` (export the types `QueueScope`, `SoleQueues`, `QueuesOf`, `QueuesIn`; `bindQueueWith`, `QueueLife` and `QueueWiring` stay internal)
-- Create: `.changeset/<name>.md` with `'@nxgt/redis': minor`
+- Create: `.changeset/<name>.md` with `'@softistx/redis': minor`
 - Docs, which the controller dispatches to the documentation agents:
   - **Guide** (`docs/guide/queues.md`), a "Wiring" section:
     - `defineRedis({ uri, prefix, queues })` and `import * as queues`;

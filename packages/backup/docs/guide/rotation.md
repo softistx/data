@@ -5,7 +5,7 @@ repository and removes the rest, and `hold` and `unhold`, the legal holds
 `prune` always respects.
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -189,7 +189,7 @@ import {
 	defineBackup,
 	directorySource,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -268,7 +268,7 @@ import {
 	directorySource,
 	localRepository,
 	s3Repository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [
@@ -410,7 +410,7 @@ one repository's outcome, these **reject** with it:
 | `LEASE_LOST` | `prune on "uploads": the lock's lease ran out before it was done (repository "local")` — `hold on …`, `unhold on …` alike | the lease is checked before every delete, and before a hold is written or lifted; it ran out, so the prune stopped. What it removed is gone; the rest stays, with at worst a backup left without its manifest, cleaned up next time. `error.id` is the backup it was removing. Find out why the store dropped out or the process stalled |
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.prune({ keep: { last: 7, daily: 14 } });

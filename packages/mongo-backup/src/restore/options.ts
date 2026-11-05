@@ -1,4 +1,4 @@
-import type { Restored, RestoreOptions, RestoreTarget } from '@nxgt/backup';
+import type { Restored, RestoreOptions, RestoreTarget } from '@softistx/backup';
 import type { Db, Document } from 'mongodb';
 import { isDocument } from '../format/document';
 import type { CollectionFilter } from '../source/collections';

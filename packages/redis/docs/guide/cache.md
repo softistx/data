@@ -7,7 +7,7 @@ holds — then bound to a client and used from anywhere.
 
 ```ts
 import { z } from 'zod';
-import { bindCache, connectRedis, defineCache } from '@nxgt/redis';
+import { bindCache, connectRedis, defineCache } from '@softistx/redis';
 
 export const userCache = defineCache({
 	name: 'user',
@@ -179,7 +179,7 @@ A value is checked against the schema **before** it is stored, and a value
 the schema refuses throws rather than being written:
 
 ```ts
-import { RedisError } from '@nxgt/redis';
+import { RedisError } from '@softistx/redis';
 
 try {
 	await users.set('u1', { id: 'u1', email: 42 } as never);
@@ -221,7 +221,7 @@ const missed = await users.remember('u1', () => row);
 expensive or must happen once, wrap it in [a lock](locks.md):
 
 ```ts
-import { withLock } from '@nxgt/redis';
+import { withLock } from '@softistx/redis';
 
 const user = await users.remember('u1', () =>
 	withLock(redis.client, 'user:u1:load', () => loadUser('u1'), {
@@ -236,7 +236,7 @@ const user = await users.remember('u1', () =>
 ```ts
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { bindCache, connectRedis, defineCache } from '@nxgt/redis';
+import { bindCache, connectRedis, defineCache } from '@softistx/redis';
 
 const profileCache = defineCache({
 	name: 'profile',
@@ -269,7 +269,7 @@ app.put('/users/:id/profile', async (c) => {
 ## Types a caller names
 
 ```ts
-import type { BoundCache, InputOf, ParamsOf, ValueOf } from '@nxgt/redis';
+import type { BoundCache, InputOf, ParamsOf, ValueOf } from '@softistx/redis';
 
 type ProfileParams = ParamsOf<typeof profileCache>;   // { userId: string }
 type Profile = ValueOf<typeof profileCache>;          // { id: string; name: string }

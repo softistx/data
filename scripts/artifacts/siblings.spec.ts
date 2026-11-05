@@ -6,22 +6,22 @@ import {
 } from './siblings';
 
 const mongo = (version: string): SiblingManifest => ({
-	name: '@nxgt/mongo',
+	name: '@softistx/mongo',
 	version,
 });
 
 const adapter = (range: string): SiblingManifest => ({
-	name: '@nxgt/mongo-meilisearch',
+	name: '@softistx/mongo-meilisearch',
 	version: '0.1.0',
-	peerDependencies: { '@nxgt/mongo': range },
+	peerDependencies: { '@softistx/mongo': range },
 });
 
-/** The workspace: `@nxgt/mongo` at 0.2.1, asked for by `workspace:^`. */
+/** The workspace: `@softistx/mongo` at 0.2.1, asked for by `workspace:^`. */
 const SOURCES = [mongo('0.2.1'), adapter('workspace:^')];
 
 describe('siblingRangeProblems', () => {
 	/**
-	 * `@nxgt/mongo-meilisearch` 0.1.0: `changeset version` bumped the sibling,
+	 * `@softistx/mongo-meilisearch` 0.1.0: `changeset version` bumped the sibling,
 	 * `bun.lock` kept the old number, and the pack asked for a range that
 	 * leaves the new sibling out.
 	 */
@@ -31,8 +31,8 @@ describe('siblingRangeProblems', () => {
 			SOURCES,
 		);
 		expect(problems).toEqual([
-			'@nxgt/mongo-meilisearch: peerDependencies.@nxgt/mongo = ^0.1.0, ' +
-				'but workspace:^ beside @nxgt/mongo@0.2.1 packs as ^0.2.1; ' +
+			'@softistx/mongo-meilisearch: peerDependencies.@softistx/mongo = ^0.1.0, ' +
+				'but workspace:^ beside @softistx/mongo@0.2.1 packs as ^0.2.1; ' +
 				'bun.lock is stale: run `bun install --lockfile-only`',
 		]);
 	});
@@ -85,12 +85,12 @@ describe('siblingRangeProblems', () => {
 	/** A manifest is JSON: a range that is not a string is reported, not a crash. */
 	test('reports a range that is not a string', () => {
 		const packed = {
-			name: '@nxgt/mongo-meilisearch',
+			name: '@softistx/mongo-meilisearch',
 			version: '0.1.0',
-			peerDependencies: { '@nxgt/mongo': 1 },
+			peerDependencies: { '@softistx/mongo': 1 },
 		};
 		expect(siblingRangeProblems([mongo('0.2.1'), packed], SOURCES)).toEqual([
-			'@nxgt/mongo-meilisearch: peerDependencies.@nxgt/mongo = 1, ' +
+			'@softistx/mongo-meilisearch: peerDependencies.@softistx/mongo = 1, ' +
 				'which is not a version range',
 		]);
 	});
@@ -99,22 +99,22 @@ describe('siblingRangeProblems', () => {
 		const packed: SiblingManifest = {
 			name: '@nxgt/a',
 			version: '1.0.0',
-			dependencies: { '@nxgt/mongo': '0.2.0' },
-			peerDependencies: { '@nxgt/mongo': '^0.2.0' },
-			optionalDependencies: { '@nxgt/mongo': '~0.2.0' },
+			dependencies: { '@softistx/mongo': '0.2.0' },
+			peerDependencies: { '@softistx/mongo': '^0.2.0' },
+			optionalDependencies: { '@softistx/mongo': '~0.2.0' },
 		};
 		const source: SiblingManifest = {
 			...packed,
-			dependencies: { '@nxgt/mongo': 'workspace:*' },
-			peerDependencies: { '@nxgt/mongo': 'workspace:^' },
-			optionalDependencies: { '@nxgt/mongo': 'workspace:~' },
+			dependencies: { '@softistx/mongo': 'workspace:*' },
+			peerDependencies: { '@softistx/mongo': 'workspace:^' },
+			optionalDependencies: { '@softistx/mongo': 'workspace:~' },
 		};
 		expect(
 			siblingRangeProblems([mongo('0.2.1'), packed], [mongo('0.2.1'), source]),
 		).toEqual([
-			expect.stringContaining('dependencies.@nxgt/mongo = 0.2.0'),
-			expect.stringContaining('peerDependencies.@nxgt/mongo = ^0.2.0'),
-			expect.stringContaining('optionalDependencies.@nxgt/mongo = ~0.2.0'),
+			expect.stringContaining('dependencies.@softistx/mongo = 0.2.0'),
+			expect.stringContaining('peerDependencies.@softistx/mongo = ^0.2.0'),
+			expect.stringContaining('optionalDependencies.@softistx/mongo = ~0.2.0'),
 		]);
 	});
 
@@ -134,8 +134,8 @@ describe('siblingRangeProblems', () => {
 	test('holds a sibling written without workspace: to the version beside it', () => {
 		const plain = [mongo('0.2.1'), adapter('^0.1.0')];
 		expect(siblingRangeProblems(plain, plain)).toEqual([
-			'@nxgt/mongo-meilisearch: peerDependencies.@nxgt/mongo = ^0.1.0 ' +
-				'leaves out @nxgt/mongo@0.2.1, the version beside it; ' +
+			'@softistx/mongo-meilisearch: peerDependencies.@softistx/mongo = ^0.1.0 ' +
+				'leaves out @softistx/mongo@0.2.1, the version beside it; ' +
 				'run `bun install --lockfile-only`',
 		]);
 		const fresh = [mongo('0.2.1'), adapter('^0.2.0')];

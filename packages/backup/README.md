@@ -1,4 +1,4 @@
-# @nxgt/backup
+# @softistx/backup
 
 Encrypted, verifiable backups on **Bun**. Each entry a source gives — a file,
 a database dump — is compressed with **zstd**, then encrypted with
@@ -25,7 +25,7 @@ import {
 	directorySource,
 	directoryTarget,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const uploads = defineBackup({ name: 'uploads' });
 
@@ -47,13 +47,24 @@ await backups.restore(created.id, directoryTarget({ path: '/srv/restore' }), {
 > **0.x.** Full, incremental and differential backups, local and S3
 > repositories, checked restores, signed manifests, a single-writer lock and
 > rotation are here; MongoDB is a source and a target in the separate
-> package [`@nxgt/mongo-backup`](https://www.npmjs.com/package/@nxgt/mongo-backup). What comes next is in the
+> package `@softistx/mongo-backup`. What comes next is in the
 > [roadmap](docs/roadmap.md).
 
 ## Install
 
+`@softistx/backup` is a private package on GitHub Packages. It moved from
+`@nxgt/backup` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+```
+
 ```sh
-bun add @nxgt/backup
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/backup
 bun add -d @types/bun typescript
 ```
 
@@ -89,7 +100,7 @@ work the same way — [encryption](docs/guide/encryption.md).
 ## Back up
 
 ```ts
-import { bindBackup, defineBackup, directorySource, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, directorySource, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -131,7 +142,7 @@ says why.
 ## Restore
 
 ```ts
-import { directoryTarget } from '@nxgt/backup';
+import { directoryTarget } from '@softistx/backup';
 
 const restored = await backups.restore(
 	id,
@@ -152,7 +163,7 @@ from it.
 ## Chains
 
 ```ts
-import { bindBackup, defineBackup, directorySource, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, directorySource, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -184,7 +195,7 @@ read what the parent recorded: the host that makes it holds a secret key.
 ## Signed manifests
 
 ```ts
-import { bindBackup, defineBackup, directorySource, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, directorySource, localRepository } from '@softistx/backup';
 
 const uploads = defineBackup({ name: 'uploads' });
 const repositories = [localRepository({ path: '/mnt/backups' })] as const;
@@ -229,7 +240,7 @@ import {
 	defineBackup,
 	directorySource,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [
@@ -267,7 +278,7 @@ import {
 	directorySource,
 	localRepository,
 	s3Repository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 // Your own client: the credentials stay with you.
 const client = new S3Client({
@@ -307,7 +318,7 @@ import {
 	defineBackup,
 	directorySource,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -348,7 +359,7 @@ lock; `list`, `verify`, `restore` and a dry-run `prune` take none —
 ## Rotation
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -383,7 +394,7 @@ A source is a `kind` and an async iterable of `{ name, open }` — plus, for
 incremental backups, an optional `fingerprint` per entry and a `position()`:
 
 ```ts
-import type { BackupSource } from '@nxgt/backup';
+import type { BackupSource } from '@softistx/backup';
 
 const settings: BackupSource = {
 	kind: 'settings',
@@ -568,7 +579,7 @@ Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com
   cannot read incremental manifests, so it leaves them, and may remove their
   full backup — they then fail `a backup it builds on is missing`. Upgrade
   every process that prunes or reads to 0.6 before the first incremental:
-  `bun add @nxgt/backup@^0.6.0` — [upgrading](docs/upgrading.md#05--06).
+  `bun add @softistx/backup@^0.6.0` — [upgrading](docs/upgrading.md#05--06).
 - **After changing `recipients`, the next backup must be full**: an
   incremental refuses a parent encrypted to other recipients —
   `the backup it builds on is encrypted to other recipients; make a full backup first`.

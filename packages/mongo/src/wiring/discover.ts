@@ -25,7 +25,7 @@ export interface DiscoverOptions {
  * './models'`, which a bundler follows and the compiler sees.
  *
  * ```ts
- * import { connectMongo, discoverCollections, syncCollections } from '@nxgt/mongo';
+ * import { connectMongo, discoverCollections, syncCollections } from '@softistx/mongo';
  *
  * const mongo = await connectMongo(process.env.MONGO_URI!);
  * const definitions = await discoverCollections({ glob: 'src/**\/*.model.ts' });

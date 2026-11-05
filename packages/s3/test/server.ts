@@ -5,7 +5,7 @@ import { startTestS3 } from '../src/testing';
 /**
  * The suite's SeaweedFS cache: the repository's `.cache/seaweedfs`, which
  * `scripts/seaweedfs.ts` fills before the specs and CI caches. The server
- * itself is `@nxgt/s3/testing`'s `startTestS3`.
+ * itself is `@softistx/s3/testing`'s `startTestS3`.
  */
 export const SEAWEEDFS_CACHE = join(
 	new URL('../../..', import.meta.url).pathname,

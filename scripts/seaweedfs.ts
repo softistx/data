@@ -3,9 +3,9 @@
  * Downloads the SeaweedFS `weed` binary for this machine, once, and prints
  * where it is.
  *
- * `@nxgt/s3`'s specs — and `@nxgt/backup`'s — run against a real S3 API,
+ * `@softistx/s3`'s specs — and `@softistx/backup`'s — run against a real S3 API,
  * started per spec file on free ports, with no Docker. The server and the
- * binary's download live in `@nxgt/s3/testing`
+ * binary's download live in `@softistx/s3/testing`
  * (`packages/s3/src/testing/seaweedfs.ts`: the pinned version, the SHA-256 of
  * each asset, and why SeaweedFS and not MinIO). This script only runs that
  * download **before** the specs, so it is not inside a hook's timeout, into

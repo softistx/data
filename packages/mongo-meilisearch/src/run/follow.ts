@@ -4,7 +4,7 @@ import type {
 	ChangeSubscription,
 	CloseReason,
 	ResumeToken,
-} from '@nxgt/mongo';
+} from '@softistx/mongo';
 import { send } from '../sync/batch';
 import type { Doc, SyncContext } from '../sync/context';
 import { type Entry, entryOf } from '../sync/documents';

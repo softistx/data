@@ -13,9 +13,9 @@ import type { InstanceConfig } from './types';
  *
  * A bare `TypeError`, with no code. Every refusal here is wiring-time — no
  * request can produce one — and there are few enough to tell apart by their
- * sentence, which is the rule in `AGENTS.md`. `@nxgt/mongo`'s wiring is the
+ * sentence, which is the rule in `AGENTS.md`. `@softistx/mongo`'s wiring is the
  * exception to it because it has seven (`WiringError`);
- * `@nxgt/mongo-meilisearch`'s `createSearchSyncs`, the closer neighbour in
+ * `@softistx/mongo-meilisearch`'s `createSearchSyncs`, the closer neighbour in
  * size, carries no error class either.
  */
 export function checkInstance(

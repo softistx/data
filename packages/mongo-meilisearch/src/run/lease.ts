@@ -12,7 +12,7 @@ import { failed, SearchSyncError } from '../sync/errors';
  * read before a write. Every time is the server's (`$$NOW`), so hosts whose
  * clocks disagree still agree on when a lease lapses.
  *
- * Renewal, release and the holder's name follow `@nxgt/mongo`'s migration
+ * Renewal, release and the holder's name follow `@softistx/mongo`'s migration
  * lock (`migrations/lock.ts`); taking it does not — see `take`.
  */
 export interface LeaseDocument {
@@ -37,7 +37,7 @@ const idOf = (ctx: SyncContext) => ({ lease: ctx.name });
  * filter — and the decision is made by the update instead: a pipeline that
  * keeps the current holder's fields while its lease runs, and writes this
  * holder's when there is none or it lapsed. What comes back says who won.
- * It is a `findAndModify`, not an `aggregate`: `@nxgt/mongo`'s migration lock
+ * It is a `findAndModify`, not an `aggregate`: `@softistx/mongo`'s migration lock
  * takes its lock with `$documents`/`$merge`, which a failpoint or a monitor
  * aimed at the change stream's `aggregate` would also catch.
  */

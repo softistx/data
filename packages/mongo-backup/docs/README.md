@@ -1,13 +1,13 @@
-# `@nxgt/mongo-backup` documentation
+# `@softistx/mongo-backup` documentation
 
-Encrypted, signed backups of a MongoDB database on `@nxgt/backup`.
+Encrypted, signed backups of a MongoDB database on `@softistx/backup`.
 `mongoBackups` is the way in: one key file, a full backup a week and
 incrementals in between, each read back and rotated, a restore of a whole
 database or part of it, and a drill. Underneath, `mongoSource` reads a full
 backup in one snapshot at one cluster time and incrementals from the change
 stream, and `mongoTarget` and `restoreCollections` land each collection
 whole or not at all. It runs on Bun, against a replica set (a sharded
-cluster is untested). Its peers are `@nxgt/backup`, `mongodb` 7 and
+cluster is untested). Its peers are `@softistx/backup`, `mongodb` 7 and
 `typescript`.
 
 | Page | Read it when |
@@ -24,5 +24,5 @@ cluster is untested). Its peers are `@nxgt/backup`, `mongodb` 7 and
 The [README](../README.md) is the short version: install, the key file,
 one example for `run`, `restore` and `drill`, the lower level, the API, the
 errors and the traps. Repositories, keys,
-signing, rotation and the chain rules are `@nxgt/backup`'s —
+signing, rotation and the chain rules are `@softistx/backup`'s —
 [its documentation](https://github.com/softistx/nxgt-data/tree/develop/packages/backup/docs).

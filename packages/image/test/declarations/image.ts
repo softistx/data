@@ -1,9 +1,9 @@
 // What an app exports, defined and bound, behind exported values whose types
 // are inferred: a declaration build must be able to name each one through
-// `@nxgt/image` and `@nxgt/image/s3` alone (TS2883 otherwise).
-import { cropFromQuery, defineImageSet, type ImageSet } from '@nxgt/image';
-import { bindImageStore, uploadImage } from '@nxgt/image/s3';
-import { bindBucket, defineBucket } from '@nxgt/s3';
+// `@softistx/image` and `@softistx/image/s3` alone (TS2883 otherwise).
+import { cropFromQuery, defineImageSet, type ImageSet } from '@softistx/image';
+import { bindImageStore, uploadImage } from '@softistx/image/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 export const avatars: ImageSet = defineImageSet({ sizes: [256, 64] });
 

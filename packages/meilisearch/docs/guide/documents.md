@@ -5,7 +5,7 @@ writes take your document type and whose ids are the primary key's type.
 
 ```ts
 import { Meilisearch } from 'meilisearch';
-import { bindIndex } from '@nxgt/meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
 import { movies } from './indexes';
 
 const client = new Meilisearch({ host: process.env.MEILI_HOST! });
@@ -176,7 +176,7 @@ The documents are written where the data changes: the write to Meilisearch
 sits next to the write to the database.
 
 ```ts
-import type { DocumentOf } from '@nxgt/meilisearch';
+import type { DocumentOf } from '@softistx/meilisearch';
 import { movies } from './indexes';
 import { movieIndex } from './search';
 

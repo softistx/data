@@ -1,5 +1,5 @@
-import type { AnyIndexDefinition } from '@nxgt/meilisearch';
-import type { AnyCollectionDefinition } from '@nxgt/mongo';
+import type { AnyIndexDefinition } from '@softistx/meilisearch';
+import type { AnyCollectionDefinition } from '@softistx/mongo';
 import { reindex } from '../run/reindex';
 import { createContext } from './context';
 import { start } from './start';

@@ -5,7 +5,7 @@ application catches a class instead of reading a numeric code off an error
 whose shape changes with the operation that produced it.
 
 ```ts
-import { ConflictError, NotFoundError, ValidationError } from '@nxgt/mongo';
+import { ConflictError, NotFoundError, ValidationError } from '@softistx/mongo';
 
 try {
 	await collection.create({ email: 'ada@example.com' });
@@ -32,8 +32,8 @@ A driver error that is none of them reaches you untouched.
 | `InvalidCursorError` | `INVALID_CURSOR` | a cursor this package did not write, or one written for another ordering. The message [names the call and the collection](pagination.md#what-a-refused-cursor-says) |
 | `InvalidIdError` | `INVALID_ID` | a value that is no `ObjectId`, nor the string of one — from `toObjectId`, `toObjectIds`, `objectIdParam`, and `put({ id })` |
 | `CorruptFileError` | `CORRUPT_FILE` | a stored file is [missing a chunk, or one is short, or one holds something that is not bytes](gridfs.md#a-file-is-found-whole-and-only-reading-it-says-otherwise) — raised while its bytes are read, and naming the chunk, the file and the bucket |
-| `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@nxgt/mongo/migrations` |
-| `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@nxgt/mongo/migrations` |
+| `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@softistx/mongo/migrations` |
+| `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` ran while this [`connectMongo`](connecting.md#a-connect-that-closemongo-interrupts) was still connecting |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` — and the one answer MongoDB should never give, an [`upsert` answered with no document](upsert.md#what-it-throws) |
 
@@ -46,16 +46,16 @@ package decides, and it carries neither a URI nor a collection. See
 All of them extend `DataError`, so one `catch` covers the lot:
 
 ```ts
-import { DataError } from '@nxgt/mongo';
+import { DataError } from '@softistx/mongo';
 
 if (error instanceof DataError) log.warn({ code: error.code, collection: error.collection });
 ```
 
-`@nxgt/mongo/gridfs` re-exports the errors it raises — `NotFoundError`,
+`@softistx/mongo/gridfs` re-exports the errors it raises — `NotFoundError`,
 `ConflictError`, `ValidationError`, `CorruptFileError`, `InvalidIdError`,
 `InvalidCursorError` — so catching one does not mean importing the root
 package beside it; they are the very same classes, and `instanceof` holds
-across both entry points. `@nxgt/mongo/migrations` exports its own two,
+across both entry points. `@softistx/mongo/migrations` exports its own two,
 `MigrationError` and `MigrationLockedError`, and `DataError` itself is on the
 root.
 
@@ -144,7 +144,7 @@ and `expiresAt`.
 `instanceof`:
 
 ```ts
-import { DataError, type DataErrorCode } from '@nxgt/mongo';
+import { DataError, type DataErrorCode } from '@softistx/mongo';
 
 const status: Partial<Record<DataErrorCode, number>> = {
 	NOT_FOUND: 404,
@@ -185,7 +185,7 @@ What is **not** a `DataError` here, and is worth deciding about on purpose:
   a client's input as often as not, so it is a 400 too — and it is not a
   `DataError`, so the mapping below does not catch it.
 - **A refused *argument* to a collection method is a bare `TypeError` with no
-  code**, and that is worth knowing if you also use `@nxgt/drizzle`, where
+  code**, and that is worth knowing if you also use `@softistx/drizzle`, where
   the equivalent is an `ArgumentError` carrying `code: 'INVALID_ARGUMENT'`. An
   `updateMany` with no filter, or a `paginateByCursor` along a field the
   schema has not, is recognised here by catching `TypeError` and reading the
@@ -206,7 +206,7 @@ configuration, a name or a call that cannot work, with a `code` beside the
 sentence, so nothing has to match the message text.
 
 ```ts
-import { defineMongo, WiringError } from '@nxgt/mongo';
+import { defineMongo, WiringError } from '@softistx/mongo';
 import * as collections from './models';
 
 try {
@@ -278,7 +278,7 @@ the file path the refusal is about. Neither is ever a URI: a connection
 string holds the password, and the wiring prints none.
 
 ```ts
-import { openMongo, WiringError } from '@nxgt/mongo';
+import { openMongo, WiringError } from '@softistx/mongo';
 
 try {
 	await openMongo(config);
@@ -294,7 +294,7 @@ try {
 ### It is a `TypeError`
 
 `WiringError` extends **`TypeError`**, not `Error`, unlike `DataError` or
-`@nxgt/redis`'s `RedisError`. Every one of these is a call or
+`@softistx/redis`'s `RedisError`. Every one of these is a call or
 a configuration written wrong, which is what `TypeError` means — and the
 wiring threw bare `TypeError`s before the class existed, so nothing that
 already catches one stopped matching:
@@ -318,7 +318,7 @@ start-up and wiring failures, and `defineMongo` is deliberately the earliest
 of them.
 
 ```ts
-import { defineMongo, openMongo, WiringError } from '@nxgt/mongo';
+import { defineMongo, openMongo, WiringError } from '@softistx/mongo';
 import * as collections from './models';
 
 // CONFIG — before anything connects.
@@ -366,7 +366,7 @@ The useful thing to do with a `WiringError` is to say which database and which
 key, because that is what the fix needs:
 
 ```ts
-import { defineMongo, openMongo, WiringError } from '@nxgt/mongo';
+import { defineMongo, openMongo, WiringError } from '@softistx/mongo';
 import * as collections from './models';
 
 export async function startDatabase() {
@@ -400,7 +400,7 @@ fails to open gives back every connection opened before it.
 reach — a raw write, a driver call of your own:
 
 ```ts
-import { toDataError } from '@nxgt/mongo';
+import { toDataError } from '@softistx/mongo';
 
 try {
 	await collection.raw.insertOne(document);

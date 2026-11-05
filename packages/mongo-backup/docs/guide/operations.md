@@ -10,7 +10,7 @@ replica set.
 
 ```ts
 // backup.ts — `bun backup.ts run` hourly, `bun backup.ts drill` daily
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const command = Bun.argv[2];
@@ -96,7 +96,7 @@ const report = await backups.run();
   (`DEFAULT_KEEP`: a day hourly, two weeks daily, two months weekly, a year
   monthly). A kept incremental keeps the backups it builds on, so a
   rotation never breaks a chain —
-  [`@nxgt/backup`'s rotation](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/rotation.md).
+  [`@softistx/backup`'s rotation](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/rotation.md).
   `keep: false` leaves the rotation to you.
 - **One writer at a time**: `create` and `prune` take the repository's
   lock, so a run that overlaps the last one fails rather than interleave.
@@ -104,7 +104,7 @@ const report = await backups.run();
   another repository took it — the `LOCKED` in that repository's outcome;
   the rotation rejects with `LOCKED`, after the backup was made and read
   back —
-  [as `@nxgt/backup`'s locking shows](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/locking.md).
+  [as `@softistx/backup`'s locking shows](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/locking.md).
   Let the scheduler skip such a run, not retry it in a loop.
 - **Anything else is thrown** as it is: `UNSUPPORTED`, `CHANGING`,
   `SNAPSHOT_TOO_OLD`, a driver error. A run that fails while backing up
@@ -176,7 +176,7 @@ waits for one too. Give `run` a `now` a `fullEvery` ahead: it then finds
 no full backup young enough, and makes one.
 
 ```ts
-import { DEFAULT_FULL_EVERY } from '@nxgt/mongo-backup';
+import { DEFAULT_FULL_EVERY } from '@softistx/mongo-backup';
 
 await backups.run(new Date(Date.now() + DEFAULT_FULL_EVERY)); // { kind: 'full', chain: 1, … }
 ```
@@ -191,7 +191,7 @@ Through the binding, the same by hand — give `mongoSource` the same
 `collections` as `mongoBackups`:
 
 ```ts
-import { mongoSource } from '@nxgt/mongo-backup';
+import { mongoSource } from '@softistx/mongo-backup';
 
 const { backups: bound, keys } = await backups.binding();
 const full = await bound.create(mongoSource({ db: client.db('shop') }));

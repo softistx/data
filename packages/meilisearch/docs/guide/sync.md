@@ -6,7 +6,7 @@ run twice in a row, the second run sends nothing.
 
 ```ts
 import { Meilisearch } from 'meilisearch';
-import { bindIndex } from '@nxgt/meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
 import { movies } from './indexes';
 
 const client = new Meilisearch({ host: process.env.MEILI_HOST!, apiKey: process.env.MEILI_KEY });
@@ -112,7 +112,7 @@ The comparison is exported on its own, for two settings objects of your own —
 comparing an index with another, or a backup with the server:
 
 ```ts
-import { diffSettings } from '@nxgt/meilisearch';
+import { diffSettings } from '@softistx/meilisearch';
 
 const live = await client.index('movies').getSettings();
 const staging = await client.index('movies_staging').getSettings();
@@ -132,7 +132,7 @@ makes `SortableOf` and the typed `sort` work — so a definition goes in
 directly:
 
 ```ts
-import { diffSettings } from '@nxgt/meilisearch';
+import { diffSettings } from '@softistx/meilisearch';
 
 const live = await client.index('movies').getSettings();
 const update = diffSettings(movies.settings, live); // the definition itself
@@ -160,7 +160,7 @@ indexes.
 
 ```ts
 import { Meilisearch } from 'meilisearch';
-import { bindIndex, syncIndexes } from '@nxgt/meilisearch';
+import { bindIndex, syncIndexes } from '@softistx/meilisearch';
 import { books, movies } from './indexes';
 
 export const client = new Meilisearch({

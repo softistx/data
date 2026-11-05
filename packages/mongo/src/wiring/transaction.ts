@@ -56,7 +56,7 @@ function isJoining(host: TransactionHost): boolean {
  * Runs `fn` in a transaction, with a Mongo whose collections are all in it.
  * The driver retries `fn` from the start on a transient error, so `fn` must
  * be safe to run twice, unless `retryTransient` is false, on the call or as
- * the config's default (the call's own outranks it) — `@nxgt/mongo`'s
+ * the config's default (the call's own outranks it) — `@softistx/mongo`'s
  * `withTransaction` says the rest.
  */
 export async function transact<T>(

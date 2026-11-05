@@ -5,7 +5,7 @@ object; this page is about it — one Redis or several — and about who
 closes what.
 
 ```ts
-import { openRedis, defineRedis } from '@nxgt/redis';
+import { openRedis, defineRedis } from '@softistx/redis';
 import * as caches from './caches';
 import * as channels from './channels';
 
@@ -171,7 +171,7 @@ you either: call `close()` where the process shuts down.
 
 ```ts
 import { afterAll, afterEach, expect, test } from 'bun:test';
-import { openRedis, defineRedis } from '@nxgt/redis';
+import { openRedis, defineRedis } from '@softistx/redis';
 import * as caches from '../src/redis/caches';
 
 const redis = await openRedis(
@@ -239,7 +239,7 @@ that must not import the one that connects — `RedisOf` writes the same type
 from the configuration alone:
 
 ```ts
-import type { RedisOf } from '@nxgt/redis';
+import type { RedisOf } from '@softistx/redis';
 import { config } from './redis/config';
 
 export type Wiring = RedisOf<typeof config>;
@@ -275,7 +275,7 @@ interface Redis<C> extends AsyncDisposable {
 }
 ```
 
-There is **no `as(actor)` and no `withSession`**, as `@nxgt/mongo`'s `openMongo` has:
+There is **no `as(actor)` and no `withSession`**, as `@softistx/mongo`'s `openMongo` has:
 Redis has neither an actor to stamp nor a session to carry, so the object is the
 same for every request and is never derived. That is also why `close()`
 always belongs to the one you are holding.

@@ -6,7 +6,7 @@ it is healthy, and close it on the way out.
 ## The smallest thing that works
 
 ```ts
-import { connectRedis } from '@nxgt/redis';
+import { connectRedis } from '@softistx/redis';
 
 const redis = await connectRedis(process.env.REDIS_URL!);
 
@@ -125,7 +125,7 @@ comes back as `{ ok: false, error }` like anything else — and that error is a
 answer in time" from "the server said no":
 
 ```ts
-import { RedisError } from '@nxgt/redis';
+import { RedisError } from '@softistx/redis';
 
 const health = await redis.ping({ timeoutMs: 500 });
 
@@ -165,7 +165,7 @@ Nothing in this package listens to a signal on its own.
 
 ```ts
 import { Hono } from 'hono';
-import { closeRedis, connectRedis } from '@nxgt/redis';
+import { closeRedis, connectRedis } from '@softistx/redis';
 
 const redis = await connectRedis(process.env.REDIS_URL!);
 
@@ -206,7 +206,7 @@ still waiting comes back holding nothing. It rejects rather than hand out a
 closed client:
 
 ```ts
-import { closeRedis, connectRedis, RedisError } from '@nxgt/redis';
+import { closeRedis, connectRedis, RedisError } from '@softistx/redis';
 
 const connecting = connectRedis(uri);
 await closeRedis();                  // a shutdown, or the end of a test file

@@ -1,4 +1,4 @@
-# A queue in `@nxgt/redis` — design
+# A queue in `@softistx/redis` — design
 
 Date: 2026-10-18. Status: approved by the owner through a grilling session
 (27 decisions, listed at the end); this document is what the implementation
@@ -6,7 +6,7 @@ plan is written from.
 
 ## Why
 
-The owner's rule says `@nxgt/redis` covers "cache, rate limits, queues"; the
+The owner's rule says `@softistx/redis` covers "cache, rate limits, queues"; the
 package says "It is not a queue" and lists a queue under *Not planned*. The
 owner chose to make the rule true. The first consumer in view is a backend
 that runs a daily per-family digest and an hourly files sweep on an external
@@ -44,7 +44,7 @@ intuitive to use**.
 
 ```ts
 import { z } from 'zod';
-import { defineQueue, JobError } from '@nxgt/redis';
+import { defineQueue, JobError } from '@softistx/redis';
 
 export const mails = defineQueue({
 	name: 'mails',
@@ -499,7 +499,7 @@ the first slice.
 
 On the integration branch `feat/redis-queue`; each slice is a PR into it,
 green and reviewed on its own; one PR into `develop` at the end, then
-`@nxgt/redis` 0.9.0 (a minor: everything is added).
+`@softistx/redis` 0.9.0 (a minor: everything is added).
 
 1. **Core** — `defineQueue`/`bindQueue`, durations, `add`/`addMany` with `id`,
    `delay`/`at`, priorities; the worker (BLPOP wake, CLAIM with reclaim and

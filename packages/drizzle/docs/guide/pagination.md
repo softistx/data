@@ -4,7 +4,7 @@ Three ways to return a page: numbered pages with a total, cursor pages for an
 infinite list, and one page of any query you wrote yourself.
 
 ```ts
-import { createRepository } from '@nxgt/drizzle/pg';
+import { createRepository } from '@softistx/drizzle/pg';
 import { users } from './schema';
 import { db } from './db';
 
@@ -171,7 +171,7 @@ aggregates, a projection — and counts it.
 
 ```ts
 import { eq } from 'drizzle-orm';
-import { paginate } from '@nxgt/drizzle/pg';
+import { paginate } from '@softistx/drizzle/pg';
 import { teams, users } from './schema';
 
 const page = await paginate(
@@ -212,11 +212,11 @@ interface PaginatableQuery<TRow> {
 
 ## Paging something that is not a table
 
-The pieces are exported from `@nxgt/drizzle`, with no dialect and no
+The pieces are exported from `@softistx/drizzle`, with no dialect and no
 database: a page of an external API, of a Redis list, of anything.
 
 ```ts
-import { pageWindow, toPage } from '@nxgt/drizzle';
+import { pageWindow, toPage } from '@softistx/drizzle';
 
 const window = pageWindow({ page: 2, pageSize: 25 }, 200);
 // { page: 2, pageSize: 25, limit: 25, offset: 25 }
@@ -237,7 +237,7 @@ did.
 lowers it to the maximum, exactly as `pageWindow` does for a `pageSize`:
 
 ```ts
-import { cursorLimit } from '@nxgt/drizzle';
+import { cursorLimit } from '@softistx/drizzle';
 
 cursorLimit(500, 100);              // 100
 cursorLimit(0, 100, 'listInvoices'); // RangeError: listInvoices: limit must be …
@@ -259,7 +259,7 @@ And the cursor itself, for a keyset of your own. `Date` and `bigint` values
 survive the round trip, which plain JSON does not do:
 
 ```ts
-import { decodeCursor, encodeCursor } from '@nxgt/drizzle';
+import { decodeCursor, encodeCursor } from '@softistx/drizzle';
 
 const cursor = encodeCursor({ key: 'publishedAt:desc', values: [last.publishedAt, last.id] });
 const { values } = decodeCursor(cursor, 'publishedAt:desc');
@@ -292,8 +292,8 @@ function decodeCursor(
 
 ```ts
 import { Hono } from 'hono';
-import { InvalidCursorError } from '@nxgt/drizzle';
-import { createRepository } from '@nxgt/drizzle/pg';
+import { InvalidCursorError } from '@softistx/drizzle';
+import { createRepository } from '@softistx/drizzle/pg';
 import { db } from './db';
 import { users } from './schema';
 

@@ -6,7 +6,7 @@ import {
 	expect,
 	test,
 } from 'bun:test';
-import { defineRedis, openRedis } from '@nxgt/redis';
+import { defineRedis, openRedis } from '@softistx/redis';
 import { RedisClient } from 'bun';
 import { startRedis, type TestServer } from '../test/redis';
 import { addWelcome } from './producer';

@@ -4,16 +4,25 @@ description: 'Common setup steps for CI jobs'
 runs:
   using: 'composite'
   steps:
-    # GitHub-hosted runners carry no Bun, and the version must match the one
+    # Node for the tools that run under node (changesets, tsc): the runners'
+    # system Node may be older (18 on the self-hosted ones).
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    # The runners carry no Bun, and the version must match the one
     # the lockfile was written with.
     - name: Setup Bun
       uses: oven-sh/setup-bun@v2
       with:
         bun-version: 1.4.4
     - name: Install dependencies
-      # No token: @nxgt/* are public on npmjs, and installing them needs no
-      # authentication. Only the release job authenticates, through bunfig.toml
-      # reading NPM_TOKEN.
+      # bunfig.toml reads GITHUB_TOKEN for the @softistx scope (GitHub
+      # Packages, private). Every @softistx package is a workspace here, so
+      # nothing is fetched from it today; a composite action cannot read
+      # `secrets`, so a job that installs a @softistx package from the registry
+      # passes PACKAGES_TOKEN (the org secret reaching private repositories)
+      # itself. @nxgt/* still come from npmjs and need nothing.
       #
       # Without REDISMS_DISABLE_POSTINSTALL this step took 226 s on develop's
       # last run. redis-memory-server is on Bun's default trusted list, so its
@@ -28,3 +37,4 @@ runs:
       shell: bash
       env:
         REDISMS_DISABLE_POSTINSTALL: '1'
+        GITHUB_TOKEN: ${{ github.token }}

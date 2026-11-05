@@ -3,7 +3,7 @@
  * Downloads the official Meilisearch binary for this machine, once, and prints
  * where it is.
  *
- * `@nxgt/meilisearch`'s specs run against a real Meilisearch, started per spec
+ * `@softistx/meilisearch`'s specs run against a real Meilisearch, started per spec
  * file on a free port, with no Docker: this is where its binary comes from.
  * It is the community build from the GitHub releases of
  * meilisearch/meilisearch, pinned to `MEILISEARCH_VERSION`, and cached under

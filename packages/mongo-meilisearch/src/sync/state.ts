@@ -1,4 +1,4 @@
-import type { ResumeToken } from '@nxgt/mongo';
+import type { ResumeToken } from '@softistx/mongo';
 import type { SyncContext } from './context';
 import { failed } from './errors';
 import type { SearchSyncState } from './types';

@@ -4,7 +4,7 @@ This page describes what a `mongoSource` backup holds — its entries, their
 names and their bytes — and how to read one without this package.
 
 ```ts
-import { bindBackup, defineBackup, directoryTarget, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, directoryTarget, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'shop-db' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -21,7 +21,7 @@ await backups.restore(latest.id, directoryTarget({ path: '/srv/inspect' }), {
 ```
 
 How entries are compressed, encrypted and stored — `0.age`, the catalog,
-the manifest — is `@nxgt/backup`'s
+the manifest — is `@softistx/backup`'s
 [format](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/format.md).
 What follows is what is inside each entry.
 
@@ -144,7 +144,7 @@ The chain follows its full backup's collections and views — one
 lists — plus `added`, less `removed`: so the position stays small however
 many collections the database holds —
 [incremental](incremental.md#the-collections-a-chain-follows). A position
-is at most 64 KiB, `@nxgt/backup`'s limit; past it the incremental fails
+is at most 64 KiB, `@softistx/backup`'s limit; past it the incremental fails
 `UNSUPPORTED` — `mongoSource: the collections created, renamed or dropped
 since the full backup are too many to record; make a full backup`.
 
@@ -156,7 +156,7 @@ this version reads; make a full backup`.
 Each entry also has a **fingerprint**: `snapshot:<cluster time>` for a full
 backup's entries, `changes:<parent id>:changes/<n>` for a changes entry. An
 incremental gives its parent's entries back with the fingerprints they were
-recorded with, so `@nxgt/backup` points to them and never reads them again;
+recorded with, so `@softistx/backup` points to them and never reads them again;
 an entry recorded without one cannot be given back, and the incremental
 fails with
 `MALFORMED` — `mongoSource: an entry of the backup built on was asked for again; it has no fingerprint, so make a full backup`.
@@ -175,5 +175,5 @@ bsondump /srv/inspect/changes/000001 | head            # the changes, one JSON l
 A `documents/<collection>` file is what `mongodump` would have written as
 `<collection>.bson`. `directoryTarget` refuses an entry whose name is not a
 safe relative path, so a collection named with a `\` or a `..` segment
-needs a target of your own — `@nxgt/backup`'s
+needs a target of your own — `@softistx/backup`'s
 [sources and targets](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/sources-and-targets.md#writing-a-target).

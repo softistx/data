@@ -92,13 +92,13 @@ defineIndex<Movie>()({ uid: 'movies_v2', primaryKey: 'id' });
 
 ### `Cannot find module 'meilisearch' or its corresponding type declarations.`
 
-**When:** typechecking, on the first file that imports `@nxgt/meilisearch`.
+**When:** typechecking, on the first file that imports `@softistx/meilisearch`.
 **Why:** the official SDK is a required peer — you create the client, this
 package never creates one — and a peer is not installed for you.
 **Fix:**
 
 ```sh
-bun add @nxgt/meilisearch meilisearch
+bun add @softistx/meilisearch meilisearch
 ```
 
 The supported range is `>=0.62.0 <1`. A 0.x SDK can change its types in a
@@ -113,7 +113,7 @@ call ever sees it.
 **Fix:**
 
 ```ts
-import type { SearchOptions } from '@nxgt/meilisearch';
+import type { SearchOptions } from '@softistx/meilisearch';
 
 const options = { sort: ['year:desc'] } satisfies SearchOptions<typeof movies>;
 await movieIndex.search('alien', options);
@@ -137,7 +137,7 @@ list `readonly` — and a plain mutable `Settings` from anywhere still goes in,
 while what comes back is a `Settings` the SDK accepts:
 
 ```ts
-import { diffSettings } from '@nxgt/meilisearch';
+import { diffSettings } from '@softistx/meilisearch';
 
 const live = await client.index('movies').getSettings();
 await client.index('movies').updateSettings(diffSettings(movies.settings, live));
@@ -226,7 +226,7 @@ by that sentence; match on `code` and `task.error.code`, never on the text.
 id Meilisearch refuses: only `a-z A-Z 0-9`, `-` and `_`, at most 511 bytes.
 
 ```ts
-import { SearchIndexError } from '@nxgt/meilisearch';
+import { SearchIndexError } from '@softistx/meilisearch';
 
 try {
 	await movieIndex.add(docs, { wait: true });

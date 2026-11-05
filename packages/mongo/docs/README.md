@@ -1,4 +1,4 @@
-# @nxgt/mongo documentation
+# @softistx/mongo documentation
 
 The [README](../README.md) is the short version: what the package is, and one
 example per area. These pages are the long one — the options, the defaults,
@@ -33,7 +33,7 @@ The wiring pages are the long form of the README's quick start: `defineMongo`
 and `openMongo` over everything the other pages describe. Their refusals,
 `WiringError`, are in [Errors](guide/errors.md#wiring-errors).
 
-Every example is TypeScript, imports from `@nxgt/mongo` — or
-`@nxgt/mongo/migrations`, `@nxgt/mongo/gridfs` — and assumes a `db` from
+Every example is TypeScript, imports from `@softistx/mongo` — or
+`@softistx/mongo/migrations`, `@softistx/mongo/gridfs` — and assumes a `db` from
 [Connecting](guide/connecting.md) and the definitions of
 [Collections](guide/collections.md).

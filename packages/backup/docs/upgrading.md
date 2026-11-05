@@ -1,6 +1,6 @@
 # Upgrading
 
-What to change in your code when you move `@nxgt/backup` from one minor to
+What to change in your code when you move `@softistx/backup` from one minor to
 the next. Each minor is a `0.x` release, so each can ask for something; the
 [changelog](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/CHANGELOG.md)
 has every change, and this page has only what you have to do.
@@ -34,7 +34,7 @@ In this order:
 3. then the first `create(source, { kind: 'incremental', identities })`.
 
 ```sh
-bun add @nxgt/backup@^0.6.0
+bun add @softistx/backup@^0.6.0
 ```
 
 The first incremental after a full backup made by 0.5 reads every entry —
@@ -60,7 +60,7 @@ or switched over it exhaustively — stops compiling; a `BackupInfo` built by
 hand, in a spec, needs `parent`:
 
 ```ts
-import type { BackupInfo } from '@nxgt/backup';
+import type { BackupInfo } from '@softistx/backup';
 
 const info: BackupInfo = {
 	id: '20261003T221500123Z-9f3a61c0',
@@ -83,7 +83,7 @@ their chain — [reading a chain back](guide/chains.md#reading-a-chain-back).
 full one. A `Created` or `Verified` you build by hand needs them:
 
 ```ts
-import type { Created, Verified } from '@nxgt/backup';
+import type { Created, Verified } from '@softistx/backup';
 
 const created: Created = {
 	id: '20261003T221500123Z-9f3a61c0',
@@ -168,7 +168,7 @@ A test on `error.message` — `includes('holds the lock')` — stops matching.
 Match on the code, which has not changed:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 function isLocked(error: unknown): boolean {
 	return error instanceof BackupError && error.code === 'LOCKED'; // not error.message
@@ -188,7 +188,7 @@ remove.
 is removed until you call `prune`; try the policy with `dryRun` first:
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -271,7 +271,7 @@ Unlike `LOCKED`, it is worth an alert —
 check stops compiling until it has both cases:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 function shouldAlert(error: unknown): boolean {
 	if (!(error instanceof BackupError)) return false;
@@ -308,7 +308,7 @@ unless renewed, 5 minutes by default, from 1 second to 1 day. Leave it out
 unless a store drops for minutes at a time, or a spec wants a short one:
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [localRepository({ path: '/mnt/backups' })],
@@ -336,7 +336,7 @@ or instead of it. Adding one to a binding you already have is one line:
 
 ```ts
 import { S3Client } from 'bun';
-import { bindBackup, defineBackup, localRepository, s3Repository } from '@nxgt/backup';
+import { bindBackup, defineBackup, localRepository, s3Repository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [
@@ -390,7 +390,7 @@ keys found a manifest that is not signed, or not by one of them —
 `error.code` gets a new case:
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 function shouldAlert(error: unknown): boolean {
 	if (!(error instanceof BackupError)) return false;
@@ -427,7 +427,7 @@ private key to the host that runs `create`, and the public key to every
 other:
 
 ```ts
-import { bindBackup, defineBackup, generateSigningKeys, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, generateSigningKeys, localRepository } from '@softistx/backup';
 
 const { privateKey, publicKey } = generateSigningKeys(); // once, then store both
 

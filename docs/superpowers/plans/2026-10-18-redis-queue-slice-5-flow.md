@@ -149,7 +149,7 @@ Neither a paused queue nor a rate-limited one may make a worker spin. The claim 
 - Modify: `queue/types.ts` (`AddOptions` gains `debounce?` and `throttle?`, as a union that makes `debounce` with `id`, `delay`, `at` or `throttle` a type error), `scripts/add.ts`, `scripts/replies.ts` (`parseAddReply`), and the handle building in `bind-queue.ts` / `handle.ts`.
 - Modify: the spec, in "Shape of the API" (an example line for each), "Storage" (`dedupe:<key>` and its PX rule), and "Scripts" ADD (the reply, and the state check over the TTL).
 - Test: `scripts/dedupe.spec.ts`, `queue/dedupe.spec.ts` (handle and addMany), `test/types/queue.ts`, `test/declarations/queue.ts`.
-- Changeset: `.changeset/redis-queue-flow.md`, `'@nxgt/redis': minor`, covering slice 5 as a whole.
+- Changeset: `.changeset/redis-queue-flow.md`, `'@softistx/redis': minor`, covering slice 5 as a whole.
 
 **Interfaces:**
 - ADD ARGV per job grows from 7 to 10: `…, mode, dedupeKey, ttlMs`, where `mode` is `''`, `'d'` or `'t'`. The dedupe prefix is a new ARGV after the job-key prefix.

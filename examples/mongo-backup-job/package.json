@@ -2,7 +2,7 @@
 	"name": "mongo-backup-job-example",
 	"version": "0.0.0",
 	"private": true,
-	"description": "A scheduled MongoDB backup on @nxgt/mongo-backup's mongoBackups: run hourly, drill daily. The example is not published",
+	"description": "A scheduled MongoDB backup on @softistx/mongo-backup's mongoBackups: run hourly, drill daily. The example is not published",
 	"type": "module",
 	"scripts": {
 		"backup": "bun src/index.ts backup",
@@ -14,8 +14,8 @@
 		"keygen": "nxgt-mongo-backup keygen"
 	},
 	"dependencies": {
-		"@nxgt/mongo-backup": "workspace:^",
-		"@nxgt/backup": "workspace:^",
+		"@softistx/mongo-backup": "workspace:^",
+		"@softistx/backup": "workspace:^",
 		"mongodb": "7.6.0"
 	},
 	"devDependencies": {

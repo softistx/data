@@ -4,9 +4,9 @@
 transform, and then out of the index everything the table no longer gives it.
 
 ```ts
-import { createRepository } from '@nxgt/drizzle/pg';
-import { bindIndex } from '@nxgt/meilisearch';
-import { createSearchSync } from '@nxgt/drizzle-meilisearch';
+import { createRepository } from '@softistx/drizzle/pg';
+import { bindIndex } from '@softistx/meilisearch';
+import { createSearchSync } from '@softistx/drizzle-meilisearch';
 import { db, meili } from './clients';              // a Drizzle db, an SDK client
 import { articles, articleIndex } from './search';
 
@@ -179,7 +179,7 @@ been read yet; [`indexRow`](indexing-writes.md) is what covers that.
 
 ```ts
 #!/usr/bin/env bun
-import { SearchSyncError } from '@nxgt/drizzle-meilisearch';
+import { SearchSyncError } from '@softistx/drizzle-meilisearch';
 import { articleSearch, index } from './search/articles';
 
 await index.sync(); // settings first: reindexing into a stale index is wasted work

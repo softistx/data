@@ -25,8 +25,7 @@ on:
   # load, not a regression.
   #
   # One run per merge into `develop` fills `refs/heads/develop`, and every
-  # pull request after it starts warm. The minutes are free here, as the
-  # `runs-on` comment says.
+  # pull request after it starts warm.
   push:
     branches: [develop]
 
@@ -42,9 +41,10 @@ concurrency:
 jobs:
   ci:
     name: CI
-    # GitHub-hosted: this repository is public, so the minutes are free and
-    # unlimited.
-    runs-on: ubuntu-latest
+    # The runner comes from the org variable CI_RUNNER_LIBS, JSON: a string or a
+    # label array; ubuntu-latest when unset. The jobs start their own servers
+    # (binaries cached or downloaded by the specs), so any runner will do.
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
     # Measured on the 60 runs up to 2026-09-27: 6½ to 9¾ minutes, of which
     # `bun install` took almost 4 — a Redis nothing used, compiled by a
     # postinstall the setup action now skips — and the tests about 3. Past
@@ -76,7 +76,7 @@ jobs:
         run: bun run typecheck
       # Per package, then the scripts' own specs. The specs run PostgreSQL in
       # process with PGlite: no service container, no Docker.
-      # @nxgt/meilisearch's specs start the official Meilisearch binary, which
+      # @softistx/meilisearch's specs start the official Meilisearch binary, which
       # its `test` script downloads when it is missing. Cached, keyed on the
       # script that pins its version, so a run downloads it only once per
       # version.
@@ -85,7 +85,7 @@ jobs:
         with:
           path: .cache/meilisearch
           key: meilisearch-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/meilisearch.ts') }}
-      # @nxgt/s3's specs start a real S3 API: SeaweedFS's gateway, one
+      # @softistx/s3's specs start a real S3 API: SeaweedFS's gateway, one
       # binary from its GitHub releases. Not MinIO — it is archived and
       # publishes none any more; scripts/seaweedfs.ts says so.
       - name: Cache the SeaweedFS binary
@@ -93,7 +93,7 @@ jobs:
         with:
           path: .cache/seaweedfs
           key: seaweedfs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/s3/src/testing/seaweedfs.ts', 'scripts/seaweedfs.ts') }}
-      # @nxgt/redis's specs start a real Redis. Nothing publishes a prebuilt
+      # @softistx/redis's specs start a real Redis. Nothing publishes a prebuilt
       # one — redis/redis and valkey both ship source only — so
       # redis-memory-server compiles it; packages/redis/test/server.ts has
       # what that costs. scripts/redis.ts does the build before the specs
@@ -105,7 +105,7 @@ jobs:
         with:
           path: .cache/redis
           key: redis-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/redis/src/testing/test-redis.ts', 'packages/redis/test/server.ts', 'scripts/redis.ts') }}
-      # @nxgt/mongo's specs start a real mongod, as a single-node replica set,
+      # @softistx/mongo's specs start a real mongod, as a single-node replica set,
       # which is what transactions need. mongodb-memory-server downloads it on
       # the first start; the version is pinned in the file this key hashes.
       - name: Cache the mongod binary
@@ -149,7 +149,7 @@ jobs:
     # lockfile, so an upstream release can turn it red with no change here:
     # read it, do not make it a required check.
     name: Newest peers
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
     timeout-minutes: 25
     steps:
       - name: Checkout code
@@ -163,6 +163,7 @@ jobs:
         run: bun scripts/newest-peers.ts && rm bun.lock && bun install
         env:
           REDISMS_DISABLE_POSTINSTALL: '1'
+          GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN }}
       - name: Build packages
         run: bun run build
       - name: Type checking

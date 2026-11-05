@@ -1,4 +1,4 @@
-# @nxgt/mongo
+# @softistx/mongo
 
 ## 0.26.0
 

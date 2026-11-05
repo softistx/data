@@ -1,4 +1,4 @@
-# `@nxgt/drizzle-meilisearch` documentation
+# `@softistx/drizzle-meilisearch` documentation
 
 The [README](../README.md) is the short version: what the package is, and one
 example per area. These pages are the long one.

@@ -1,6 +1,6 @@
 # Roadmap
 
-Where `@nxgt/meilisearch` is going. A direction, not a commitment: the version
+Where `@softistx/meilisearch` is going. A direction, not a commitment: the version
 an item shipped in is the only number on this page.
 
 ## Now
@@ -33,7 +33,7 @@ _Nothing queued._
   carries it as `cause`.
 - **Syncing documents from a database** — writing documents stays the
   caller's, with `add` and `update` where the data changes. For MongoDB,
-  `@nxgt/mongo-meilisearch` keeps an index in step with a collection.
+  `@softistx/mongo-meilisearch` keeps an index in step with a collection.
 
 ## Shipped
 

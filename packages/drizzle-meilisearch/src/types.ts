@@ -1,15 +1,15 @@
-import type { CursorPage } from '@nxgt/drizzle';
-import type { Row } from '@nxgt/drizzle/pg';
+import type { CursorPage } from '@softistx/drizzle';
+import type { Row } from '@softistx/drizzle/pg';
 import type {
 	AnyIndexDefinition,
 	DocumentOf,
 	IdOf,
 	TypedIndex,
-} from '@nxgt/meilisearch';
+} from '@softistx/meilisearch';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
 /**
- * Where the rows come from: what this package needs of an `@nxgt/drizzle`
+ * Where the rows come from: what this package needs of an `@softistx/drizzle`
  * repository, and nothing more.
  *
  * A `Repository` from `createRepository` satisfies it, and so does one
@@ -38,7 +38,7 @@ export type Transform<TTable extends PgTable, I extends AnyIndexDefinition> = (
  *
  * Required, not defaulted: Drizzle 1.0's column types do not carry
  * `.primaryKey()`, so neither the repository nor the table can say which
- * column the id is in — `@nxgt/drizzle`'s own `PrimaryKeyOf` falls back to
+ * column the id is in — `@softistx/drizzle`'s own `PrimaryKeyOf` falls back to
  * the key `id` for exactly that reason. One line per sync says it outright,
  * and says it where the index's own id type can check it.
  */
@@ -117,7 +117,7 @@ export interface ReindexReport {
  * makes.
  *
  * There is no `start()`: PostgreSQL has no change feed this package could
- * follow the way `@nxgt/mongo-meilisearch` follows a change stream, so what
+ * follow the way `@softistx/mongo-meilisearch` follows a change stream, so what
  * it removes is the collage around a write — the transform, the id, the
  * batching, the delete of a row that stopped qualifying — and not the
  * decision of when to index. See `docs/roadmap.md`.

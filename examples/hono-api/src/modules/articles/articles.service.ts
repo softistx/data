@@ -1,4 +1,4 @@
-import { NotFoundError, type Page, type ReadDocumentOf } from '@nxgt/mongo';
+import { NotFoundError, type Page, type ReadDocumentOf } from '@softistx/mongo';
 import type { ObjectId } from 'mongodb';
 import type { AppMongo } from '../../db';
 import type { ArticlePatch, NewArticle } from '../../generated/types';

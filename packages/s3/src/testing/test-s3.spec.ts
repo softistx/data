@@ -18,7 +18,7 @@ import { startTestS3, type TestS3 } from '.';
 import { seaweedfsBinary } from './seaweedfs';
 import { socketsOf } from './weed';
 
-// `@nxgt/s3/testing`, as a consumer's suite uses it. The binary is the one
+// `@softistx/s3/testing`, as a consumer's suite uses it. The binary is the one
 // `scripts/seaweedfs.ts` cached before the specs.
 
 const started: TestS3[] = [];

@@ -1,6 +1,6 @@
 // A queue an app exports, defined and bound, behind exported values whose
 // types are inferred: a declaration build must be able to name each one
-// through `@nxgt/redis` and its peers alone (TS2883 otherwise).
+// through `@softistx/redis` and its peers alone (TS2883 otherwise).
 import {
 	bindQueue,
 	defineQueue,
@@ -11,7 +11,7 @@ import {
 	type RetryOptions,
 	type Schedule,
 	type ScheduleView,
-} from '@nxgt/redis';
+} from '@softistx/redis';
 import type { RedisClient } from 'bun';
 import { z } from 'zod';
 

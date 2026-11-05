@@ -5,7 +5,7 @@ back the collection you read and write through: this package's methods and
 the driver's own, on one object.
 
 ```ts
-import { getCollection } from '@nxgt/mongo';
+import { getCollection } from '@softistx/mongo';
 import { users } from './collections';
 
 const collection = getCollection(db, users);   // a Db, or a MongoClient
@@ -254,7 +254,7 @@ unless the definition says otherwise — and it is **not** coerced: check a
 string that arrived from outside yourself.
 
 ```ts
-import { toObjectId } from '@nxgt/mongo';
+import { toObjectId } from '@softistx/mongo';
 
 const acting = collection.as(toObjectId(session.userId));
 await acting.create({ email: 'ada@example.com' });   // createdBy is set
@@ -316,7 +316,7 @@ Coercion never throws, so `getById('nope')` is a `NotFoundError` and not an
 parameter yourself:
 
 ```ts
-import { isValidObjectId, objectIdParam, toObjectId, tryObjectId } from '@nxgt/mongo';
+import { isValidObjectId, objectIdParam, toObjectId, tryObjectId } from '@softistx/mongo';
 import { z } from 'zod';
 
 toObjectId(params.id);        // an ObjectId, or InvalidIdError
@@ -404,7 +404,7 @@ driver still generates an `_id`.
 ```ts
 import { Hono } from 'hono';
 import type { Db } from 'mongodb';
-import { getCollection, NotFoundError, toObjectId } from '@nxgt/mongo';
+import { getCollection, NotFoundError, toObjectId } from '@softistx/mongo';
 import { users } from './collections';
 
 export const app = new Hono<{

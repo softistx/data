@@ -1,6 +1,6 @@
 // What the types refuse, each pinned by an @ts-expect-error that fails the
 // typecheck the day the refusal stops compiling as one.
-import type { BackupSource, RestoreTarget } from '@nxgt/backup';
+import type { BackupSource, RestoreTarget } from '@softistx/backup';
 import type { Db } from 'mongodb';
 import {
 	MongoBackupError,
@@ -14,7 +14,7 @@ import {
 
 declare const db: Db;
 
-// What they make is what @nxgt/backup takes.
+// What they make is what @softistx/backup takes.
 const source: BackupSource = mongoSource({ db });
 const target: RestoreTarget = mongoTarget({ db, replace: true });
 mongoSource({ db, collections: ['a', 'b'] });

@@ -5,7 +5,7 @@ client, carrying the deployment's prefix in its name, and handing back
 subscriptions it will close if nobody else does.
 
 ```ts
-import { openRedis, defineRedis } from '@nxgt/redis';
+import { openRedis, defineRedis } from '@softistx/redis';
 import * as channels from './channels';
 
 const redis = await openRedis(
@@ -174,7 +174,7 @@ development run, a spec, a single process) keeps its `publish` and
 connect: no `duplicate()` subscribe retrying in the background.
 
 ```ts
-import { localChannels } from '@nxgt/redis';
+import { localChannels } from '@softistx/redis';
 import * as channels from './channels';
 
 const local = localChannels({ channels });
@@ -268,7 +268,7 @@ test('publishes what the schema describes', async () => {
 ## What a refused payload throws
 
 ```ts
-import { RedisError } from '@nxgt/redis';
+import { RedisError } from '@softistx/redis';
 
 try {
 	await redis.channels.deleted.publish({ id: 42 } as never);
@@ -324,7 +324,7 @@ type ChannelScope<Ch> = {
 `PayloadOf` is what an application names when a handler lives somewhere else:
 
 ```ts
-import type { PayloadOf } from '@nxgt/redis';
+import type { PayloadOf } from '@softistx/redis';
 import type * as channels from './channels';
 
 export async function sendWelcome(user: PayloadOf<typeof channels.created>) {

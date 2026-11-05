@@ -1,6 +1,6 @@
 # Roadmap
 
-Where `@nxgt/mongo` is going. A direction, not a commitment: the version an
+Where `@softistx/mongo` is going. A direction, not a commitment: the version an
 item shipped in is the only number on this page.
 
 ## Now
@@ -35,7 +35,7 @@ _Nothing queued._
   `upsert` is the call built for that, and it fills the stamps.
 - **Files through the driver's own GridFS** — measured on mongodb 7.6.0, no
   GridFS call takes a session, so a file write could not run in the
-  transaction it was asked to run in. `@nxgt/mongo/gridfs` writes and reads
+  transaction it was asked to run in. `@softistx/mongo/gridfs` writes and reads
   the chunk documents itself, which is what makes a file write transactional.
 - **Creating a bucket's indexes on the first write** — this package writes
   chunk documents itself, so nothing is created behind a write; `syncIndexes()`
@@ -70,7 +70,7 @@ _Nothing queued._
   refused by the types where the configuration is written, and again by
   `openMongo` against the object itself, so `mongo.db.command(…)` is always the
   driver's.
-- **An actor on a bucket** — `@nxgt/mongo/gridfs` stamps no `*By` field, so
+- **An actor on a bucket** — `@softistx/mongo/gridfs` stamps no `*By` field, so
   `as(actor)` has nothing to write on a file. Who uploaded one belongs in
   its metadata, typed by the bucket's schema.
 - **`sync()` syncing buckets** — `sync()` applies collection definitions and
@@ -123,7 +123,7 @@ _Nothing queued._
 - **A deduplicated file write two callers cannot both win** — `putOnce`
   stores a file under the id its bytes decide, the server elects the winner,
   and the caller that loses is handed the stored copy — 0.15.0.
-- **Files, under `@nxgt/mongo/gridfs`** — a bucket described once, metadata
+- **Files, under `@softistx/mongo/gridfs`** — a bucket described once, metadata
   that is a schema, a typed handle, `Range`-aware `serve`, cursor pagination,
   and writes that run inside a transaction — 0.14.0.
 - **`upsert` writes nothing extra on the half that matched** — a stored

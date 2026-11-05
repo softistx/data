@@ -1,5 +1,5 @@
 // What `bindImageStore` refuses. Checked by `tsc --noEmit`, never run.
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 import { bindImageStore, uploadImage } from '../../src/s3';
 import { defineImageSet } from '../../src/set/define-image-set';
 

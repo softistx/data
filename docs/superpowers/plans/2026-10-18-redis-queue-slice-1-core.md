@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A working at-least-once queue in `@nxgt/redis`, bound by hand: `defineQueue`, `bindQueue`, `add`/`addMany` (id dedupe, delay/at, priority), a worker with leases, retries and backoff, retention, and inspection.
+**Goal:** A working at-least-once queue in `@softistx/redis`, bound by hand: `defineQueue`, `bindQueue`, `add`/`addMany` (id dedupe, delay/at, priority), a worker with leases, retries and backoff, retention, and inspection.
 
 **Architecture:** Every transition is one Lua script (`defineScript`/`runScript`) over the keys `queue:{<name>}:*`, timed by the server's `TIME`. The worker claims in batches, renews all its leases in one call, settles a job and claims the next in the same script, and waits on `BLPOP` of a duplicated connection.
 
@@ -265,7 +265,7 @@ Loop, in `worker.ts`: opens `await client.duplicate()` for waiting; while open: 
 - [ ] **Step 2: Run `bun run typecheck` at the root** — PASS (each `@ts-expect-error` is used).
 - [ ] **Step 3: Export** from `src/index.ts`, in the file's alphabetical order of modules.
 - [ ] **Step 4: Docs** — dispatch `nxgt-docs:documentation-writer` (model sonnet) for: a README "Queue" section (a producer and a worker, bound by hand; "It is not a queue" reworded to say pub/sub is not one, the queue is), `docs/guide/queues.md` (adding, delays, priorities, the worker, retries and `JobError`, retention, inspection — only what this slice ships; the wiring and the later features are the roadmap's, not the guide's), one troubleshooting entry per refusal of `defineQueue` and per `QueueError` code, with the exact message as heading. Dispatch `nxgt-docs:roadmap-keeper`: *A queue* leaves *Not planned* for *Now* (what slice 1 gives, and what the effort still brings); *Next*: flows, batch handler, rate limit per group; *Later*: `promote`/`changeDelay`/`changePriority`, `drain`/`obliterate`.
-- [ ] **Step 5: Changeset** — `'@nxgt/redis': minor`, "A queue: `defineQueue` and `bindQueue` — jobs typed by a schema, delays, priorities, at-least-once workers with leases, retries with backoff, retention and inspection."
+- [ ] **Step 5: Changeset** — `'@softistx/redis': minor`, "A queue: `defineQueue` and `bindQueue` — jobs typed by a schema, delays, priorities, at-least-once workers with leases, retries with backoff, retention and inspection."
 - [ ] **Step 6: Green bar** — at the root: `bun run check && bun run typecheck && bun run build && bun run test && bun run verify:artifacts` → all pass.
 - [ ] **Step 7: Commit** — `feat(redis): Export the queue, and document it`.
 

@@ -5,7 +5,7 @@ new one, in **one** round trip — there is no read to go stale between the
 look-up and the write.
 
 ```ts
-import { getCollection } from '@nxgt/mongo';
+import { getCollection } from '@softistx/mongo';
 import { users } from './collections';
 
 const collection = getCollection(db, users);
@@ -192,7 +192,7 @@ There is one exception to the `TypeError`s, and it is not the caller's
 mistake:
 
 ```ts
-import { DataError } from '@nxgt/mongo';
+import { DataError } from '@softistx/mongo';
 
 try {
 	await collection.upsert({ email: 'ada@example.com' }, { name: 'Ada' });
@@ -212,7 +212,7 @@ saying so:
 ```
 upsert on "users" was answered with no document, although MongoDB answers an
 upsert with the document it matched or inserted. Nothing was stored. This is
-a bug in @nxgt/mongo or something rewriting replies between the process and
+a bug in @softistx/mongo or something rewriting replies between the process and
 the server: report it at https://github.com/softistx/nxgt-data/issues
 ```
 

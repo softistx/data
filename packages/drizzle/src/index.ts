@@ -1,5 +1,5 @@
 // What does not depend on a dialect: the errors, the cursor and the page
-// shapes. The PostgreSQL helpers are in `@nxgt/drizzle/pg`.
+// shapes. The PostgreSQL helpers are in `@softistx/drizzle/pg`.
 
 export { ArgumentError } from './errors/argument-error';
 export type { DataErrorCode, DataErrorOptions } from './errors/data-error';
@@ -24,7 +24,7 @@ export type {
 	PageWindow,
 } from './pagination/page';
 export {
-	// `cursorLimit` beside `pageWindow`, as `@nxgt/mongo` already exports it:
+	// `cursorLimit` beside `pageWindow`, as `@softistx/mongo` already exports it:
 	// a caller paginating something of their own could reach the offset half
 	// of this and not the cursor half, for no reason anybody wrote down.
 	cursorLimit,

@@ -16,7 +16,7 @@ an `E11000` during a restore quotes the duplicate key. To find which collection 
 server's log, or the change stream, around the time of the failure.
 
 ```ts
-import { MongoBackupError } from '@nxgt/mongo-backup';
+import { MongoBackupError } from '@softistx/mongo-backup';
 
 try {
 	await backups.create(mongoSource({ db }), { kind: 'incremental', identities });
@@ -26,7 +26,7 @@ try {
 }
 ```
 
-The errors of `@nxgt/backup` itself — keys, repositories, locks, chains —
+The errors of `@softistx/backup` itself — keys, repositories, locks, chains —
 are on [its own troubleshooting page](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/troubleshooting.md);
 the few you meet first with this package are repeated below. Their headings
 use `app` for the definition's name and `local` for the repository's.
@@ -119,7 +119,7 @@ refusals of the restore it runs into its scratch database: they read
 ### `ReferenceError: Bun is not defined`
 
 **When:** the first `create` or `restore`, under Node.
-**Why:** `@nxgt/backup` runs on Bun only, and `mongoTarget` stages the
+**Why:** `@softistx/backup` runs on Bun only, and `mongoTarget` stages the
 changes of an incremental backup with `Bun.write` and reads them back with
 `Bun.file`.
 **Fix:** run the job with Bun.
@@ -147,7 +147,7 @@ default, and `drill` restores into a database on its client.
 
 ```ts
 import { MongoClient } from 'mongodb';
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 
 const client = await MongoClient.connect(process.env.MONGO_URL!);
 const backups = mongoBackups({
@@ -181,11 +181,11 @@ const backups = mongoBackups({ db, repository: '/var/backups/shop', keyFile });
 **Why:** a string is a local folder, and as for `keyFile`, a relative one
 would move with the folder the job was started from.
 **Fix:** an absolute folder — or one or more repositories of
-`@nxgt/backup`, such as `localRepository` or `s3Repository`.
+`@softistx/backup`, such as `localRepository` or `s3Repository`.
 
 ```ts
 import { join } from 'node:path';
-import { localRepository } from '@nxgt/backup';
+import { localRepository } from '@softistx/backup';
 
 mongoBackups({ db, keyFile, repository: join(import.meta.dir, 'backups') });
 mongoBackups({ db, keyFile, repository: [localRepository({ path: '/var/backups/shop' })] });
@@ -197,7 +197,7 @@ mongoBackups({ db, keyFile, repository: [localRepository({ path: '/var/backups/s
 any backup is stored.
 **When:** `mongoBackups({ keep })` with an empty policy (`{}`), a rule with
 `0`, a fraction or a string, or something that is not a policy at all.
-**Why:** `keep` is what `run` keeps after each backup: `@nxgt/backup`'s
+**Why:** `keep` is what `run` keeps after each backup: `@softistx/backup`'s
 `KeepPolicy` — `last`, `hourly`, `daily`, `weekly`, `monthly`, `yearly`,
 `within`, `maxTotalSize` — each a whole number of 1 or more. A policy that
 names no rule would keep nothing, so it is refused here rather than by
@@ -228,7 +228,7 @@ mongoBackups({ db, repository, keyFile, fullEvery: 3 * DAY });
 ### `mongoBackups: the database's name cannot name a backup; give name: 1 to 100 characters, lowercase letters, digits, ".", "_" and "-", starting with a letter or a digit, without ".partial-"`
 
 **Code:** none — a `TypeError`, thrown by `mongoBackups(…)` itself; its
-`cause` is `@nxgt/backup`'s `defineBackup` `TypeError`.
+`cause` is `@softistx/backup`'s `defineBackup` `TypeError`.
 **When:** `mongoBackups({ db })` without `name`, on a database whose name is
 not a backup name: `client.db('MyShop')`, `client.db('shop_EU')`, a name
 over 100 characters.
@@ -245,7 +245,7 @@ mongoBackups({ db: client.db('MyShop'), name: 'myshop', repository, keyFile });
 ### `mongoBackups: name must be 1 to 100 characters, lowercase letters, digits, ".", "_" and "-", starting with a letter or a digit, without ".partial-"`
 
 **Code:** none — a `TypeError`, thrown by `mongoBackups(…)` itself; its
-`cause` is `@nxgt/backup`'s `defineBackup` `TypeError`.
+`cause` is `@softistx/backup`'s `defineBackup` `TypeError`.
 **When:** `mongoBackups({ name })` with capitals, spaces, `/`, an empty
 string, or more than 100 characters.
 **Why:** as for [the database's name](#mongobackups-the-databases-name-cannot-name-a-backup-give-name-1-to-100-characters-lowercase-letters-digits--_-and---starting-with-a-letter-or-a-digit-without-partial-):
@@ -267,7 +267,7 @@ is reported under its name; two under one name could not be told apart.
 **Fix:** name each one.
 
 ```ts
-import { s3Repository } from '@nxgt/backup';
+import { s3Repository } from '@softistx/backup';
 import { S3Client } from 'bun';
 
 mongoBackups({
@@ -307,7 +307,7 @@ given to the rotation would remove the backup just made.
 force a full backup.
 
 ```ts
-import { DEFAULT_FULL_EVERY } from '@nxgt/mongo-backup';
+import { DEFAULT_FULL_EVERY } from '@softistx/mongo-backup';
 
 await backups.run(); // the machine's time
 await backups.run(new Date(Date.now() + DEFAULT_FULL_EVERY)); // a full backup now
@@ -324,7 +324,7 @@ a Mongoose connection's `db` read before it connected.
 
 ```ts
 import { MongoClient } from 'mongodb';
-import { mongoSource } from '@nxgt/mongo-backup';
+import { mongoSource } from '@softistx/mongo-backup';
 
 const client = await MongoClient.connect(process.env.MONGO_URL!);
 const source = mongoSource({ db: client.db('shop') });
@@ -354,7 +354,7 @@ target writes into one database.
 **Fix:**
 
 ```ts
-import { mongoTarget } from '@nxgt/mongo-backup';
+import { mongoTarget } from '@softistx/mongo-backup';
 
 await backups.restore(id, mongoTarget({ db: client.db('shop-restored') }), { identities });
 ```
@@ -680,7 +680,7 @@ make the backup impossible to restore.
 retry after a pause.
 
 ```ts
-import { MongoBackupError } from '@nxgt/mongo-backup';
+import { MongoBackupError } from '@softistx/mongo-backup';
 
 for (let attempt = 1; ; attempt++) {
 	try {
@@ -720,7 +720,7 @@ the entries of the backup it builds on are not read again.
 
 ### `create on "app": no backup to build on (repository "local")`
 
-**Code:** `BackupError` from `@nxgt/backup`, `NOT_FOUND`; nothing was read
+**Code:** `BackupError` from `@softistx/backup`, `NOT_FOUND`; nothing was read
 from the database. For a differential, the message is
 `create on "app": no full backup to build on (repository "local")`.
 **When:** the first incremental or differential `create` of a definition —
@@ -730,7 +730,7 @@ and a full one is never made in its place without being asked for.
 **Fix:** make a full backup first, or fall back to one in the job.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.create(source, { kind: 'incremental', identities });
@@ -742,7 +742,7 @@ try {
 
 ### `create on "app": the source is not of the kind the backup it builds on was made from`
 
-**Code:** a `TypeError` from `@nxgt/backup`; nothing was read from the
+**Code:** a `TypeError` from `@softistx/backup`; nothing was read from the
 database.
 **When:** an incremental or differential `create` with `mongoSource`, on a
 definition whose last backup came from another source — a
@@ -800,7 +800,7 @@ read. The longer between backups, and the busier the database, the sooner.
 then either back up more often or keep more oplog.
 
 ```ts
-import { MongoBackupError } from '@nxgt/mongo-backup';
+import { MongoBackupError } from '@softistx/mongo-backup';
 
 try {
 	await backups.create(source, { kind: 'incremental', identities });
@@ -859,7 +859,7 @@ before an update, which costs writes and storage.
 **Code:** `UNSUPPORTED`; the incremental is not stored.
 **When:** an incremental or differential `create`, at the end of its
 changes, once the collections created, renamed or dropped since the chain's
-full backup no longer fit in a position — 64 KiB, `@nxgt/backup`'s limit:
+full backup no longer fit in a position — 64 KiB, `@softistx/backup`'s limit:
 some thousands of names.
 **Why:** the position records how the collections the chain follows differ
 from those of its full backup, and each incremental carries that difference
@@ -893,9 +893,9 @@ await backups.create(mongoSource({ db, collections: (name) => name.startsWith('o
 ### `mongoSource: an entry of the backup built on was asked for again; it has no fingerprint, so make a full backup`
 
 **Code:** `MALFORMED`.
-**When:** an incremental or differential `create`, as `@nxgt/backup` goes
+**When:** an incremental or differential `create`, as `@softistx/backup` goes
 through the entries of the backup it builds on.
-**Why:** those entries are never read again: `@nxgt/backup` keeps each one
+**Why:** those entries are never read again: `@softistx/backup` keeps each one
 whose fingerprint is the one recorded, and every entry `mongoSource` writes
 has one. An entry recorded without a fingerprint was written by another
 source declaring the kind `mongo`, so this one cannot give it again.
@@ -949,7 +949,7 @@ this one does not know.
 into the target of its kind.
 
 ```ts
-import { directoryTarget } from '@nxgt/backup';
+import { directoryTarget } from '@softistx/backup';
 
 await files.restore(id, directoryTarget({ path: '/srv/restore' }), { identities });
 ```
@@ -984,7 +984,7 @@ version of this package.
 **Fix:** restore it with the version that made it, or a later one.
 
 ```sh
-bun add @nxgt/mongo-backup@latest
+bun add @softistx/mongo-backup@latest
 ```
 
 ### `mongoTarget: a metadata entry is larger than 16 MiB`
@@ -1009,7 +1009,7 @@ nothing of it lands; for `changes`, those before the damaged point were
 applied.
 **Why:** the bytes are not BSON documents one after the other, as
 `mongodump` writes them: the entry was not written by `mongoSource`, or it
-was damaged on the way — in which case `@nxgt/backup`'s own integrity check
+was damaged on the way — in which case `@softistx/backup`'s own integrity check
 may report it first.
 **Fix:** verify the backup with its keys: it checks every entry against
 what the source gave.
@@ -1030,7 +1030,7 @@ version of this package.
 **Fix:** restore it with the version that made it, or a later one.
 
 ```sh
-bun add @nxgt/mongo-backup@latest
+bun add @softistx/mongo-backup@latest
 ```
 
 ## Restoring some collections
@@ -1058,7 +1058,7 @@ is made on its client.
 **Fix:** give the database, not the client.
 
 ```ts
-import { restoreCollections } from '@nxgt/mongo-backup';
+import { restoreCollections } from '@softistx/mongo-backup';
 
 await restoreCollections(backups, id, { identities, db: client.db('shop') });
 ```

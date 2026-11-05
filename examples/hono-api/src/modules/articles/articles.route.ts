@@ -1,4 +1,4 @@
-import { GuardError } from '@nxgt/redis';
+import { GuardError } from '@softistx/redis';
 import { Hono } from 'hono';
 import { api } from '../../api';
 import type { Env } from '../../context';

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach } from 'bun:test';
-import { createRepository, type Row } from '@nxgt/drizzle/pg';
-import { bindIndex, defineIndex } from '@nxgt/meilisearch';
+import { createRepository, type Row } from '@softistx/drizzle/pg';
+import { bindIndex, defineIndex } from '@softistx/meilisearch';
 import { createSearchSync } from '../src';
 import type { SearchSyncOptions } from '../src/types';
 import { createTestDb } from './db';

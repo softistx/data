@@ -1,4 +1,4 @@
-import { id, softDelete, timestamps } from '@nxgt/drizzle/pg';
+import { id, softDelete, timestamps } from '@softistx/drizzle/pg';
 import { boolean, pgTable, text } from 'drizzle-orm/pg-core';
 
 /** Soft-deleted, stamped, and with a flag the transform keeps out on. */

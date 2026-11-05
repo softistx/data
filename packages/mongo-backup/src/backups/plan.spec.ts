@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { BackupInfo } from '@nxgt/backup';
+import type { BackupInfo } from '@softistx/backup';
 import { chosenBackup, kindFor } from './plan';
 
 const DAY = 24 * 60 * 60 * 1000;

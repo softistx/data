@@ -1,14 +1,14 @@
 # Storing the variants
 
-`bindImageStore` from `@nxgt/image/s3` processes an upload and puts every size
-into a `@nxgt/s3` bucket in one call. It needs the optional peer: `bun add
-@nxgt/s3`. For the processing itself, see [processing](processing.md).
+`bindImageStore` from `@softistx/image/s3` processes an upload and puts every size
+into a `@softistx/s3` bucket in one call. It needs the optional peer: `bun add
+@softistx/s3`. For the processing itself, see [processing](processing.md).
 
 ```ts
 import { randomUUID } from 'node:crypto';
-import { defineImageSet } from '@nxgt/image';
-import { bindImageStore } from '@nxgt/image/s3';
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { defineImageSet } from '@softistx/image';
+import { bindImageStore } from '@softistx/image/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 const bucket = defineBucket({
 	bucket: 'avatars',
@@ -116,7 +116,7 @@ generates the fresh id, reads the optional `?x=&y=&size=` crop with
 `TOO_LARGE` mid-stream) and returns `{ id, version, variants }`:
 
 ```ts
-import { uploadImage } from '@nxgt/image/s3';
+import { uploadImage } from '@softistx/image/s3';
 
 const { id, version } = await uploadImage(avatars, { userId }, request);
 ```

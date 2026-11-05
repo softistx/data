@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/redis",
+	"name": "@softistx/redis",
 	"version": "0.13.0",
 	"description": "Redis on Bun's own client: one connection shared per URI, typed caches, locks, typed pub/sub, rate limits, idempotency and a queue",
 	"license": "MIT",
@@ -46,8 +46,8 @@
 		"directory": "packages/redis"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",

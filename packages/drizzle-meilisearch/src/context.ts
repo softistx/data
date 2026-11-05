@@ -1,5 +1,5 @@
-import type { CursorPage } from '@nxgt/drizzle';
-import type { AnyIndexDefinition, TypedIndex } from '@nxgt/meilisearch';
+import type { CursorPage } from '@softistx/drizzle';
+import type { AnyIndexDefinition, TypedIndex } from '@softistx/meilisearch';
 import { getTableName } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import type { SearchSyncOptions } from './types';

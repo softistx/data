@@ -60,7 +60,7 @@
 - Modify: `packages/redis/src/queue/bind-queue.ts`, `packages/redis/src/index.ts` (export `RetryOptions`)
 - Modify: `docs/superpowers/specs/2026-10-18-redis-queue-design.md`, in the "Running twice" bullet "Steps survive retries and `retry(id)`". Add: `retry(id, { fresh: true })` clears them, and `job.key` is unchanged.
 - Test: `packages/redis/src/queue/worker/steps.spec.ts` (or a new `retry-fresh.spec.ts` if steps.spec would pass 250 lines in a way that matters), `test/types/queue.ts`, `test/declarations/queue.ts`
-- Changeset: `.changeset/redis-queue-retry-fresh.md`, `'@nxgt/redis': minor`
+- Changeset: `.changeset/redis-queue-retry-fresh.md`, `'@softistx/redis': minor`
 
 - [ ] **Step 1: Write the failing tests.**
   - `'retry(id, { fresh: true }) runs every step again; retry(id) resumes'`. Use a worker whose handler runs steps a, b, c and throws after c on its first two runs. Then:

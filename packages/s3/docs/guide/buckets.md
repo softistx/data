@@ -7,7 +7,7 @@ credentials.
 ## The smallest thing that works
 
 ```ts
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 export const avatars = defineBucket({
 	bucket: 'avatars',
@@ -201,7 +201,7 @@ the way to write a body in parts, which `put` does not do.
 ## Types a caller names
 
 ```ts
-import type { BoundBucket, ParamsOf } from '@nxgt/s3';
+import type { BoundBucket, ParamsOf } from '@softistx/s3';
 
 type AvatarParams = ParamsOf<typeof avatars>; // { userId: string }
 

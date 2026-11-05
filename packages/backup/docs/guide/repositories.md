@@ -5,7 +5,7 @@ a local folder and an S3 bucket — writing to several at once, and the
 `Repository` contract for writing your own.
 
 ```ts
-import { bindBackup, defineBackup, directorySource, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, directorySource, localRepository } from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [
@@ -85,7 +85,7 @@ and nothing here reads or prints them.
 
 ```ts
 import { S3Client } from 'bun';
-import { bindBackup, defineBackup, directorySource, s3Repository } from '@nxgt/backup';
+import { bindBackup, defineBackup, directorySource, s3Repository } from '@softistx/backup';
 
 const client = new S3Client({
 	bucket: 'backups',
@@ -280,7 +280,7 @@ import {
 	directorySource,
 	localRepository,
 	s3Repository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [
@@ -347,7 +347,7 @@ type RepositoryOutcome =
 ```
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await backups.create(directorySource({ path: '/srv/uploads' }));
@@ -417,7 +417,7 @@ together, say — so it must not assume it has the store to itself.
 An in-memory repository, for specs:
 
 ```ts
-import type { Repository } from '@nxgt/backup';
+import type { Repository } from '@softistx/backup';
 
 export function memoryRepository(name = 'memory'): Repository & { keys: () => string[] } {
 	const stored = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -448,7 +448,7 @@ own spec does. Lock files pass through, so the failure lands on an object
 rather than on the [lock](locking.md):
 
 ```ts
-import type { Repository } from '@nxgt/backup';
+import type { Repository } from '@softistx/backup';
 
 export function failing(inner: Repository, failFrom: number): Repository {
 	let puts = 0;

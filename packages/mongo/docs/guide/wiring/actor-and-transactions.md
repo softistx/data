@@ -193,7 +193,7 @@ The Mongo is built once; each request derives the Mongo that stamps its user, an
 a handler is handed services built on it rather than the Mongo itself.
 
 ```ts
-import { tryObjectId } from '@nxgt/mongo';
+import { tryObjectId } from '@softistx/mongo';
 import { createMiddleware } from 'hono/factory';
 import type { AppMongo } from '../db';
 import { buildServices } from '../context';

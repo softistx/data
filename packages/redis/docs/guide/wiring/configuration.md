@@ -5,7 +5,7 @@ on it, and which deployment owns the keys — and checks that description before
 anything connects.
 
 ```ts
-import { defineRedis } from '@nxgt/redis';
+import { defineRedis } from '@softistx/redis';
 import * as caches from './caches';
 import * as channels from './channels';
 import * as idempotency from './idempotency';
@@ -34,7 +34,7 @@ the first `get`. [`openRedis`](instances.md) is what connects.
 
 ```ts
 // src/redis/caches.ts
-import { defineCache } from '@nxgt/redis';
+import { defineCache } from '@softistx/redis';
 import { z } from 'zod';
 
 export const userSchema = z.object({ id: z.string(), email: z.string() });
@@ -115,7 +115,7 @@ configuration. An option this table does not list does not compile.
 ### `client`: a Redis the application already opened
 
 ```ts
-import { connectRedis, defineRedis } from '@nxgt/redis';
+import { connectRedis, defineRedis } from '@softistx/redis';
 import * as caches from './caches';
 
 const redis = await connectRedis(process.env.REDIS_URL!);
@@ -148,7 +148,7 @@ that. One prefix covers the caches, the channels, the locks and the guards, so t
 third place to remember. A guard bound by hand has no prefix: moving it here
 [starts new keys](guards.md#the-prefix-and-moving-from-a-guard-bound-by-hand).
 
-On a lock it lands **inside** `lock:`: `@nxgt/redis`'s `withLock` writes
+On a lock it lands **inside** `lock:`: `@softistx/redis`'s `withLock` writes
 `` `lock:${key}` `` itself, and the wiring does not reorder it. Two deployments are still kept apart, which is the point.
 
 The definition is **copied**, never renamed, so two Redis objects can wire one

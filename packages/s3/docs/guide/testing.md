@@ -1,19 +1,19 @@
 # Testing against a real S3 API
 
-`@nxgt/s3/testing` starts SeaweedFS for a suite: its S3 gateway, on free
+`@softistx/s3/testing` starts SeaweedFS for a suite: its S3 gateway, on free
 ports, with no Docker and nothing to `bun add`. Specs then run against a real
 service — real signatures, real refusals, real listings — instead of a mock
 that agrees with whatever you wrote.
 
 It is a subpath: an application that never imports it never loads it, and the
-root entry (`@nxgt/s3`) has no trace of it.
+root entry (`@softistx/s3`) has no trace of it.
 
 ## A whole spec
 
 ```ts
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
-import { bindBucket, defineBucket } from '@nxgt/s3';
-import { startTestS3, type TestS3 } from '@nxgt/s3/testing';
+import { bindBucket, defineBucket } from '@softistx/s3';
+import { startTestS3, type TestS3 } from '@softistx/s3/testing';
 
 const avatars = defineBucket({
 	bucket: 'avatars',
@@ -119,7 +119,7 @@ version (`TEST_SEAWEEDFS_VERSION`, 4.47) and the runner OS. With
     key: seaweedfs-${{ runner.os }}-${{ runner.arch }}-4.47
 ```
 
-Bump the version in the key when `@nxgt/s3` moves `TEST_SEAWEEDFS_VERSION`. If
+Bump the version in the key when `@softistx/s3` moves `TEST_SEAWEEDFS_VERSION`. If
 the job sets `XDG_CACHE_HOME` or passes `cacheDir`, give `path` that folder.
 Two processes downloading at once is safe: each unpacks into its own folder and
 renames the checked binary into place.
@@ -130,7 +130,7 @@ runs first:
 
 ```ts
 // test/seaweedfs.ts: "test": "bun run test/seaweedfs.ts && bun test"
-import { seaweedfsBinary } from '@nxgt/s3/testing';
+import { seaweedfsBinary } from '@softistx/s3/testing';
 console.log(await seaweedfsBinary());
 ```
 

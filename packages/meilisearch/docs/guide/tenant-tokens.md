@@ -7,7 +7,7 @@ client never sees the key.
 
 ```ts
 import { Meilisearch } from 'meilisearch';
-import { bindIndex, tenantToken } from '@nxgt/meilisearch';
+import { bindIndex, tenantToken } from '@softistx/meilisearch';
 import { movies } from './indexes';
 
 const movieIndex = bindIndex(client, movies);
@@ -251,7 +251,7 @@ The message never holds the key, the time, or anything else it was given.
 `indexUid` is the token's uids joined by `,` — `'movies,people'`.
 
 ```ts
-import { SearchIndexError } from '@nxgt/meilisearch';
+import { SearchIndexError } from '@softistx/meilisearch';
 
 try {
 	return await tenantToken({ apiKey, apiKeyUid, indexes: [movieIndex], searchRules: { movies: { filter } }, expiresAt });

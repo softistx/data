@@ -167,7 +167,7 @@ describe('closeMongo', () => {
 		expect(error).toBeInstanceOf(ConnectionError);
 		expect(error).toHaveProperty('code', 'CONNECTION');
 		// Never the URI: a connection string holds the password. The mirror of
-		// this assertion is in `@nxgt/redis`'s `connect.spec.ts`.
+		// this assertion is in `@softistx/redis`'s `connect.spec.ts`.
 		expect((error as Error).message).not.toContain(t.uri);
 		const after = await connectMongo(t.uri);
 		expect((await after.ping()).ok).toBe(true);

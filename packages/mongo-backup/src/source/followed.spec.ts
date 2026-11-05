@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { Since } from '@nxgt/backup';
+import type { Since } from '@softistx/backup';
 import { BSON } from 'mongodb';
 import { after } from './catalog';
 import { followed } from './events';

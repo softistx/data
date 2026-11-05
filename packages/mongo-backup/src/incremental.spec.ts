@@ -7,7 +7,7 @@ import {
 	expect,
 	test,
 } from 'bun:test';
-import type { BackupSource } from '@nxgt/backup';
+import type { BackupSource } from '@softistx/backup';
 import { BSON, type Db, type Document } from 'mongodb';
 import { contents, type Harness, harness, indexesOf } from '../test/fixtures';
 import { startMongo, type TestServer } from '../test/mongo';

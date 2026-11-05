@@ -1,4 +1,4 @@
-# @nxgt/meilisearch documentation
+# @softistx/meilisearch documentation
 
 The [README](../README.md) is the short version: what the package is, and one
 example per area. These pages are the long one.
@@ -15,14 +15,14 @@ example per area. These pages are the long one.
 | [troubleshooting.md](troubleshooting.md) | you have an error message and want the fix |
 | [roadmap.md](roadmap.md) | you are wondering what is planned, shipped, or deliberately left out |
 
-Every example is TypeScript, imports from `@nxgt/meilisearch`, and runs
+Every example is TypeScript, imports from `@softistx/meilisearch`, and runs
 against a Meilisearch 1.x server through the official `meilisearch` SDK,
 whose client you create yourself.
 
 The examples share one document type and one definition:
 
 ```ts
-import { defineIndex } from '@nxgt/meilisearch';
+import { defineIndex } from '@softistx/meilisearch';
 
 export interface Movie {
 	id: number;

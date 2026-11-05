@@ -199,7 +199,7 @@ describe('autoSync and a transaction', () => {
 
 	test('a stream the first run spent is refused, and nothing commits', async () => {
 		// The second run used to read the stream as empty and commit a file
-		// of 0 bytes beside the user: `@nxgt/mongo/gridfs` refuses it now.
+		// of 0 bytes beside the user: `@softistx/mongo/gridfs` refuses it now.
 		const mongo = await bucketMongo({ autoSync: true });
 		const stream = new ReadableStream<Uint8Array>({
 			start(controller) {

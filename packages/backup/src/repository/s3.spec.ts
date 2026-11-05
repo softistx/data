@@ -8,7 +8,7 @@ import {
 	test,
 } from 'bun:test';
 import { join } from 'node:path';
-import { startTestS3, type TestS3 } from '@nxgt/s3/testing';
+import { startTestS3, type TestS3 } from '@softistx/s3/testing';
 import { S3Client } from 'bun';
 import {
 	bytes,

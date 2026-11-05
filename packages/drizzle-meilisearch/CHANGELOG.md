@@ -1,4 +1,4 @@
-# @nxgt/drizzle-meilisearch
+# @softistx/drizzle-meilisearch
 
 ## 0.2.9
 

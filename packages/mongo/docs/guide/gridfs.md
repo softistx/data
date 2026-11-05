@@ -1,13 +1,13 @@
 # Files (GridFS)
 
-`@nxgt/mongo/gridfs` stores files in MongoDB itself, with the shape the rest
+`@softistx/mongo/gridfs` stores files in MongoDB itself, with the shape the rest
 of this package has: a bucket is described once, its metadata is a schema,
 what comes back is typed — and every call takes a session, which the driver's
 own `GridFSBucket` cannot.
 
 ```ts
-import { objectId } from '@nxgt/mongo';
-import { defineBucket, getFiles } from '@nxgt/mongo/gridfs';
+import { objectId } from '@softistx/mongo';
+import { defineBucket, getFiles } from '@softistx/mongo/gridfs';
 import { z } from 'zod';
 
 export const avatars = defineBucket({
@@ -151,7 +151,7 @@ A `206` reads only the chunks the range spans. The conditional request is
 For a handler that serves bytes itself, `parseRange` is the header reader:
 
 ```ts
-import { parseRange } from '@nxgt/mongo/gridfs';
+import { parseRange } from '@softistx/mongo/gridfs';
 
 const range = parseRange(request.headers.get('range'), file.size);
 // { start, end } with `end` exclusive — or undefined
@@ -202,7 +202,7 @@ in its API takes a session. That is why this package writes the chunks
 itself.
 
 ```ts
-import { withTransaction } from '@nxgt/mongo';
+import { withTransaction } from '@softistx/mongo';
 
 await withTransaction(client, async (session) => {
 	const file = await files.withSession(session).put(body);
@@ -291,7 +291,7 @@ dropped database. `drop()` calls `resetBucketSync` for the whole database;
 call it yourself when an index goes from outside this process:
 
 ```ts
-import { resetBucketSync } from '@nxgt/mongo/gridfs';
+import { resetBucketSync } from '@softistx/mongo/gridfs';
 
 resetBucketSync(db);   // or resetBucketSync() for every database
 ```
@@ -459,7 +459,7 @@ bytes should be`. All three carry `collection: 'avatars.chunks'` and `id`,
 the file's `_id`, and the third names the *type* it found, never the value:
 
 ```ts
-import { CorruptFileError } from '@nxgt/mongo/gridfs';
+import { CorruptFileError } from '@softistx/mongo/gridfs';
 
 try {
 	await (await files.get(id)).bytes();
@@ -514,7 +514,7 @@ stored file's chunks.
 ```ts
 import { Hono } from 'hono';
 import type { Db } from 'mongodb';
-import { getFiles } from '@nxgt/mongo/gridfs';
+import { getFiles } from '@softistx/mongo/gridfs';
 import { avatars } from './buckets';
 
 const app = new Hono<{

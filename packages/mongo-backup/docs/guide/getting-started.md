@@ -10,7 +10,7 @@ bunx nxgt-mongo-backup keygen /etc/backup/shop.key
 ```
 
 ```ts
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string); // a replica set
@@ -32,7 +32,7 @@ await backups.drill();
 
 ## What you need
 
-- **Bun**, as `@nxgt/backup` needs — the `nxgt-mongo-backup` bin runs on it
+- **Bun**, as `@softistx/backup` needs — the `nxgt-mongo-backup` bin runs on it
   too.
 - **A replica set.** A full backup is a snapshot read, and an incremental
   reads the change stream: a standalone `mongod` serves neither. A
@@ -44,7 +44,7 @@ await backups.drill();
   model: the backup takes the whole database.
 
 ```sh
-bun add @nxgt/mongo-backup @nxgt/backup mongodb
+bun add @softistx/mongo-backup @softistx/backup mongodb
 ```
 
 ## The key file
@@ -62,7 +62,7 @@ bunx nxgt-mongo-backup keygen /etc/backup/shop.key
 ```
 
 ```ts
-import { generateKeyFile } from '@nxgt/mongo-backup';
+import { generateKeyFile } from '@softistx/mongo-backup';
 
 const { recipient } = await generateKeyFile('/etc/backup/shop.key');
 // recipient: 'age1…' — the public half, safe to print
@@ -85,7 +85,7 @@ const { recipient } = await generateKeyFile('/etc/backup/shop.key');
 `readKeyFile` reads it back — `mongoBackups` calls it on first use:
 
 ```ts
-import { readKeyFile } from '@nxgt/mongo-backup';
+import { readKeyFile } from '@softistx/mongo-backup';
 
 const keys = await readKeyFile('/etc/backup/shop.key');
 // { identity: 'AGE-SECRET-KEY-1…', recipient: 'age1…', signingKey: '-----BEGIN PRIVATE KEY-----…', publicKey: '-----BEGIN PUBLIC KEY-----…' }
@@ -137,7 +137,7 @@ function mongoBackups(options: MongoBackupsOptions): MongoBackups;
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `db` | `Db` | required | the database backed up; its client must reach a replica set or a sharded cluster. A drill's database is made on the same client |
-| `repository` | `string \| Repository \| [Repository, …]` | required | an absolute folder — a `localRepository` — or `@nxgt/backup` repositories, `s3Repository` among them; every backup is written to each |
+| `repository` | `string \| Repository \| [Repository, …]` | required | an absolute folder — a `localRepository` — or `@softistx/backup` repositories, `s3Repository` among them; every backup is written to each |
 | `keyFile` | `string` | required | the absolute path of the file `keygen` wrote |
 | `name` | `string` | `db.databaseName` | the backup's name in the repository: lowercase letters, digits, `.`, `_` and `-` |
 | `collections` | `readonly string[] \| ((name: string) => boolean)` | every collection and view but `system.*` | which to back up — [choosing collections](#choosing-collections) |
@@ -146,7 +146,7 @@ function mongoBackups(options: MongoBackupsOptions): MongoBackups;
 | `tmpDir` | `string` | the system's temporary folder | where objects and changes are staged; absolute |
 
 ```ts
-import { DEFAULT_FULL_EVERY, DEFAULT_KEEP } from '@nxgt/mongo-backup';
+import { DEFAULT_FULL_EVERY, DEFAULT_KEEP } from '@softistx/mongo-backup';
 
 DEFAULT_FULL_EVERY; // 604_800_000 — 7 days
 DEFAULT_KEEP; // { last: 24, daily: 14, weekly: 8, monthly: 12 }
@@ -155,13 +155,13 @@ DEFAULT_KEEP; // { last: 24, daily: 14, weekly: 8, monthly: 12 }
 `DEFAULT_KEEP` keeps a day hour by hour, two weeks day by day, two months
 week by week and a year month by month. A rotation never breaks a chain: a
 kept incremental keeps what it builds on —
-[`@nxgt/backup`'s rotation](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/rotation.md).
+[`@softistx/backup`'s rotation](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/rotation.md).
 
 **`mongoBackups` checks its options at once**, and throws a bare
 `TypeError`:
 
 ```ts
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 
 mongoBackups({ db: client.db('shop'), repository: 'backups', keyFile: '/etc/backup/shop.key' });
 // TypeError: mongoBackups: repository must be an absolute folder, or repositories
@@ -195,12 +195,12 @@ picked up without a restart.
 
 ### The repository
 
-A string is a local folder. Anything else is `@nxgt/backup`'s — an S3
+A string is a local folder. Anything else is `@softistx/backup`'s — an S3
 bucket, or several repositories at once, each written by every backup:
 
 ```ts
-import { localRepository, s3Repository } from '@nxgt/backup';
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { localRepository, s3Repository } from '@softistx/backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 import { S3Client } from 'bun';
 
 const backups = mongoBackups({
@@ -267,7 +267,7 @@ today, and keeps it — for a spec, or to
 [force a full backup](operations.md#forcing-a-full-backup):
 
 ```ts
-import { DEFAULT_FULL_EVERY } from '@nxgt/mongo-backup';
+import { DEFAULT_FULL_EVERY } from '@softistx/mongo-backup';
 
 await backups.run(new Date(Date.now() + DEFAULT_FULL_EVERY)); // { kind: 'full', chain: 1, … }
 ```
@@ -317,7 +317,7 @@ type RestoreReport = Restored & {
 | `replace` | `boolean` | `false` | replace collections and views already there, rather than refuse them with `EXISTS` — on a whole restore, or a part by `collections` or `as`. Refused with `documents`, by the types and at run time |
 
 **Whole or part.** With none of `collections`, `as` and `documents`, the
-restore is whole, through `mongoTarget`, and the report is `@nxgt/backup`'s
+restore is whole, through `mongoTarget`, and the report is `@softistx/backup`'s
 `Restored` — `{ id, repository, entries, size }`. With any of them it goes
 through `restoreCollections`: the whole backup is rebuilt in a scratch
 database `nxgt-restore-<uuid>` on `into`'s client, then what was asked for
@@ -368,7 +368,7 @@ await backups.restore({ into: client.db('shop'), documents, replace: true });
 // TypeError: restore on "shop": replace is for whole collections; documents says what happens to those there
 ```
 
-An id the repository does not hold rejects with `@nxgt/backup`'s
+An id the repository does not hold rejects with `@softistx/backup`'s
 `BackupError` `NOT_FOUND`. Everything else a restore throws — `EXISTS`, a
 name in `collections` the backup lacks, an `as` that names nothing — is
 `mongoTarget`'s and `restoreCollections`'s, on [restore](restore.md). A
@@ -404,7 +404,7 @@ leaves the `nxgt-drill-<uuid>` database behind: drop it by hand.
 
 ### `list`
 
-The backups the repository holds, oldest first, as `@nxgt/backup` lists
+The backups the repository holds, oldest first, as `@softistx/backup` lists
 them: `{ id, createdAt, kind, parent, entries, storedSize, held }`. It
 decrypts nothing, but reads the key file all the same: a manifest is
 listed only when it is signed with the key file's signing key, so a backup
@@ -418,13 +418,13 @@ if (hours > 2) console.error('no backup for two hours');
 
 ### `binding`
 
-The `@nxgt/backup` binding `mongoBackups` uses — bound to the repository,
+The `@softistx/backup` binding `mongoBackups` uses — bound to the repository,
 the recipient and the signing key — and the keys, for what it does not do:
 a differential backup, a legal hold, a restore with `only`, a full backup
 on demand.
 
 ```ts
-import { mongoSource } from '@nxgt/mongo-backup';
+import { mongoSource } from '@softistx/mongo-backup';
 
 const { backups: bound, keys } = await backups.binding();
 const full = await bound.create(mongoSource({ db: client.db('shop') }));
@@ -441,7 +441,7 @@ job made:
 
 ```ts
 import { afterAll, expect, test } from 'bun:test';
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -460,15 +460,15 @@ test('the newest backup restores', async () => {
 
 ## Lower level
 
-`mongoBackups` is `@nxgt/backup`'s `bindBackup`, with `mongoSource` to back
+`mongoBackups` is `@softistx/backup`'s `bindBackup`, with `mongoSource` to back
 up and `mongoTarget` or `restoreCollections` to restore. Reach for them
 when you keep the keys apart rather than in one file, make differential
 backups, or decide the schedule yourself. The rest of this page is
 `mongoSource`; the targets are on [restore](restore.md).
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { mongoSource, mongoTarget } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { mongoSource, mongoTarget } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string); // a replica set
@@ -488,7 +488,7 @@ await backups.restore(created.id, mongoTarget({ db: client.db('shop-restored') }
 ```
 
 `defineBackup`, `bindBackup`, the keys and the repositories are
-`@nxgt/backup`'s; its
+`@softistx/backup`'s; its
 [getting started](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/getting-started.md)
 covers them.
 
@@ -524,7 +524,7 @@ The types refuse both before they run. The source keeps nothing between
 backups — where the next incremental resumes is recorded in the backup
 itself — so a new process makes the next backup with a new `mongoSource`.
 Give one `create` at a time a given source object: it holds the position of
-the backup it is reading until `@nxgt/backup` asks for it.
+the backup it is reading until `@softistx/backup` asks for it.
 
 ## What a full backup holds
 
@@ -664,7 +664,7 @@ cluster time, which then holds within each backup, not between them.
 ## Restoring with `mongoTarget`
 
 ```ts
-import { mongoTarget } from '@nxgt/mongo-backup';
+import { mongoTarget } from '@softistx/mongo-backup';
 
 await backups.restore(created.id, mongoTarget({ db: client.db('shop-restored') }), {
 	identities: [process.env.BACKUP_IDENTITY as string],
@@ -684,8 +684,8 @@ schedule, or [`run`](#run) does it for you.
 
 ```ts
 // backup.ts — run with `bun run backup.ts` from cron
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { MongoBackupError, mongoSource } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { MongoBackupError, mongoSource } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);

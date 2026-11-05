@@ -5,9 +5,9 @@ below is deliberately somebody else's job — either another package's, or the
 caller's — so that the sync stays a function of the collection it was given.
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { getCollection } from '@nxgt/mongo';
-import { createSearchSync } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { getCollection } from '@softistx/mongo';
+import { createSearchSync } from '@softistx/mongo-meilisearch';
 import { db, meili } from './clients';            // a driver Db, an SDK client
 import { articles, articleIndex } from './search';
 
@@ -66,10 +66,10 @@ flight.
 ## The index's settings
 
 `searchableAttributes`, `filterableAttributes`, the ranking rules: they are
-`@nxgt/meilisearch`'s, applied as a deployment step.
+`@softistx/meilisearch`'s, applied as a deployment step.
 
 ```ts
-import { bindIndex, syncIndexes } from '@nxgt/meilisearch';
+import { bindIndex, syncIndexes } from '@softistx/meilisearch';
 
 const index = bindIndex(meili, articleIndex);
 await index.sync();                       // this one index

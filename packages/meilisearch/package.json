@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/meilisearch",
+	"name": "@softistx/meilisearch",
 	"version": "0.6.3",
 	"description": "A typed Meilisearch index: its definition, its settings synced idempotently, and typed documents and searches, on the official SDK",
 	"license": "MIT",
@@ -34,8 +34,8 @@
 		"directory": "packages/meilisearch"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",

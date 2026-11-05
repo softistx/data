@@ -8,7 +8,7 @@ a queue keeps the job until a worker has finished it.
 ## The smallest thing that works
 
 ```ts
-import { bindQueue, connectRedis, defineQueue } from '@nxgt/redis';
+import { bindQueue, connectRedis, defineQueue } from '@softistx/redis';
 import { z } from 'zod';
 
 export const mails = defineQueue({
@@ -148,7 +148,7 @@ inside the batch keeps its first item.
 A queue may declare what its handler returns, as a zod schema:
 
 ```ts
-import { bindQueue, defineQueue } from '@nxgt/redis';
+import { bindQueue, defineQueue } from '@softistx/redis';
 import { z } from 'zod';
 
 const resizes = defineQueue({
@@ -188,7 +188,7 @@ type ResultOf<R> = R extends z.ZodType ? z.output<R> : undefined;   // what `fin
 ## Waiting for a job
 
 ```ts
-import { QueueError } from '@nxgt/redis';
+import { QueueError } from '@softistx/redis';
 
 const handle = await queue.add({ imageId: 'img-1' });
 
@@ -459,7 +459,7 @@ effect's value once per job instead, and `job.key(name)` covers the rare run
 twice.
 
 ```ts
-import { bindQueue, connectRedis, defineQueue } from '@nxgt/redis';
+import { bindQueue, connectRedis, defineQueue } from '@softistx/redis';
 import { z } from 'zod';
 
 const redis = await connectRedis(process.env.REDIS_URL!);
@@ -574,7 +574,7 @@ Where the other side has no such key, wrap the call in an
 [idempotent operation](guard/idempotency.md) and key it with the job's:
 
 ```ts
-import { bindIdempotency, defineIdempotency } from '@nxgt/redis';
+import { bindIdempotency, defineIdempotency } from '@softistx/redis';
 import { z } from 'zod';
 
 declare function chargeCard(family: string): Promise<{ chargeId: string }>; // your code
@@ -661,7 +661,7 @@ immediately when no job is running; it does not wait for the resume.
 ### A rate limit
 
 ```ts
-import { defineQueue } from '@nxgt/redis';
+import { defineQueue } from '@softistx/redis';
 import { z } from 'zod';
 
 export const mails = defineQueue({
@@ -765,7 +765,7 @@ them cannot hold up the others: a tenant that adds ten thousand jobs waits its
 turn like a tenant that adds one.
 
 ```ts
-import { bindQueue, defineQueue } from '@nxgt/redis';
+import { bindQueue, defineQueue } from '@softistx/redis';
 import { z } from 'zod';
 
 export const reports = defineQueue({
@@ -871,7 +871,7 @@ on-or-off, and the same `concurrency`. Each queue writes a marker,
 is refused, with nothing written:
 
 ```ts
-import { QueueError } from '@nxgt/redis';
+import { QueueError } from '@softistx/redis';
 
 try {
 	await queue.add({ reportId: 'r1' }, { group: tenantId });
@@ -903,7 +903,7 @@ A schedule adds a job on a cron or an interval, so a nightly digest or a
 five-minute sync is described next to the queue instead of in a cron daemon.
 
 ```ts
-import { bindQueue, connectRedis, defineQueue } from '@nxgt/redis';
+import { bindQueue, connectRedis, defineQueue } from '@softistx/redis';
 import { z } from 'zod';
 
 export const reports = defineQueue({
@@ -1079,7 +1079,7 @@ retry together.
 | `new JobError(message, { retryIn: '5m' })` | is retried after exactly that long, instead of the backoff's wait |
 
 ```ts
-import { JobError } from '@nxgt/redis';
+import { JobError } from '@softistx/redis';
 
 queue.work(async ({ data }) => {
 	const response = await fetch(`https://api.example.com/send`, { method: 'POST', body: JSON.stringify(data) });
@@ -1184,7 +1184,7 @@ a job back:
 
 ```ts
 import { Hono } from 'hono';
-import { QueueError } from '@nxgt/redis';
+import { QueueError } from '@softistx/redis';
 
 export const admin = new Hono()
 	.get('/mails/failed', async (c) => c.json(await queue.list('failed')))
@@ -1209,7 +1209,7 @@ the `defineQueue` calls, and every one comes back as `redis.queues.<key>` under
 the deployment's prefix, with its workers closed by `redis.close()`.
 
 ```ts
-import { defineRedis, openRedis } from '@nxgt/redis';
+import { defineRedis, openRedis } from '@softistx/redis';
 import * as queues from './queues'; // every `defineQueue` of the app
 
 export const redis = await openRedis(
@@ -1272,7 +1272,7 @@ type Close = (options?: { grace?: Duration }) => Promise<void>;
    `finished` still waiting rejects `CLOSED`.
 
 ```ts
-import { QueueError } from '@nxgt/redis';
+import { QueueError } from '@softistx/redis';
 
 await redis.close({ grace: '20s' });
 
@@ -1305,14 +1305,14 @@ mid-close.
 
 ## Testing
 
-`@nxgt/redis/testing` starts a real Redis; see the
+`@softistx/redis/testing` starts a real Redis; see the
 [testing guide](guard/testing.md) for installing it and building it ahead.
 
 ```ts
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { RedisClient } from 'bun';
-import { bindQueue } from '@nxgt/redis';
-import { startTestRedis, type TestRedis } from '@nxgt/redis/testing';
+import { bindQueue } from '@softistx/redis';
+import { startTestRedis, type TestRedis } from '@softistx/redis/testing';
 import { mails } from '../src/queues';
 
 let server: TestRedis;
@@ -1375,7 +1375,7 @@ What those cost in time is measured in the [benchmark](#benchmark).
 A local benchmark, `scripts/bench-queue.ts` in the repository, measured the
 queue on this machine:
 
-| Machine | OS | Bun | Redis | @nxgt/redis |
+| Machine | OS | Bun | Redis | @softistx/redis |
 | --- | --- | --- | --- | --- |
 | Apple M5 Pro, 18 cores | darwin 25.6.0 | 1.4.3 | 7.4.1 | 0.9.0 (measured just before its release) |
 

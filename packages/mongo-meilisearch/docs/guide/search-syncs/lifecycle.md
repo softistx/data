@@ -4,9 +4,9 @@ One `syncIndexes`, one `reindexAll`, one `start`, one `close` for every sync the
 [config](wiring.md) named — and one promise to watch while they run.
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { openMongo, defineMongo } from '@nxgt/mongo';
-import { createSearchSyncs } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { openMongo, defineMongo } from '@softistx/mongo';
+import { createSearchSyncs } from '@softistx/mongo-meilisearch';
 import * as collections from './models';                 // the defineCollections
 import { meili } from './meili';                         // a Meilisearch client
 import { articleIndex, authorIndex } from './search';    // the defineIndexes
@@ -39,7 +39,7 @@ await mongo.close();                      // the Mongo is still yours
 
 ## `syncs`
 
-Each sync as `@nxgt/mongo-meilisearch` built it, under the key the config
+Each sync as `@softistx/mongo-meilisearch` built it, under the key the config
 used — so anything `createSearchSyncs` does not wrap is still reachable:
 
 ```ts
@@ -66,7 +66,7 @@ await search.reindexAll();
 Every index the config names brought in line with its definition — created
 with its primary key when it is missing, and only the settings that differ
 updated — one after another, each report under its key. It is
-`@nxgt/meilisearch`'s `syncIndex` per entry, so the options and the report
+`@softistx/meilisearch`'s `syncIndex` per entry, so the options and the report
 are that package's:
 
 ```ts
@@ -80,7 +80,7 @@ await search.syncIndexes({ wait: { timeout: 120_000 } }); // the SDK's WaitOptio
 
 Run it twice and the second run sends nothing. The first index that throws
 stops the rest, and the indexes after it are not looked at: a
-`SearchIndexError` from `@nxgt/meilisearch` — `PRIMARY_KEY_MISMATCH` or
+`SearchIndexError` from `@softistx/meilisearch` — `PRIMARY_KEY_MISMATCH` or
 `TASK_FAILED` — or the SDK's own error for a Meilisearch that refused or is
 not there. `dryRun` shows every **settings** difference at once, but not past
 a primary-key mismatch: that one throws in a dry run too, since no setting
@@ -105,7 +105,7 @@ with the rejection.** A reindex removes what a collection no longer gives, so
 a half-finished run is not a state to keep going from: read the error, fix
 it, run it again — a reindex that succeeded is idempotent.
 
-It cannot run beside a follower: `@nxgt/mongo-meilisearch` throws
+It cannot run beside a follower: `@softistx/mongo-meilisearch` throws
 `SearchSyncError` with the code `RUNNING` for a sync of the same object that
 is already following, or whose name another process holds the lease on, and
 `createSearchSyncs` passes it through.
@@ -148,7 +148,7 @@ starting the same syncs is refused at the first name the other holds — a
 lease ends — and lets go of the names it had already taken:
 
 ```ts
-import { SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { SearchSyncError } from '@softistx/mongo-meilisearch';
 
 try {
 	await search.start();
@@ -200,7 +200,7 @@ running.failed.catch((error: SearchSyncError) => {
 - **It never resolves.** A clean stop is not an event to wait for, so
   `await running.failed` after `close()` waits forever. It is for `catch`, or
   for racing against your own shutdown.
-- **A dropped collection leaves it silent.** `@nxgt/mongo-meilisearch` treats
+- **A dropped collection leaves it silent.** `@softistx/mongo-meilisearch` treats
   an invalidated stream as a clean stop — that sync's `closed` *resolves*
   with `'invalidated'` — and `createSearchSyncs` forwards failures only. Watch
   `running.running.articles.closed` when a drop has to be noticed.
@@ -230,9 +230,9 @@ than one throws, it reports the first.
 The Mongo and the search syncs, started in order and closed in reverse:
 
 ```ts
-import { openMongo } from '@nxgt/mongo';
-import { createSearchSyncs } from '@nxgt/mongo-meilisearch';
-import type { SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { openMongo } from '@softistx/mongo';
+import { createSearchSyncs } from '@softistx/mongo-meilisearch';
+import type { SearchSyncError } from '@softistx/mongo-meilisearch';
 import { config } from './db';
 import { searchConfig } from './search';
 
@@ -277,7 +277,7 @@ for (const [key, report] of Object.entries(reports)) {
 interface SearchSyncs<S> {
 	readonly syncs: ByKey<S, SearchSync>;
 	state(): Promise<ByKey<S, SearchSyncState | undefined>>;
-	syncIndexes(options?: SyncOptions): Promise<ByKey<S, SyncReport>>; // @nxgt/meilisearch's
+	syncIndexes(options?: SyncOptions): Promise<ByKey<S, SyncReport>>; // @softistx/meilisearch's
 	reindexAll(): Promise<ByKey<S, ReindexReport>>;
 	start(): Promise<RunningSearchSyncs<S>>;
 }
@@ -293,7 +293,7 @@ type ByKey<S, T> = { readonly [K in keyof S]: T };
 ```
 
 `SearchSync`, `RunningSearchSync`, `SearchSyncState`, `ReindexReport` and
-`SearchSyncError` are `@nxgt/mongo-meilisearch`'s, unchanged.
+`SearchSyncError` are `@softistx/mongo-meilisearch`'s, unchanged.
 
 ## Next
 

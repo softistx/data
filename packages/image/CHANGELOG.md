@@ -1,4 +1,4 @@
-# @nxgt/image
+# @softistx/image
 
 ## 0.2.4
 

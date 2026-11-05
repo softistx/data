@@ -115,7 +115,7 @@ describe('the subscriptions the Redis keeps', () => {
 		const subscription = await redis.channels.created.subscribe(() => {});
 		await subscription.close();
 		// The Redis forgot it when it was closed, so `close()` has nothing left
-		// to do for it — and would be safe either way, since `@nxgt/redis`
+		// to do for it — and would be safe either way, since `@softistx/redis`
 		// memoises its own close.
 		await redis.close();
 		await expect(subscription.close()).resolves.toBeUndefined();
