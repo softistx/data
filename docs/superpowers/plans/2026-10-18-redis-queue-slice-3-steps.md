@@ -190,7 +190,7 @@
 ### Task 5: Exports, the guide's "running twice" section, changeset
 
 **Files:**
-- Modify: `packages/redis/src/index.ts` (export `StepOptions`), `packages/redis/test/declarations/queue.ts` (a handler using a step with a schema), `.changeset/` (new file, `'@nxgt/redis': minor`).
+- Modify: `packages/redis/src/index.ts` (export `StepOptions`), `packages/redis/test/declarations/queue.ts` (a handler using a step with a schema), `.changeset/` (new file, `'@softistx/redis': minor`).
 - Docs (the controller dispatches the documentation agents):
   - the guide section "Running twice": what at-least-once means, code outside a step runs again, every side effect goes in a step, `job.key` for the provider's idempotency key or `redis.idempotency.*.run`, steps survive `retry`, `remove` and re-add to start over, the cost of two round trips;
   - troubleshooting for the step TypeErrors, the step INVALID messages and LEASE_LOST from `step`;

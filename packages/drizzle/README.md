@@ -1,4 +1,4 @@
-# @nxgt/drizzle
+# @softistx/drizzle
 
 The code you write around every table in a [Drizzle ORM](https://orm.drizzle.team)
 app, written once: a typed repository per table, offset and cursor pagination,
@@ -25,8 +25,19 @@ subpaths.
 
 ## Install
 
+`@softistx/drizzle` is a private package on GitHub Packages. It moved from
+`@nxgt/drizzle` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+```
+
 ```sh
-bun add @nxgt/drizzle drizzle-orm@rc
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/drizzle drizzle-orm@rc
 ```
 
 - `drizzle-orm` `>=1.0.0-rc.4 <2`: required peer. This package builds on
@@ -40,7 +51,7 @@ Declare the table with the column helpers, or with your own columns:
 
 ```ts
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
-import { id, softDelete, timestamps } from '@nxgt/drizzle/pg';
+import { id, softDelete, timestamps } from '@softistx/drizzle/pg';
 
 export const users = pgTable('users', {
 	id: id(), // uuid primary key default gen_random_uuid()
@@ -56,7 +67,7 @@ Then a repository per table, on your database:
 
 ```ts
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { createRepository } from '@nxgt/drizzle/pg';
+import { createRepository } from '@softistx/drizzle/pg';
 
 export const db = drizzle(process.env.DATABASE_URL!);
 export const userRepository = createRepository(db, users);
@@ -75,10 +86,10 @@ export const userRepository = createRepository(db, users);
 
 | Import | For |
 | --- | --- |
-| `@nxgt/drizzle` | what does not depend on a database: the errors, `toDataError`, the cursor and the page types |
-| `@nxgt/drizzle/pg` | PostgreSQL: `createRepository`, `paginate`, `withTransaction`, the column helpers |
+| `@softistx/drizzle` | what does not depend on a database: the errors, `toDataError`, the cursor and the page types |
+| `@softistx/drizzle/pg` | PostgreSQL: `createRepository`, `paginate`, `withTransaction`, the column helpers |
 
-The errors `@nxgt/drizzle/pg` throws are the classes `@nxgt/drizzle`
+The errors `@softistx/drizzle/pg` throws are the classes `@softistx/drizzle`
 exports: `instanceof` works across the two.
 
 ## Repository
@@ -248,7 +259,7 @@ one — locks. Every update raises it by one, and the `version` given to
 `update` is not written: it is the version the row must still be at.
 
 ```ts
-import { OptimisticLockError } from '@nxgt/drizzle';
+import { OptimisticLockError } from '@softistx/drizzle';
 
 const ticket = await tickets.getById(id);
 try {
@@ -382,7 +393,7 @@ await users.paginateByCursor({ after: 'garbage' });
 
 ```ts
 import { eq } from 'drizzle-orm';
-import { paginate } from '@nxgt/drizzle/pg';
+import { paginate } from '@softistx/drizzle/pg';
 
 const page = await paginate(
 	db,
@@ -402,7 +413,7 @@ have a `limit` or an `offset` yet; the types refuse one that does.
 ## Transactions
 
 ```ts
-import { withTransaction } from '@nxgt/drizzle/pg';
+import { withTransaction } from '@softistx/drizzle/pg';
 
 const order = await withTransaction(db, async (tx) => {
 	const created = await orders.with(tx).create({ customerId });
@@ -448,7 +459,7 @@ mistake is a bare `TypeError`:
 | `DataError` | `DATABASE` | any other database error, with its `sqlState` |
 
 ```ts
-import { ConflictError, NotFoundError } from '@nxgt/drizzle';
+import { ConflictError, NotFoundError } from '@softistx/drizzle';
 
 try {
 	await users.create({ email });
@@ -469,7 +480,7 @@ a `uuid` path parameter a client mistyped, a number past `integer`, a date
 that is not one — so it is a **400**, beside `INVALID_CURSOR`:
 
 ```ts
-import { InvalidValueError } from '@nxgt/drizzle';
+import { InvalidValueError } from '@softistx/drizzle';
 
 if (error instanceof InvalidValueError) return reply(400, 'Invalid value');
 ```
@@ -490,7 +501,7 @@ built from a query string is user input, so a handler answers 400 rather than
 500:
 
 ```ts
-import { ArgumentError } from '@nxgt/drizzle';
+import { ArgumentError } from '@softistx/drizzle';
 
 if (error instanceof ArgumentError) {
 	return reply(400, `${error.argument}: ${error.message}`); // code: 'INVALID_ARGUMENT'
@@ -505,7 +516,7 @@ The repository, `paginate` and `withTransaction` map errors themselves. For
 your own queries, `toDataError`:
 
 ```ts
-import { toDataError } from '@nxgt/drizzle';
+import { toDataError } from '@softistx/drizzle';
 
 try {
 	await db.insert(orders).values(values);
@@ -523,7 +534,7 @@ always safe.
 ## Columns
 
 ```ts
-import { actors, id, softDelete, timestamps, version } from '@nxgt/drizzle/pg';
+import { actors, id, softDelete, timestamps, version } from '@softistx/drizzle/pg';
 
 pgTable('teams', { id: id('identity'), name: text('name').notNull() });
 pgTable('tickets', {
@@ -551,7 +562,7 @@ between two tables. The timestamps are to the millisecond, as a JavaScript
 
 ## API
 
-### The `@nxgt/drizzle` subpath
+### The `@softistx/drizzle` subpath
 
 #### Error classes
 
@@ -575,7 +586,7 @@ between two tables. The timestamps are to the millisecond, as a JavaScript
 - `encodeCursor(payload: CursorPayload): string` and `decodeCursor(cursor: string, expectedKey?: string, where?: string, table?: string): CursorPayload`, with `CursorPayload = { key: string; values: readonly unknown[] }`: for a cursor pagination of your own. `Date` and `bigint` values survive the round trip, `where` names the call in the `InvalidCursorError`, and `table` sets `error.table` — the field a handler reads instead of parsing the message.
 - `DEFAULT_PAGE_SIZE = 20`, `DEFAULT_MAX_PAGE_SIZE = 100`.
 
-### The `@nxgt/drizzle/pg` subpath
+### The `@softistx/drizzle/pg` subpath
 
 #### `createRepository(db, table, options?)`
 
@@ -760,7 +771,7 @@ function withTransaction<TDb extends PgDatabase, T>(
 - [docs/guide/repository.md](docs/guide/repository.md) — reads, writes, `where`, ordering, primary keys and soft delete.
 - [docs/guide/pagination.md](docs/guide/pagination.md) — offset pages, cursor pages, one page of any query.
 - [docs/guide/transactions.md](docs/guide/transactions.md) — `withTransaction`, `with(tx)`, savepoints and isolation.
-- [docs/guide/stamps.md](docs/guide/stamps.md) — `upsert`, optimistic locking and actor stamps, and how they differ from `@nxgt/mongo`'s.
+- [docs/guide/stamps.md](docs/guide/stamps.md) — `upsert`, optimistic locking and actor stamps, and how they differ from `@softistx/mongo`'s.
 - [docs/guide/errors.md](docs/guide/errors.md) — the `DataError` classes and `toDataError`, `ArgumentError` for an argument refused before any SQL, and one handler for the app.
 - [docs/troubleshooting.md](docs/troubleshooting.md) — an error message, and its fix.
 - [docs/roadmap.md](docs/roadmap.md) — what is next, and what is not planned.

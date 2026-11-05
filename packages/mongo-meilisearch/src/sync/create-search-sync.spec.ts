@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { bindIndex } from '@nxgt/meilisearch';
-import { getCollection } from '@nxgt/mongo';
+import { bindIndex } from '@softistx/meilisearch';
+import { getCollection } from '@softistx/mongo';
 import { Meilisearch } from 'meilisearch';
 import { MongoClient } from 'mongodb';
 import { articleIndex, articles, toHit } from '../../test/fixtures';

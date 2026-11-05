@@ -1,4 +1,4 @@
-import { defineQueue } from '@nxgt/redis';
+import { defineQueue } from '@softistx/redis';
 import { z } from 'zod';
 
 /** A welcome mail for one signup, or the nightly digest of the whole product. */

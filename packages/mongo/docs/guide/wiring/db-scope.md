@@ -5,7 +5,7 @@ gives back a `Mongo`, whose `db` is the driver's `Db` with every collection
 typed on it.
 
 ```ts
-import { defineMongo, openMongo } from '@nxgt/mongo';
+import { defineMongo, openMongo } from '@softistx/mongo';
 import * as collections from './models';
 
 await using mongo = await openMongo(
@@ -18,12 +18,12 @@ await mongo.db.command({ ping: 1 }); // the driver's Db, untouched
 ```
 
 `mongo.db.users` is exactly what `getCollection(db, users)` gives — the
-driver's `Collection` with `@nxgt/mongo`'s pagination, soft delete,
+driver's `Collection` with `@softistx/mongo`'s pagination, soft delete,
 optimistic locking and stamps on it — so everything that package documents
 about a collection holds here.
 
 A database configured with `buckets` has them on the same scope, beside the
-collections: `mongo.db.avatars` is the `TypedBucket` `@nxgt/mongo/gridfs`'s
+collections: `mongo.db.avatars` is the `TypedBucket` `@softistx/mongo/gridfs`'s
 `getFiles` gives, in the Mongo's session. [Files](files.md) covers them.
 
 ## What the Mongo holds
@@ -119,7 +119,7 @@ export class UserService {
 
 ```ts
 // src/middlewares/services.ts
-import { tryObjectId } from '@nxgt/mongo';
+import { tryObjectId } from '@softistx/mongo';
 import { createMiddleware } from 'hono/factory';
 import type { AppMongo } from '../db';
 import { UserService } from '../services/users.service';
@@ -137,7 +137,7 @@ export const provideServices = (mongo: AppMongo) =>
 
 ```ts
 // src/index.ts
-import { openMongo } from '@nxgt/mongo';
+import { openMongo } from '@softistx/mongo';
 import { buildApp } from './app';
 import { config } from './db';
 

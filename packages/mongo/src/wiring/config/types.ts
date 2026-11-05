@@ -147,13 +147,13 @@ export interface DatabaseConfig<C, B = object> {
 	};
 	/**
 	 * Sync each collection before its first operation, once per database:
-	 * `@nxgt/mongo`'s `autoSync`. For tests and development, never for
+	 * `@softistx/mongo`'s `autoSync`. For tests and development, never for
 	 * production, where `sync()` is a deployment step.
 	 */
 	autoSync?: boolean;
 	/**
 	 * `import * as buckets from './files'`, passed as it is: every
-	 * `@nxgt/mongo/gridfs` bucket in it is reached on the scope under the key
+	 * `@softistx/mongo/gridfs` bucket in it is reached on the scope under the key
 	 * it is exported by, as a collection is.
 	 */
 	buckets?: B;

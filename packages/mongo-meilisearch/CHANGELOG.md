@@ -1,4 +1,4 @@
-# @nxgt/mongo-meilisearch
+# @softistx/mongo-meilisearch
 
 ## 0.5.9
 

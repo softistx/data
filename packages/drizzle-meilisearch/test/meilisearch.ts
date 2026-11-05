@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { $ } from 'bun';
 import { Meilisearch } from 'meilisearch';
 
-// A copy of `@nxgt/meilisearch`'s `test/server.ts`: this package reaches no
+// A copy of `@softistx/meilisearch`'s `test/server.ts`: this package reaches no
 // sibling's tests.
 
 /**

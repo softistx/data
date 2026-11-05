@@ -20,7 +20,7 @@ const pkg = (name: string, manifest: Manifest = {}): Manifest => ({
 
 describe('rewrite', () => {
 	test('a package’s own devDependency, the root’s, and every override', () => {
-		const mongo = pkg('@nxgt/mongo', {
+		const mongo = pkg('@softistx/mongo', {
 			peerDependencies: { mongodb: '>=7.0.0 <8', typescript: '^6.0.3' },
 			devDependencies: { mongodb: '7.6.0' },
 		});
@@ -34,18 +34,18 @@ describe('rewrite', () => {
 	});
 
 	test('every manifest that installs a peer gets its range: one version in the tree', () => {
-		const mongo = pkg('@nxgt/mongo', {
+		const mongo = pkg('@softistx/mongo', {
 			peerDependencies: { typescript: '^6.0.3', zod: '>=4.6.5 <5' },
 			devDependencies: { zod: '4.6.5' },
 		});
 		// A kit installs zod for its specs without peering on it.
 		const kit = pkg('@nxgt/mongo-kit', {
-			peerDependencies: { '@nxgt/mongo': 'workspace:^' },
-			devDependencies: { '@nxgt/mongo': 'workspace:^', zod: '4.6.5' },
+			peerDependencies: { '@softistx/mongo': 'workspace:^' },
+			devDependencies: { '@softistx/mongo': 'workspace:^', zod: '4.6.5' },
 		});
 		const app: Manifest = {
 			name: 'hono-api-example',
-			dependencies: { '@nxgt/mongo': 'workspace:^', zod: '4.6.5' },
+			dependencies: { '@softistx/mongo': 'workspace:^', zod: '4.6.5' },
 			devDependencies: { typescript: '~6.0.3' },
 		};
 		const result = rewrite(
@@ -57,11 +57,11 @@ describe('rewrite', () => {
 			new Map([['a', app]]),
 		);
 		expect(result.packages.get('k')?.devDependencies).toEqual({
-			'@nxgt/mongo': 'workspace:^',
+			'@softistx/mongo': 'workspace:^',
 			zod: '>=4.6.5 <5',
 		});
 		expect(result.apps.get('a')?.dependencies).toEqual({
-			'@nxgt/mongo': 'workspace:^',
+			'@softistx/mongo': 'workspace:^',
 			zod: '>=4.6.5 <5',
 		});
 		expect(result.apps.get('a')?.devDependencies).toEqual({
@@ -96,7 +96,7 @@ describe('rewrite', () => {
 	test('no peer but siblings: nothing newer to test', () => {
 		const bridge = {
 			name: '@nxgt/z',
-			peerDependencies: { '@nxgt/mongo': 'workspace:^' },
+			peerDependencies: { '@softistx/mongo': 'workspace:^' },
 		};
 		expect(() => rewrite(root, new Map([['z', bridge]]))).toThrow(
 			'nothing newer to test',

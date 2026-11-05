@@ -1,4 +1,4 @@
-import { openMongo } from '@nxgt/mongo';
+import { openMongo } from '@softistx/mongo';
 import { config } from './db';
 
 /**

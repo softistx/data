@@ -6,7 +6,7 @@ service knows about it — and walking a bucket page by page.
 ## The smallest thing that works
 
 ```ts
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 const reports = defineBucket({
 	bucket: 'reports',
@@ -133,7 +133,7 @@ it from `bun` where you need to name it. A listing's `StoredObject` says
 ## Deadlines
 
 ```ts
-import { S3Error } from '@nxgt/s3';
+import { S3Error } from '@softistx/s3';
 
 try {
 	await store.stat('q1', { timeoutMs: 5000 });
@@ -226,8 +226,8 @@ do {
 | `limit` | `number` | the service's | the **maximum** number of objects in a page, not a promise |
 | `cursor` | `string \| null` | `null` | the `nextCursor` of the previous page |
 
-`ObjectPage` is the same shape as the `CursorPage` of `@nxgt/drizzle` and
-`@nxgt/mongo`, so a caller pages the same way everywhere. S3's
+`ObjectPage` is the same shape as the `CursorPage` of `@softistx/drizzle` and
+`@softistx/mongo`, so a caller pages the same way everywhere. S3's
 `continuationToken` is what `nextCursor` carries, and it is `null` on the
 last page.
 
@@ -261,7 +261,7 @@ it does not count: S3 does not say how many objects there are, so there is no
 
 ```ts
 import { Hono } from 'hono';
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 const reports = defineBucket({
 	bucket: 'reports',

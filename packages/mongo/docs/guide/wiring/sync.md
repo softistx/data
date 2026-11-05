@@ -5,7 +5,7 @@ the collections, their `$jsonSchema` validators, their collection options and
 their indexes, database by database.
 
 ```ts
-import { defineMongo, openMongo } from '@nxgt/mongo';
+import { defineMongo, openMongo } from '@softistx/mongo';
 import * as collections from './models'; // every `defineCollection` of the app
 
 await using mongo = await openMongo(
@@ -31,7 +31,7 @@ await mongo.syncBuckets();   // { default: { avatars: [ … ], uploads: [ … ] 
 
 ## Options
 
-They are `@nxgt/mongo`'s `SyncOptions`, passed through as they are.
+They are `@softistx/mongo`'s `SyncOptions`, passed through as they are.
 
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
@@ -56,7 +56,7 @@ the new version serves traffic:
 
 ```ts
 // src/sync.ts — `bun run src/sync.ts [--dry-run]`
-import { openMongo } from '@nxgt/mongo';
+import { openMongo } from '@softistx/mongo';
 import { config } from './db';
 
 await using mongo = await openMongo(config);
@@ -78,7 +78,7 @@ operation instead, and no script is needed.
 
 ## Why not `syncAll`
 
-`@nxgt/mongo`'s `syncAll` works from a global registry, which knows no
+`@softistx/mongo`'s `syncAll` works from a global registry, which knows no
 database: it cannot tell the collections of one from those of another.
 `mongo.sync()` syncs exactly what the Mongo wires, on the database each one is
 wired to. For a repository that has no Mongo — a migration script, a one-off —
@@ -92,7 +92,7 @@ interface Mongo<C> {
 	sync(options?: SyncOptions): Promise<Record<DbName<C>, SyncReport[]>>;
 }
 
-// both from @nxgt/mongo
+// both from @softistx/mongo
 interface SyncOptions {
 	dryRun?: boolean;
 	dropUnknownIndexes?: boolean;

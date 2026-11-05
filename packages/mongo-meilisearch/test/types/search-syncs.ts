@@ -2,9 +2,9 @@
 // refusal that stops holding fails the typecheck on its unused directive.
 //
 // `SearchSyncsConfig` is three nested conditionals over an inferred `I`, the shape
-// that silently lost refusals in `@nxgt/mongo`. These cases are what says it
+// that silently lost refusals in `@softistx/mongo`. These cases are what says it
 // still refuses what it claims to.
-import { bindIndex, defineIndex } from '@nxgt/meilisearch';
+import { bindIndex, defineIndex } from '@softistx/meilisearch';
 import { Meilisearch } from 'meilisearch';
 import type { ObjectId } from 'mongodb';
 import { createSearchSyncs } from '../../src';

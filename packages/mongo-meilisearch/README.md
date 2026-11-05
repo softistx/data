@@ -1,4 +1,4 @@
-# @nxgt/mongo-meilisearch
+# @softistx/mongo-meilisearch
 
 Keeps [Meilisearch](https://www.meilisearch.com) indexes in step with MongoDB
 collections: a typed transform from one to the other, a full reindex, and a
@@ -7,15 +7,15 @@ change stream that picks up where it stopped, its position kept in MongoDB.
 config and one `start()`; `createSearchSync` does it for one collection.
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { defineMongo, openMongo } from '@nxgt/mongo';
-import { createSearchSyncs } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { defineMongo, openMongo } from '@softistx/mongo';
+import { createSearchSyncs } from '@softistx/mongo-meilisearch';
 
-const mongo = await openMongo(defineMongo({ uri, collections })); // @nxgt/mongo
+const mongo = await openMongo(defineMongo({ uri, collections })); // @softistx/mongo
 
 const search = createSearchSyncs(mongo, {
 	articles: {
-		index: bindIndex(meili, articleIndex),        // @nxgt/meilisearch
+		index: bindIndex(meili, articleIndex),        // @softistx/meilisearch
 		// `article` is typed by the collection the key names, and the result
 		// by the index this entry carries. `null` keeps a document out.
 		transform: (article) =>
@@ -46,11 +46,11 @@ collections](#several-collections-createsearchsyncs) for its API.
 ## One collection at a time
 
 ```ts
-import { createSearchSync } from '@nxgt/mongo-meilisearch';
+import { createSearchSync } from '@softistx/mongo-meilisearch';
 
 const articleSearch = createSearchSync({
-	collection: getCollection(db, articles),      // @nxgt/mongo
-	index: bindIndex(meili, articleIndex),        // @nxgt/meilisearch
+	collection: getCollection(db, articles),      // @softistx/mongo
+	index: bindIndex(meili, articleIndex),        // @softistx/meilisearch
 	transform: (article) =>
 		article.draft
 			? null
@@ -67,19 +67,30 @@ the index's document, typed by its definition; `null` keeps a document out
 of the index, and takes it out if it was in. Every create, update, soft
 delete, restore and hard delete reaches the index, in batches.
 
-> **0.x, on `@nxgt/mongo` and `@nxgt/meilisearch`.** The API is still settling.
+> **0.x, on `@softistx/mongo` and `@softistx/meilisearch`.** The API is still settling.
 
 ## Install
 
-```sh
-bun add @nxgt/mongo-meilisearch @nxgt/mongo @nxgt/meilisearch mongodb meilisearch zod
+`@softistx/mongo-meilisearch` is a private package on GitHub Packages. It moved from
+`@nxgt/mongo-meilisearch` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
 ```
 
-- `@nxgt/mongo` and `@nxgt/meilisearch`: required peers. The collection and
+```sh
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/mongo-meilisearch @softistx/mongo @softistx/meilisearch mongodb meilisearch zod
+```
+
+- `@softistx/mongo` and `@softistx/meilisearch`: required peers. The collection and
   the index are theirs, and so are their options; this package creates
   neither client.
 - `mongodb` `>=7.0.0 <8` and `meilisearch` `>=0.62.0 <1`: required peers,
-  as the two packages above need them. `zod` is `@nxgt/mongo`'s.
+  as the two packages above need them. `zod` is `@softistx/mongo`'s.
 - `typescript` 6 or 7: required peer, the range every `@nxgt` package accepts.
 - A MongoDB **replica set** or sharded cluster, since change streams need
   one, and a Meilisearch server, 1.x. Tested against MongoDB 8.2 and
@@ -90,8 +101,8 @@ bun add @nxgt/mongo-meilisearch @nxgt/mongo @nxgt/meilisearch mongodb meilisearc
 The collection and the index are defined as their packages define them:
 
 ```ts
-import { defineCollection, id } from '@nxgt/mongo';
-import { defineIndex } from '@nxgt/meilisearch';
+import { defineCollection, id } from '@softistx/mongo';
+import { defineIndex } from '@softistx/meilisearch';
 import { z } from 'zod';
 
 export const articles = defineCollection({
@@ -122,12 +133,12 @@ export const articleIndex = defineIndex<ArticleHit>()({
 Then, in the process that keeps the index up to date:
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { getCollection } from '@nxgt/mongo';
-import { createSearchSync } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { getCollection } from '@softistx/mongo';
+import { createSearchSync } from '@softistx/mongo-meilisearch';
 
 const index = bindIndex(meili, articleIndex);
-await index.sync(); // the index's settings are @nxgt/meilisearch's to apply
+await index.sync(); // the index's settings are @softistx/meilisearch's to apply
 
 const articleSearch = createSearchSync({
 	collection: getCollection(db, articles),
@@ -207,7 +218,7 @@ holder and tries again — on `RUNNING`, and on `LEASE_LOST`, which a `start()`
 whose first reindex lost the name to another process rejects with:
 
 ```ts
-import { type RunningSearchSync, SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { type RunningSearchSync, SearchSyncError } from '@softistx/mongo-meilisearch';
 
 // The name is held elsewhere, or was taken over while this start reindexed.
 const heldElsewhere = (error: unknown): error is SearchSyncError =>
@@ -306,7 +317,7 @@ This package throws `SearchSyncError`; what caused it is its `cause`.
 
 | `code` | When |
 | --- | --- |
-| `HISTORY_LOST` | `start` with `onHistoryLost: 'fail'`, and the recorded point is older than the server's history. `cause` is `@nxgt/mongo`'s `DataError`, `serverCode` 286 or 280 |
+| `HISTORY_LOST` | `start` with `onHistoryLost: 'fail'`, and the recorded point is older than the server's history. `cause` is `@softistx/mongo`'s `DataError`, `serverCode` 286 or 280 |
 | `ID_MISMATCH` | the transform gave a document whose primary key is not its index id |
 | `NOT_A_DOCUMENT` | the transform gave back something that is neither a document nor `null` — a string, a number, an array. The message says its shape, never its value |
 | `RUNNING` | the name is taken. On this sync object: `reindex()` or a second `start()` while it is already following. Through the lease: `start()` or `reindex()` while another process holds the name — or another `createSearchSync` with the same name in this process, whose holder then starts with this process's own `host:pid`. The message names the holder and when its lease ends, and so do `holder` and `expiresAt` — read from the lease document, `expiresAt` on MongoDB's clock. Both are `undefined` on the sync object's own refusal, which only its `close()` ends, and when the holder let go before it could be read |
@@ -340,7 +351,7 @@ out of range, an empty `name`, or a `transform` that is not a function.
   stalled one mid-write; see *Traps*.
 - **Partial updates.** A change sends the whole document the transform
   gives, never a patch.
-- **Keeping the index's settings.** That is `@nxgt/meilisearch`'s `sync`.
+- **Keeping the index's settings.** That is `@softistx/meilisearch`'s `sync`.
 - **Joining other collections into a document.** The transform may read
   them, but a change to them does not reach the index.
 
@@ -360,8 +371,8 @@ function createSearchSync<C extends AnyCollectionDefinition, I extends AnyIndexD
 | --- | --- | --- |
 | `collection: TypedCollection<C>` | | from `getCollection` |
 | `index: TypedIndex<I>` | | from `bindIndex` |
-| `transform: Transform<C, I>` | | `(document: ReadDocumentOf<C>) => DocumentOf<I> \| null`, or a promise of it. `ReadDocumentOf` is `@nxgt/mongo`'s, `DocumentOf` `@nxgt/meilisearch`'s |
-| `toIndexId: ToIndexId<C, I>` | `String` | `(id: IdOf<C>) => IdOf<I>`, the first from `@nxgt/mongo` and the second from `@nxgt/meilisearch`; required when the index's ids are not strings |
+| `transform: Transform<C, I>` | | `(document: ReadDocumentOf<C>) => DocumentOf<I> \| null`, or a promise of it. `ReadDocumentOf` is `@softistx/mongo`'s, `DocumentOf` `@softistx/meilisearch`'s |
+| `toIndexId: ToIndexId<C, I>` | `String` | `(id: IdOf<C>) => IdOf<I>`, the first from `@softistx/mongo` and the second from `@softistx/meilisearch`; required when the index's ids are not strings |
 | `name: string` | `'<collection>:<index uid>'` | what the state is recorded under |
 | `stateCollection: string` | `'nxgt_search_sync'` | in the collection's database |
 | `batchSize: number` | `500` | changes sent at once |
@@ -385,7 +396,7 @@ function createSearchSync<C extends AnyCollectionDefinition, I extends AnyIndexD
 | Member | |
 | --- | --- |
 | `ready: Promise<void>` | resolved |
-| `closed: Promise<CloseReason>` | `'closed'` after `close`, `'invalidated'` when the collection was dropped or renamed; rejects with a `SearchSyncError`. `CloseReason` is `@nxgt/mongo`'s, and its third value, `'failed'`, never occurs here |
+| `closed: Promise<CloseReason>` | `'closed'` after `close`, `'invalidated'` when the collection was dropped or renamed; rejects with a `SearchSyncError`. `CloseReason` is `@softistx/mongo`'s, and its third value, `'failed'`, never occurs here |
 | `flush(): Promise<void>` | sends what waits, records the point |
 | `close(): Promise<void>` | flushes, then stops |
 
@@ -408,7 +419,7 @@ function createSearchSyncs<C, const I extends IndexMap<I>>(
 ): SearchSyncs<I>;
 ```
 
-`mongo` is what `@nxgt/mongo`'s `openMongo` returned, and `config` is one entry
+`mongo` is what `@softistx/mongo`'s `openMongo` returned, and `config` is one entry
 per collection, under the key the Mongo wires it under. An entry is everything
 `createSearchSync` takes **except `collection`**, which the Mongo already
 holds: `index`, `transform`, `toIndexId` (optional while the index's ids are
@@ -422,7 +433,7 @@ strings, required otherwise), and optionally `name`, `stateCollection`,
 | --- | --- |
 | `syncs: { [K in keyof I]: SearchSync }` | each sync as `createSearchSync` built it, so anything this does not wrap is still reachable |
 | `state()` | where each sync stands, under its key; `undefined` for one that never reindexed |
-| `syncIndexes(options?)` | every index created and its settings applied where they differ: `@nxgt/meilisearch`'s `SyncReport` per key, `dryRun` and `wait` passed through. One after another; the first that throws stops the rest |
+| `syncIndexes(options?)` | every index created and its settings applied where they differ: `@softistx/meilisearch`'s `SyncReport` per key, `dryRun` and `wait` passed through. One after another; the first that throws stops the rest |
 | `reindexAll()` | a `ReindexReport` per key. One after another, and the first that throws stops the rest |
 | `start()` | every sync, resolving once they are all hearing changes; one that fails to start closes the ones already started |
 
@@ -500,7 +511,7 @@ Each is a `@ts-expect-error` case in this package's type tests.
 - **Await `closed`, or catch it.** A sync that stops on an error rejects
   it, and a rejection nobody handles ends the process.
 - **Without post-images, a change carries the document as it is now**, not
-  as the change left it (`@nxgt/mongo`'s change streams). For an index, where
+  as the change left it (`@softistx/mongo`'s change streams). For an index, where
   only the latest state counts, that is what you want.
 - **A lease is not fencing.** A stalled process learns it lost the name at
   its next renewal (up to `leaseMs / 3` after it wakes), and a flush already

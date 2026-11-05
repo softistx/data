@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os';
 import { isAbsolute } from 'node:path';
-import type { RestoreTarget } from '@nxgt/backup';
+import type { RestoreTarget } from '@softistx/backup';
 import type { Db } from 'mongodb';
 import { MongoBackupError } from '../errors';
 import { type Metadata, readMetadata } from '../format/metadata';

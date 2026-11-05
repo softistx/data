@@ -4,12 +4,16 @@ import { subpathsOf } from './packages';
 describe('subpathsOf', () => {
 	test('names every exported subpath, and not package.json', () => {
 		expect(
-			subpathsOf('@nxgt/mongo', {
+			subpathsOf('@softistx/mongo', {
 				'.': {},
 				'./gridfs': {},
 				'./migrations': {},
 				'./package.json': './package.json',
 			}),
-		).toEqual(['@nxgt/mongo', '@nxgt/mongo/gridfs', '@nxgt/mongo/migrations']);
+		).toEqual([
+			'@softistx/mongo',
+			'@softistx/mongo/gridfs',
+			'@softistx/mongo/migrations',
+		]);
 	});
 });

@@ -1,4 +1,4 @@
-import type { SourceEntry } from '@nxgt/backup';
+import type { SourceEntry } from '@softistx/backup';
 import type { ClientSession, Db, Timestamp } from 'mongodb';
 import { MongoBackupError, serverCode } from '../errors';
 import { writeMetadata } from '../format/metadata';

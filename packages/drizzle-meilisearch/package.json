@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/drizzle-meilisearch",
+	"name": "@softistx/drizzle-meilisearch",
 	"version": "0.2.9",
 	"description": "Keeps a Meilisearch index in step with a PostgreSQL table: a typed transform, a full reindex, and one call per write — no change feed, and none pretended",
 	"license": "MIT",
@@ -35,8 +35,8 @@
 		"directory": "packages/drizzle-meilisearch"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",
@@ -50,15 +50,15 @@
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "0.5.8",
-		"@nxgt/drizzle": "workspace:^",
-		"@nxgt/meilisearch": "workspace:^",
+		"@softistx/drizzle": "workspace:^",
+		"@softistx/meilisearch": "workspace:^",
 		"@types/bun": "^1.4.4",
 		"drizzle-orm": "1.0.0-rc.4",
 		"meilisearch": "0.62.0"
 	},
 	"peerDependencies": {
-		"@nxgt/drizzle": "workspace:^",
-		"@nxgt/meilisearch": "workspace:^",
+		"@softistx/drizzle": "workspace:^",
+		"@softistx/meilisearch": "workspace:^",
 		"drizzle-orm": ">=1.0.0-rc.4 <2",
 		"meilisearch": ">=0.62.0 <1",
 		"typescript": "^6.0.3 || ^7.0.0"

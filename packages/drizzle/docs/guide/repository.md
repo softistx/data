@@ -5,7 +5,7 @@ delete, `updatedAt` and database errors handled for you.
 
 ```ts
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { createRepository } from '@nxgt/drizzle/pg';
+import { createRepository } from '@softistx/drizzle/pg';
 import { users } from './schema';
 
 const db = drizzle(process.env.DATABASE_URL!);
@@ -120,7 +120,7 @@ A key set to `undefined` throws an [`ArgumentError`](errors.md#argumenterror-wha
 rather than being dropped:
 
 ```ts
-import { ArgumentError } from '@nxgt/drizzle';
+import { ArgumentError } from '@softistx/drizzle';
 
 try {
 	await userRepository.findMany({ where: { teamId: maybeTeamId } });
@@ -160,7 +160,7 @@ throws an [`ArgumentError`](errors.md#argumenterror-what-the-call-said) naming
 it — `argument: 'orderBy'`, `key: 'rank'`:
 
 ```ts
-import type { OrderDirection } from '@nxgt/drizzle/pg';
+import type { OrderDirection } from '@softistx/drizzle/pg';
 
 // A direction off a query string: a string, whatever the type says.
 const direction = c.req.query('direction') as OrderDirection;
@@ -351,8 +351,8 @@ database said is a `DataError`, what the call said is an `ArgumentError`, and
 
 ```ts
 import { Hono } from 'hono';
-import { ConflictError } from '@nxgt/drizzle';
-import { createRepository } from '@nxgt/drizzle/pg';
+import { ConflictError } from '@softistx/drizzle';
+import { createRepository } from '@softistx/drizzle/pg';
 import { db } from './db';
 import { users } from './schema';
 
@@ -393,8 +393,8 @@ pointing it at a test database — PGlite runs PostgreSQL in the process:
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
 import { expect, test } from 'bun:test';
-import { NotFoundError } from '@nxgt/drizzle';
-import { createRepository } from '@nxgt/drizzle/pg';
+import { NotFoundError } from '@softistx/drizzle';
+import { createRepository } from '@softistx/drizzle/pg';
 import { users } from './schema';
 
 const client = new PGlite();

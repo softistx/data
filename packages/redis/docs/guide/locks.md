@@ -6,7 +6,7 @@ a nightly job, a migration, a rebuild that must not happen twice.
 ## The smallest thing that works
 
 ```ts
-import { connectRedis, withLock } from '@nxgt/redis';
+import { connectRedis, withLock } from '@softistx/redis';
 
 const redis = await connectRedis(process.env.REDIS_URL!);
 
@@ -85,7 +85,7 @@ passed through untouched, and the lock is given back first.
 | `LOCK_LOST` | the work finished, but its lock had already expired | it ran, and it may have run beside another holder |
 
 ```ts
-import { RedisError } from '@nxgt/redis';
+import { RedisError } from '@softistx/redis';
 
 try {
 	await withLock(redis.client, 'invoices:nightly', sendInvoices, {
@@ -120,7 +120,7 @@ an expiry.
 ## A real one: a scheduled job that may start twice
 
 ```ts
-import { connectRedis, RedisError, withLock } from '@nxgt/redis';
+import { connectRedis, RedisError, withLock } from '@softistx/redis';
 
 const redis = await connectRedis(process.env.REDIS_URL!);
 

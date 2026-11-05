@@ -5,7 +5,7 @@ document, and its settings — all typed by the document, so a misspelt
 attribute does not compile.
 
 ```ts
-import { defineIndex } from '@nxgt/meilisearch';
+import { defineIndex } from '@softistx/meilisearch';
 
 export interface Movie {
 	id: number;
@@ -216,7 +216,7 @@ Six type helpers read a definition, for a function of your own that takes one:
 ```ts
 import type {
 	DocumentOf, FilterableOf, IdOf, PrimaryKeyNameOf, SearchableOf, SortableOf,
-} from '@nxgt/meilisearch';
+} from '@softistx/meilisearch';
 
 type Doc = DocumentOf<typeof movies>;        // Movie
 type Key = PrimaryKeyNameOf<typeof movies>;  // 'id'
@@ -227,7 +227,7 @@ type Searchable = SearchableOf<typeof movies>; // 'title' | 'overview' | 'direct
 ```
 
 ```ts
-import type { AnyIndexDefinition, DocumentOf } from '@nxgt/meilisearch';
+import type { AnyIndexDefinition, DocumentOf } from '@softistx/meilisearch';
 
 /** Anything that turns a row of your database into a document of that index. */
 type Transform<Def extends AnyIndexDefinition, Row> = (row: Row) => DocumentOf<Def>;

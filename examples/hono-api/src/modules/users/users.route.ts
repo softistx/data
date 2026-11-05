@@ -1,4 +1,4 @@
-import { ConflictError } from '@nxgt/mongo';
+import { ConflictError } from '@softistx/mongo';
 import { Hono } from 'hono';
 import { api } from '../../api';
 import type { Env } from '../../context';
@@ -39,7 +39,7 @@ routes.post('/users', async (c) => {
 		return c.json(toUser(user), 201);
 	} catch (error) {
 		// The unique index on `email` is what refuses a second one, and
-		// `@nxgt/mongo` turns MongoDB's 11000 into this.
+		// `@softistx/mongo` turns MongoDB's 11000 into this.
 		if (error instanceof ConflictError) {
 			return c.json({ message: 'errors.email-taken' }, 409);
 		}
@@ -64,7 +64,7 @@ routes.patch('/users/{id}', async (c) => {
 });
 
 routes.get('/users/{id}', async (c) => {
-	// The id goes as it came: `@nxgt/mongo` reads the string form, and one
+	// The id goes as it came: `@softistx/mongo` reads the string form, and one
 	// that is no id matches nothing — which is this 404.
 	const user = await c.get('services').users.find(c.req.valid('param').id);
 	if (!user) return c.json({ message: 'errors.not-found' }, 404);

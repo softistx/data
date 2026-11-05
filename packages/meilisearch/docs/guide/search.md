@@ -125,7 +125,7 @@ widen — `['rating:desc']` becomes `string[]`, which `search` refuses. Keep
 the literals with `satisfies`:
 
 ```ts
-import type { SearchOptions } from '@nxgt/meilisearch';
+import type { SearchOptions } from '@softistx/meilisearch';
 import { movies } from './indexes';
 
 const defaults = {
@@ -144,7 +144,7 @@ SDK's `client.multiSearch({ queries })` — and resolves to a tuple: one result
 per query, in the same order, each typed by **its own** index.
 
 ```ts
-import { bindIndex, multiSearch } from '@nxgt/meilisearch';
+import { bindIndex, multiSearch } from '@softistx/meilisearch';
 
 const movieIndex = bindIndex(client, movies);
 const peopleIndex = bindIndex(client, people); // defineIndex<Person>, sortable 'born', filterable 'country'

@@ -17,13 +17,13 @@
 ## Global Constraints
 
 - **House rules:** files ≤ 250 lines, functions ≤ 80 lines, TSDoc on every export, no import extensions, tabs. Use `rejection()`, never `expect(p).rejects`. Commits take unscoped prefixes.
-- **The public surface of `@nxgt/redis` does not change in this slice.** `src/index.ts` exports exactly the same names. Check with `verify:artifacts` and by diffing the built `dist/index.d.ts` export list before and after.
+- **The public surface of `@softistx/redis` does not change in this slice.** `src/index.ts` exports exactly the same names. Check with `verify:artifacts` and by diffing the built `dist/index.d.ts` export list before and after.
 - **Benchmark:**
   - It is `scripts/bench-queue.ts`, run by `bun run bench:queue` at the root, and never in CI or in `bun run test`. Follow the repo-script conventions of `scripts/` (see `scripts/redis.ts` for how a Redis binary is found and started).
   - Scenarios: add then process 100 000 jobs at concurrency 1, 8 and 64, reporting jobs/s for adding (with `addMany`) and for processing. Then the end-to-end latency, from `add` to the handler starting, of an immediate job on an idle worker: 1 000 samples, p50 and p99.
-  - It prints a Markdown table plus the machine (CPU model, cores, OS), the Bun, Redis and `@nxgt/redis` versions.
+  - It prints a Markdown table plus the machine (CPU model, cores, OS), the Bun, Redis and `@softistx/redis` versions.
 - **Example:**
-  - It lives in `examples/queue-mails`: `private`, unscoped (`queue-mails-example`), with `@nxgt/redis` by `workspace:^`, laid out like `examples/mongo-backup-job`.
+  - It lives in `examples/queue-mails`: `private`, unscoped (`queue-mails-example`), with `@softistx/redis` by `workspace:^`, laid out like `examples/mongo-backup-job`.
   - It shows a wired queue with `defineRedis({ queues })`, a producer and a worker as separate entry points, a schema-checked payload and result, a schedule (a nightly digest by cron in a time zone), groups per tenant with a `concurrency`, durable steps with `job.key`, and a graceful close on SIGTERM.
   - The environment is parsed once with zod in `src/env.ts`.
   - Its spec runs against a real Redis started from `$REDIS_BIN`, as `examples/hono-api/test/redis.ts` does.
@@ -103,7 +103,7 @@ The documentation agents do the following:
 - **The guide:** a "Benchmark" section in `queues.md`, with the numbers from `bench-output.md`, the machine and the versions, and how to rerun it. Link it from the round-trip table.
 - **The README:** a pointer to the example and the benchmark. Add `queue`, `jobs`, `cron` and `worker` to `keywords` in `package.json`.
 - **The roadmap:** the queue entry stays in Now, "landed, not yet released", until the effort's release moves it to Shipped. Record *Next* (rate limit per group, drain and obliterate) and *Later*, following the spec's "Not in this version".
-- **`AGENTS.md`:** the `@nxgt/redis` row gains the queue (`src/queue/`, its folders, the scripts' trust and cap rules, the `groups:mode` marker, the benchmark). The examples table gets its row in Task 3.
+- **`AGENTS.md`:** the `@softistx/redis` row gains the queue (`src/queue/`, its folders, the scripts' trust and cap rules, the `groups:mode` marker, the benchmark). The examples table gets its row in Task 3.
 
 ## After the tasks
 

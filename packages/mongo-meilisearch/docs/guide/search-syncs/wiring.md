@@ -1,13 +1,13 @@
 # Wiring it over a Mongo
 
 `createSearchSyncs(mongo, config)` takes what
-[`@nxgt/mongo`](https://www.npmjs.com/package/@nxgt/mongo)'s `openMongo`
+`@softistx/mongo`'s `openMongo`
 returned and one entry per collection to follow — an index and a transform — and gives back
 one object holding every sync.
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { createSearchSyncs } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { createSearchSyncs } from '@softistx/mongo-meilisearch';
 import { mongo } from './db';                            // the app's openMongo
 import { meili } from './meili';                       // a Meilisearch client
 import { articleIndex, authorIndex } from './search';  // its defineIndexes
@@ -123,9 +123,9 @@ The clients, the Mongo, the index settings, the syncs:
 
 ```ts
 // src/search/index.ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { openMongo } from '@nxgt/mongo';
-import { createSearchSyncs } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { openMongo } from '@softistx/mongo';
+import { createSearchSyncs } from '@softistx/mongo-meilisearch';
 import { Meilisearch } from 'meilisearch';
 import { config } from '../db';
 import { articleIndex, authorIndex, toArticleHit, toAuthorHit } from './indexes';

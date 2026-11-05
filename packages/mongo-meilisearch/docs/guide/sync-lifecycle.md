@@ -5,9 +5,9 @@ A sync is the pairing of one MongoDB collection with one Meilisearch index:
 `start` keeps it in step.
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { getCollection } from '@nxgt/mongo';
-import { createSearchSync } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { getCollection } from '@softistx/mongo';
+import { createSearchSync } from '@softistx/mongo-meilisearch';
 import { db, meili } from './clients';            // a driver Db, an SDK client
 import { articles, articleIndex } from './search';
 
@@ -31,12 +31,12 @@ defaults, and gives back an object. Every write comes from
 
 ## The two definitions
 
-The collection is `@nxgt/mongo`'s and the index is `@nxgt/meilisearch`'s;
+The collection is `@softistx/mongo`'s and the index is `@softistx/meilisearch`'s;
 this package creates neither, and neither knows about it.
 
 ```ts
-import { defineIndex } from '@nxgt/meilisearch';
-import { defineCollection, id } from '@nxgt/mongo';
+import { defineIndex } from '@softistx/meilisearch';
+import { defineCollection, id } from '@softistx/mongo';
 import { z } from 'zod';
 
 export const articles = defineCollection({
@@ -64,7 +64,7 @@ export const articleIndex = defineIndex<ArticleHit>()({
 });
 ```
 
-The index's **settings** are `@nxgt/meilisearch`'s to apply, as a deployment
+The index's **settings** are `@softistx/meilisearch`'s to apply, as a deployment
 step beside the collection's own sync:
 
 ```ts
@@ -166,9 +166,9 @@ createSearchSync({ collection, index, transform, batchSize: 0 });
 Wiring, settings, first fill and shutdown, in the order they happen:
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { connectMongo, getCollection } from '@nxgt/mongo';
-import { createSearchSync, SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { connectMongo, getCollection } from '@softistx/mongo';
+import { createSearchSync, SearchSyncError } from '@softistx/mongo-meilisearch';
 import { Meilisearch } from 'meilisearch';
 import { articles, articleIndex } from './search';
 

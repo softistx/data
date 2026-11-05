@@ -1,5 +1,5 @@
 import { afterAll, beforeAll } from 'bun:test';
-import { defineRedis, openRedis } from '@nxgt/redis';
+import { defineRedis, openRedis } from '@softistx/redis';
 import type { Hono } from 'hono';
 import { ObjectId } from 'mongodb';
 import { buildApp } from '../src/app';

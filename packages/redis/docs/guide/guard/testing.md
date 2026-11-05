@@ -5,7 +5,7 @@ against which Redis, how to start each spec from nothing, and why moving the
 clock does not refill a bucket.
 
 The blocks on this page make one spec file, `guards.spec.ts`; paste them in
-order. The Redis comes from `@nxgt/redis/testing`, whose optional peer is
+order. The Redis comes from `@softistx/redis/testing`, whose optional peer is
 installed as a devDependency:
 
 ```sh
@@ -25,10 +25,10 @@ import {
 	defineIdempotency,
 	defineRateLimit,
 	GuardError,
-} from '@nxgt/redis';
-import { startTestRedis, type TestRedis } from '@nxgt/redis/testing';
+} from '@softistx/redis';
+import { startTestRedis, type TestRedis } from '@softistx/redis/testing';
 
-// A Redis of this file's own, on a free port: the version @nxgt/redis is
+// A Redis of this file's own, on a free port: the version @softistx/redis is
 // tested against, built from source on a cold cache (see below).
 const server: TestRedis = await startTestRedis();
 const redis = new RedisClient(server.uri);
@@ -53,7 +53,7 @@ afterAll(async () => {
 
   ```ts
   // test/redis.ts — "test": "bun run test/redis.ts && bun test"
-  import { buildTestRedis } from '@nxgt/redis/testing';
+  import { buildTestRedis } from '@softistx/redis/testing';
   console.log(await buildTestRedis());
   ```
 
@@ -73,7 +73,7 @@ afterAll(async () => {
 - **There is no mock to swap in.** Every check is a Lua script the server
   runs — sent with `EVALSHA`, or `EVAL` when the server does not hold it yet —
   and the rate-limit script reads the server's `TIME` inside it. A stub of
-  `RedisClient` would have to run Lua. `@nxgt/redis` is tested against
+  `RedisClient` would have to run Lua. `@softistx/redis` is tested against
   Redis 7.4.
 - **Empty it before each test.** A bucket or an idempotency key left by one
   test changes what the next one sees: a limit already spent, a result

@@ -6,7 +6,7 @@ second index beside the live one and swaps it in, in one atomic task:
 searches see the old documents until the swap, and the new ones after it.
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
 import { movies } from './indexes';
 
 const movieIndex = bindIndex(client, movies);
@@ -68,7 +68,7 @@ or to delete it arrives as it comes; after the swap, so does a failure to
 delete the previous index:
 
 ```ts
-import { SearchIndexError } from '@nxgt/meilisearch';
+import { SearchIndexError } from '@softistx/meilisearch';
 
 try {
 	await movieIndex.rebuild(async (next) => {

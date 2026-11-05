@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/mongo-meilisearch",
+	"name": "@softistx/mongo-meilisearch",
 	"version": "0.5.9",
 	"description": "Keeps Meilisearch indexes in step with MongoDB collections, one or every collection an openMongo wires: a typed transform, a full reindex, and a change stream that resumes where it stopped",
 	"license": "MIT",
@@ -35,8 +35,8 @@
 		"directory": "packages/mongo-meilisearch"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",
@@ -49,8 +49,8 @@
 		]
 	},
 	"devDependencies": {
-		"@nxgt/meilisearch": "workspace:^",
-		"@nxgt/mongo": "workspace:^",
+		"@softistx/meilisearch": "workspace:^",
+		"@softistx/mongo": "workspace:^",
 		"@types/bun": "^1.4.4",
 		"meilisearch": "0.62.0",
 		"mongodb": "7.6.0",
@@ -58,8 +58,8 @@
 		"zod": "4.6.5"
 	},
 	"peerDependencies": {
-		"@nxgt/meilisearch": "workspace:^",
-		"@nxgt/mongo": "workspace:^",
+		"@softistx/meilisearch": "workspace:^",
+		"@softistx/mongo": "workspace:^",
 		"meilisearch": ">=0.62.0 <1",
 		"mongodb": ">=7.0.0 <8",
 		"typescript": "^6.0.3 || ^7.0.0"

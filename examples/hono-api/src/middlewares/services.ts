@@ -1,4 +1,4 @@
-import { tryObjectId } from '@nxgt/mongo';
+import { tryObjectId } from '@softistx/mongo';
 import { createMiddleware } from 'hono/factory';
 import { buildServices, type Env } from '../context';
 import type { AppMongo } from '../db';

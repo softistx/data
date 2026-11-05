@@ -5,7 +5,7 @@ is for what it never does — rewriting documents. They are a list, in code,
 applied in order and recorded.
 
 ```ts
-import { defineMigration, migrate } from '@nxgt/mongo/migrations';
+import { defineMigration, migrate } from '@softistx/mongo/migrations';
 
 export const migrations = [
 	defineMigration({
@@ -41,7 +41,7 @@ of yours.
 ## The four calls
 
 ```ts
-import { migrate, migrationStatus, rollback } from '@nxgt/mongo/migrations';
+import { migrate, migrationStatus, rollback } from '@softistx/mongo/migrations';
 
 await migrate(db, migrations);                    // apply what is not recorded
 await migrate(db, migrations, { dryRun: true });  // { applied: [], pending: ['…'] }
@@ -128,7 +128,7 @@ of `lockTtlMs` while it works and timed by the **server's** clock, so hosts
 whose clocks disagree still agree.
 
 ```ts
-import { MigrationLockedError } from '@nxgt/mongo/migrations';
+import { MigrationLockedError } from '@softistx/mongo/migrations';
 
 try {
 	await migrate(db, migrations);
@@ -170,8 +170,8 @@ await migrationStatus(db, migrations, options);
 ## The script that runs them
 
 ```ts
-import { closeMongo, connectMongo } from '@nxgt/mongo';
-import { migrate, migrationStatus } from '@nxgt/mongo/migrations';
+import { closeMongo, connectMongo } from '@softistx/mongo';
+import { migrate, migrationStatus } from '@softistx/mongo/migrations';
 import { migrations } from './migrations';
 
 const mongo = await connectMongo(process.env.MONGO_URL);

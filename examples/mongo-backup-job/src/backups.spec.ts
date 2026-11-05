@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { generateKeyFile } from '@nxgt/mongo-backup';
+import { generateKeyFile } from '@softistx/mongo-backup';
 import { startMongo } from '../test/mongo';
 import { shopBackups } from './backups';
 

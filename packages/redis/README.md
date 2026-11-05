@@ -1,11 +1,11 @@
-# @nxgt/redis
+# @softistx/redis
 
 Redis on **Bun's own client** — no third-party driver. One connection shared
 per URI, caches and channels described once and typed from their schema, and a
 lock that is safe to release — and rate limits and idempotent operations, wired the same way, each one atomic script timed by the Redis server's clock. A queue keeps jobs until a worker has finished them: delays, priorities, retries with backoff, at-least-once.
 
 ```ts
-import { defineRedis, openRedis } from '@nxgt/redis';
+import { defineRedis, openRedis } from '@softistx/redis';
 import * as caches from './caches';           // every `defineCache` of the app
 import * as channels from './channels';       // every `defineChannel`
 import * as limits from './limits';           // every `defineRateLimit`
@@ -46,8 +46,19 @@ below describe.
 
 ## Install
 
+`@softistx/redis` is a private package on GitHub Packages. It moved from
+`@nxgt/redis` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+```
+
 ```sh
-bun add @nxgt/redis zod typescript @types/bun
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/redis zod typescript @types/bun
 ```
 
 - **Bun 1.4 or later, and Bun only.** `RedisClient` is built into Bun, which
@@ -63,7 +74,7 @@ bun add @nxgt/redis zod typescript @types/bun
   fails with `Cannot find module 'bun'`.
 - Tested against Redis 7.4.
 - `redis-memory-server` `>=0.17.1 <0.18`: **optional** peer, for
-  `@nxgt/redis/testing` alone (see Testing). Install it as a devDependency
+  `@softistx/redis/testing` alone (see Testing). Install it as a devDependency
   only where a suite imports that subpath; nothing else loads it, so an
   application that never imports `/testing` never installs it.
 
@@ -71,7 +82,7 @@ bun add @nxgt/redis zod typescript @types/bun
 
 ```ts
 import { z } from 'zod';
-import { bindCache, connectRedis, defineCache, withLock } from '@nxgt/redis';
+import { bindCache, connectRedis, defineCache, withLock } from '@softistx/redis';
 
 const userCache = defineCache({
 	name: 'user',
@@ -109,7 +120,7 @@ clock**, so every process sharing the Redis agrees. Their error is
 **A rate limit** — so many requests per window, per caller:
 
 ```ts
-import { bindRateLimit, defineRateLimit, GuardError } from '@nxgt/redis';
+import { bindRateLimit, defineRateLimit, GuardError } from '@softistx/redis';
 
 export const exportLimit = defineRateLimit({
 	name: 'export',
@@ -148,7 +159,7 @@ repeat:
 
 ```ts
 import { z } from 'zod';
-import { bindIdempotency, defineIdempotency, GuardError } from '@nxgt/redis';
+import { bindIdempotency, defineIdempotency, GuardError } from '@softistx/redis';
 
 export const createOrder = defineIdempotency({
 	name: 'orders.create',
@@ -248,12 +259,12 @@ redis.idempotency.orders.definition.lease; // 30_000 (milliseconds)
 
 The types are `RateLimitDefinition`, `BoundRateLimit`, `LimitResult`,
 `LimitCallOptions`, `IdempotencyDefinition`, `BoundIdempotency`, `Idempotent`
-and `RunOptions`; `@nxgt/redis/testing` exports `TestRedis` and
+and `RunOptions`; `@softistx/redis/testing` exports `TestRedis` and
 `TestRedisOptions`.
 
 ## Testing
 
-`@nxgt/redis/testing` starts a real Redis for a suite — the version this
+`@softistx/redis/testing` starts a real Redis for a suite — the version this
 package is tested against, on a free port, with no Docker:
 
 ```sh
@@ -264,8 +275,8 @@ REDISMS_DISABLE_POSTINSTALL=1 bun add -d redis-memory-server
 ```ts
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { RedisClient } from 'bun';
-import { bindRateLimit } from '@nxgt/redis';
-import { startTestRedis, type TestRedis } from '@nxgt/redis/testing';
+import { bindRateLimit } from '@softistx/redis';
+import { startTestRedis, type TestRedis } from '@softistx/redis/testing';
 import { loginLimit } from '../src/limits';
 
 let server: TestRedis;
@@ -297,7 +308,7 @@ test('five logins a minute', async () => {
 
   ```ts
   // test/redis.ts — "test": "bun run test/redis.ts && bun test"
-  import { buildTestRedis } from '@nxgt/redis/testing';
+  import { buildTestRedis } from '@softistx/redis/testing';
   console.log(await buildTestRedis());
   ```
 
@@ -321,7 +332,7 @@ Jobs that must run, but not inside the request that asked for them — kept
 until a worker has finished each one, retried with backoff when it throws.
 
 ```ts
-import { bindQueue, defineQueue, defineRedis, JobError, openRedis } from '@nxgt/redis';
+import { bindQueue, defineQueue, defineRedis, JobError, openRedis } from '@softistx/redis';
 import { z } from 'zod';
 
 // queues.ts, exported with `export const mails = …`
@@ -412,7 +423,7 @@ A complete example, with a producer, a worker, groups per tenant and a nightly s
 
 ```ts
 // src/redis/caches.ts
-import { defineCache } from '@nxgt/redis';
+import { defineCache } from '@softistx/redis';
 import { z } from 'zod';
 
 export const users = defineCache({
@@ -658,7 +669,7 @@ subscriptions it reached. Only this process hears a message, and nothing is
 kept. Entries that are not channel definitions are ignored.
 
 ```ts
-import { localChannels } from '@nxgt/redis';
+import { localChannels } from '@softistx/redis';
 import * as channels from './channels';
 
 const local = localChannels({ channels });
@@ -927,7 +938,7 @@ Each is a `@ts-expect-error` case in `test/types/redis.ts`.
   choosing a rate and the HTTP recipe; [idempotency](docs/guide/guard/idempotency.md),
   the storage, the fingerprint, `ttl` and `lease`;
   [testing](docs/guide/guard/testing.md) against a real Redis, started by
-  `@nxgt/redis/testing`.
+  `@softistx/redis/testing`.
 - [docs/troubleshooting.md](docs/troubleshooting.md) — every error this
   package can raise, by the message you will see.
 - [docs/roadmap.md](docs/roadmap.md) — what is coming, and what has been

@@ -6,7 +6,7 @@ the indexes that are missing, and rebuilds those whose options changed. Run
 it twice and the second run sends nothing.
 
 ```ts
-import { syncCollections } from '@nxgt/mongo';
+import { syncCollections } from '@softistx/mongo';
 import { posts, users } from './collections';
 
 const reports = await syncCollections(db, [users, posts]);
@@ -28,7 +28,7 @@ keep up to date — importing the module that defines a collection is what puts
 it in:
 
 ```ts
-import { syncAll } from '@nxgt/mongo';
+import { syncAll } from '@softistx/mongo';
 import './collections';            // the definitions
 
 const reports = await syncAll(db);
@@ -125,7 +125,7 @@ collection the rebuild is not free. The report tells them apart —
 `autoSync` syncs once per database, before the first operation:
 
 ```ts
-import { getCollection, resetAutoSync } from '@nxgt/mongo';
+import { getCollection, resetAutoSync } from '@softistx/mongo';
 
 const collection = getCollection(db, users, { autoSync: true });
 await collection.create({ email: 'ada@example.com' });   // the collection is there
@@ -142,7 +142,7 @@ think a collection it can no longer see is still in shape.
 
 ```ts
 import { beforeEach } from 'bun:test';
-import { resetAutoSync } from '@nxgt/mongo';
+import { resetAutoSync } from '@softistx/mongo';
 
 beforeEach(async () => {
 	await db.dropDatabase();
@@ -151,12 +151,12 @@ beforeEach(async () => {
 ```
 
 A bucket keeps a memo of its own: `resetBucketSync(db)`, from
-[`@nxgt/mongo/gridfs`](gridfs.md#create-the-indexes).
+[`@softistx/mongo/gridfs`](gridfs.md#create-the-indexes).
 
 ## A deploy script
 
 ```ts
-import { closeMongo, connectMongo, syncAll } from '@nxgt/mongo';
+import { closeMongo, connectMongo, syncAll } from '@softistx/mongo';
 import './collections';
 
 const mongo = await connectMongo(process.env.MONGO_URL);   // the dbAdmin credential

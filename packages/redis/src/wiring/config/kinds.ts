@@ -9,7 +9,7 @@ import type { AnyQueue } from '../types';
  * Whether a module export is a cache definition.
  *
  * By shape, not `instanceof`: `defineCache` returns the object it was given,
- * and two copies of `@nxgt/redis` in a tree would fail any identity test.
+ * and two copies of `@softistx/redis` in a tree would fail any identity test.
  * `ttl` is what tells it from a channel, which is why `ChannelDefinition`
  * declares `ttl?: never`.
  */

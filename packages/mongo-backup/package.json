@@ -1,7 +1,7 @@
 {
-	"name": "@nxgt/mongo-backup",
+	"name": "@softistx/mongo-backup",
 	"version": "0.3.3",
-	"description": "MongoDB for @nxgt/backup: a full backup read at one cluster time, incremental ones from the change stream, and a restore that lands each collection whole or not at all",
+	"description": "MongoDB for @softistx/backup: a full backup read at one cluster time, incremental ones from the change stream, and a restore that lands each collection whole or not at all",
 	"license": "MIT",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -40,8 +40,8 @@
 		"directory": "packages/mongo-backup"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",
@@ -55,13 +55,13 @@
 		]
 	},
 	"devDependencies": {
-		"@nxgt/backup": "workspace:^",
+		"@softistx/backup": "workspace:^",
 		"@types/bun": "^1.4.4",
 		"mongodb": "7.6.0",
 		"mongodb-memory-server-core": "11.2.0"
 	},
 	"peerDependencies": {
-		"@nxgt/backup": "workspace:^",
+		"@softistx/backup": "workspace:^",
 		"mongodb": ">=7.0.0 <8",
 		"typescript": "^6.0.3 || ^7.0.0"
 	},

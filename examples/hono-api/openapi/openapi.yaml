@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Blog
   description: |
-    A small blog API, written to show what `@nxgt/mongo` wires: one
+    A small blog API, written to show what `@softistx/mongo` wires: one
     configuration, a Mongo per request carrying the author, and the
     collections typed on the driver's own `Db`.
   version: 1.0.0

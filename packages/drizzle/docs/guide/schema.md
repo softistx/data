@@ -7,7 +7,7 @@ The columns nearly every table has — a primary key, `createdAt`/`updatedAt`,
 
 ```ts
 import { pgTable, text } from 'drizzle-orm/pg-core';
-import { id, softDelete, timestamps } from '@nxgt/drizzle/pg';
+import { id, softDelete, timestamps } from '@softistx/drizzle/pg';
 
 export const users = pgTable('users', {
 	id: id(),
@@ -38,7 +38,7 @@ They are ordinary Drizzle builders, so keep chaining:
 
 ```ts
 import { integer, pgTable, text } from 'drizzle-orm/pg-core';
-import { id } from '@nxgt/drizzle/pg';
+import { id } from '@softistx/drizzle/pg';
 
 export const teams = pgTable('teams', {
 	id: id('identity'), // 1, 2, 3… instead of a uuid
@@ -60,7 +60,7 @@ timestamp column of your own that a cursor will page along wants the same:
 
 ```ts
 import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
-import { id } from '@nxgt/drizzle/pg';
+import { id } from '@softistx/drizzle/pg';
 
 export const posts = pgTable('posts', {
 	id: id(),

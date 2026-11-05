@@ -4,7 +4,7 @@ import { accessProblems, manifestShapeProblems } from './manifest';
 describe('manifestShapeProblems', () => {
 	const adapter = (
 		peerDependencies: Record<string, string>,
-		name = '@nxgt/mongo-meilisearch',
+		name = '@softistx/mongo-meilisearch',
 	) => ({
 		name,
 		peerDependencies,
@@ -13,16 +13,16 @@ describe('manifestShapeProblems', () => {
 	test('accepts a caret range on a sibling', () => {
 		expect(
 			manifestShapeProblems([
-				{ name: '@nxgt/mongo' },
-				adapter({ '@nxgt/mongo': '^0.2.0' }),
+				{ name: '@softistx/mongo' },
+				adapter({ '@softistx/mongo': '^0.2.0' }),
 			]),
 		).toEqual([]);
 	});
 
 	test('refuses an exact pin on a sibling: two copies, two ValidationError classes', () => {
 		const problems = manifestShapeProblems([
-			{ name: '@nxgt/mongo' },
-			adapter({ '@nxgt/mongo': '0.2.0' }),
+			{ name: '@softistx/mongo' },
+			adapter({ '@softistx/mongo': '0.2.0' }),
 		]);
 		expect(problems).toEqual([
 			expect.stringContaining('pins a sibling exactly'),
@@ -31,7 +31,7 @@ describe('manifestShapeProblems', () => {
 
 	test('refuses a package that lists itself', () => {
 		const problems = manifestShapeProblems([
-			{ name: '@nxgt/mongo', dependencies: { '@nxgt/mongo': '.' } },
+			{ name: '@softistx/mongo', dependencies: { '@softistx/mongo': '.' } },
 		]);
 		expect(problems).toEqual([expect.stringContaining('lists itself')]);
 	});
@@ -40,15 +40,15 @@ describe('manifestShapeProblems', () => {
 	test('refuses a workspace: left in a field a consumer installs, and not in devDependencies', () => {
 		expect(
 			manifestShapeProblems([
-				{ name: '@nxgt/mongo' },
+				{ name: '@softistx/mongo' },
 				{
-					name: '@nxgt/mongo-meilisearch',
-					peerDependencies: { '@nxgt/mongo': 'workspace:^' },
-					devDependencies: { '@nxgt/mongo': 'workspace:^' },
+					name: '@softistx/mongo-meilisearch',
+					peerDependencies: { '@softistx/mongo': 'workspace:^' },
+					devDependencies: { '@softistx/mongo': 'workspace:^' },
 				},
 			]),
 		).toEqual([
-			'@nxgt/mongo-meilisearch: peerDependencies.@nxgt/mongo = workspace:^, ' +
+			'@softistx/mongo-meilisearch: peerDependencies.@softistx/mongo = workspace:^, ' +
 				'which `bun pm pack` should have resolved',
 		]);
 	});
@@ -57,32 +57,45 @@ describe('manifestShapeProblems', () => {
 		expect(
 			manifestShapeProblems([
 				{
-					name: '@nxgt/mongo',
+					name: '@softistx/mongo',
 					dependencies: { a: 'link:../a' },
 					optionalDependencies: { b: 'file:../b' },
 					devDependencies: { c: 'link:../c' },
 				},
 			]),
 		).toEqual([
-			'@nxgt/mongo: dependencies.a = link:../a',
-			'@nxgt/mongo: optionalDependencies.b = file:../b',
+			'@softistx/mongo: dependencies.a = link:../a',
+			'@softistx/mongo: optionalDependencies.b = file:../b',
 		]);
 	});
 });
 
 describe('accessProblems', () => {
-	test('accepts a scoped package published as public', () => {
+	test('accepts a package restricted on GitHub Packages', () => {
 		expect(
 			accessProblems({
-				name: '@nxgt/mongo',
-				publishConfig: { access: 'public' },
+				name: '@softistx/mongo',
+				publishConfig: {
+					registry: 'https://npm.pkg.github.com',
+					access: 'restricted',
+				},
 			}),
 		).toEqual([]);
 	});
 
-	test('refuses a scoped package with no publishConfig', () => {
-		expect(accessProblems({ name: '@nxgt/mongo' })).toEqual([
-			'@nxgt/mongo: publishConfig.access is not "public"; bun publish would publish this scoped package as restricted',
-		]);
+	test('refuses a package that would be published public on npmjs', () => {
+		expect(
+			accessProblems({
+				name: '@softistx/mongo',
+				publishConfig: {
+					registry: 'https://registry.npmjs.org',
+					access: 'public',
+				},
+			}),
+		).toHaveLength(1);
+	});
+
+	test('refuses a package with no publishConfig', () => {
+		expect(accessProblems({ name: '@softistx/mongo' })).toHaveLength(1);
 	});
 });

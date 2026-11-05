@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/image",
+	"name": "@softistx/image",
 	"version": "0.2.4",
 	"description": "Avatar and photo uploads on Bun's own Bun.Image: checked by magic bytes, cropped square, resized to WebP with every metadata stripped",
 	"license": "MIT",
@@ -40,8 +40,8 @@
 		"directory": "packages/image"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"engines": {
 		"bun": ">=1.4.1"
@@ -58,15 +58,15 @@
 		]
 	},
 	"devDependencies": {
-		"@nxgt/s3": "workspace:^",
+		"@softistx/s3": "workspace:^",
 		"@types/bun": "^1.4.4"
 	},
 	"peerDependencies": {
-		"@nxgt/s3": "workspace:^",
+		"@softistx/s3": "workspace:^",
 		"typescript": "^6.0.3 || ^7.0.0"
 	},
 	"peerDependenciesMeta": {
-		"@nxgt/s3": {
+		"@softistx/s3": {
 			"optional": true
 		}
 	}

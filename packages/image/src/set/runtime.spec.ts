@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { assertBunImage } from './runtime';
 
-const message = '@nxgt/image needs Bun 1.4.1 or later, where Bun.Image exists';
+const message =
+	'@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists';
 
 describe('assertBunImage', () => {
 	test('accepts a Bun with Image', () => {

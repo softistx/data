@@ -4,7 +4,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 
 /**
  * A single-node replica set for the specs — a change stream needs one. The
- * version and the cache are `@nxgt/mongo`'s (`packages/mongo/test/server.ts`);
+ * version and the cache are `@softistx/mongo`'s (`packages/mongo/test/server.ts`);
  * keep them the same, CI keys its cache on both files.
  */
 const MONGOD_VERSION = '8.2.6';

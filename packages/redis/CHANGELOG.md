@@ -1,4 +1,4 @@
-# @nxgt/redis
+# @softistx/redis
 
 ## 0.13.0
 

@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/backup",
+	"name": "@softistx/backup",
 	"version": "0.6.4",
 	"description": "Encrypted, verifiable backups on Bun: zstd then age encryption, a manifest written last that pins every object, and several repositories at once",
 	"license": "MIT",
@@ -36,8 +36,8 @@
 		"directory": "packages/backup"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",
@@ -53,7 +53,7 @@
 		"age-encryption": "~0.3.1"
 	},
 	"devDependencies": {
-		"@nxgt/s3": "workspace:^",
+		"@softistx/s3": "workspace:^",
 		"@types/bun": "^1.4.4"
 	},
 	"peerDependencies": {

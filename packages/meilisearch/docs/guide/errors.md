@@ -6,7 +6,7 @@ checking a primary key, failing a task that failed, a rebuild that stopped
 before its swap, and refusing a tenant token's `expiresAt`.
 
 ```ts
-import { SearchIndexError } from '@nxgt/meilisearch';
+import { SearchIndexError } from '@softistx/meilisearch';
 
 try {
 	await movieIndex.add(docs, { wait: true });
@@ -199,7 +199,7 @@ troubleshooting.md: under Configuration and sync,
 
 ```ts
 import { Hono } from 'hono';
-import { SearchIndexError } from '@nxgt/meilisearch';
+import { SearchIndexError } from '@softistx/meilisearch';
 import { MeilisearchApiError, MeilisearchRequestError } from 'meilisearch';
 
 export const app = new Hono().onError((error, c) => {

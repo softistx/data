@@ -196,7 +196,7 @@ Two things worth deciding once, for the whole application:
   returned.
 
   ```ts
-  import { withTransaction } from '@nxgt/drizzle/pg';
+  import { withTransaction } from '@softistx/drizzle/pg';
 
   const article = await withTransaction(db, async (tx) => {
   	const row = await articleRepository.with(tx).update(id, { draft: false });
@@ -211,7 +211,7 @@ Two things worth deciding once, for the whole application:
   whether the request is worth failing:
 
   ```ts
-  import type { SearchSyncError } from '@nxgt/drizzle-meilisearch';
+  import type { SearchSyncError } from '@softistx/drizzle-meilisearch';
 
   await articleSearch.indexRow(article).catch((error: SearchSyncError) => {
   	log.error({ sync: error.sync, code: error.code, cause: error.cause });
@@ -230,7 +230,7 @@ the original error as `cause`.
 | `FAILED` | anything else: the transform threw, `toIndexId` threw, Meilisearch refused. The message says what the sync was doing — `failed indexing rows: …`, `failed removing documents: …`, `failed reading an index id: …` |
 
 ```ts
-import { SearchSyncError } from '@nxgt/drizzle-meilisearch';
+import { SearchSyncError } from '@softistx/drizzle-meilisearch';
 
 try {
 	await articleSearch.indexRow(article, { wait: true });

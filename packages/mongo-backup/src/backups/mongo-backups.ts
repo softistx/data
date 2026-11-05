@@ -5,7 +5,7 @@ import {
 	defineBackup,
 	localRepository,
 	type Repository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 import type { BackupKeys } from './key-file';
 import {
 	asCalled,
@@ -39,7 +39,7 @@ export interface MongoBackups {
 	drill(): Promise<DrillReport>;
 	/** The backups the repository holds, oldest first. Reads the key file, for the key manifests are signed with. */
 	list(): Promise<BackupInfo[]>;
-	/** The `@nxgt/backup` binding underneath, and the keys: for what this does not do. */
+	/** The `@softistx/backup` binding underneath, and the keys: for what this does not do. */
 	binding(): Promise<{ backups: BoundBackup; keys: BackupKeys }>;
 }
 

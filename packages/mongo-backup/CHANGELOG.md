@@ -1,4 +1,4 @@
-# @nxgt/mongo-backup
+# @softistx/mongo-backup
 
 ## 0.3.3
 

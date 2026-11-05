@@ -2,7 +2,7 @@
 /**
  * Builds the Redis the specs run against, once, and prints where it is.
  *
- * `@nxgt/redis`'s specs run against a real Redis, started per spec file on a
+ * `@softistx/redis`'s specs run against a real Redis, started per spec file on a
  * free port, with no Docker. Unlike Meilisearch and mongod there is nothing
  * to download: **neither redis/redis nor valkey publishes a prebuilt binary**,
  * so `redis-memory-server` fetches the source and compiles it. What that
@@ -11,7 +11,7 @@
  *
  * That is why it is a script and not something a spec does: that build does
  * not belong inside a test's timeout. The package's `test` script runs this
- * first, the same way `@nxgt/meilisearch`'s runs `scripts/meilisearch.ts`.
+ * first, the same way `@softistx/meilisearch`'s runs `scripts/meilisearch.ts`.
  *
  * The root `test` script runs it too, **before** the packages' suites, which
  * run in parallel: three packages start a Redis, and on a cold cache their
@@ -33,7 +33,7 @@
  * they are given.
  *
  * Raise the version in `packages/redis/src/testing/test-redis.ts`
- * (`TEST_REDIS_VERSION`, which `@nxgt/redis/testing` ships and
+ * (`TEST_REDIS_VERSION`, which `@softistx/redis/testing` ships and
  * `test/server.ts` re-exports as `REDIS_VERSION`), the one place it is
  * pinned: CI keys its cache on the hash of that file, `test/server.ts` and
  * this one.

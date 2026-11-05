@@ -74,7 +74,7 @@ export async function buildTestRedis(
  * long enough for a cold build).
  *
  * ```ts
- * import { startTestRedis, type TestRedis } from '@nxgt/redis/testing';
+ * import { startTestRedis, type TestRedis } from '@softistx/redis/testing';
  *
  * let redis: TestRedis;
  * beforeAll(async () => { redis = await startTestRedis(); }, 180_000);
@@ -82,7 +82,7 @@ export async function buildTestRedis(
  * afterAll(() => redis.stop());
  * ```
  *
- * It needs `redis-memory-server`, an optional peer of `@nxgt/redis`:
+ * It needs `redis-memory-server`, an optional peer of `@softistx/redis`:
  * install it as a devDependency where the suite runs.
  */
 export async function startTestRedis(

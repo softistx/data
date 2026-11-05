@@ -1,4 +1,4 @@
-import type { BackupSource, Since, SourceEntry } from '@nxgt/backup';
+import type { BackupSource, Since, SourceEntry } from '@softistx/backup';
 import type { Db } from 'mongodb';
 import { MongoBackupError } from '../errors';
 import { CHANGES, changesName } from '../format/names';

@@ -1,4 +1,4 @@
-import { NotFoundError, type ReadDocumentOf } from '@nxgt/mongo';
+import { NotFoundError, type ReadDocumentOf } from '@softistx/mongo';
 import type { ObjectId } from 'mongodb';
 import type { AppMongo } from '../../db';
 import type { NewUser, UserPatch } from '../../generated/types';
@@ -27,10 +27,10 @@ export class UserService {
 	}
 
 	/**
-	 * `undefined` when there is no such user, as `@nxgt/mongo` answers it.
+	 * `undefined` when there is no such user, as `@softistx/mongo` answers it.
 	 *
 	 * It takes an id in either form — what the collection takes. A path
-	 * parameter carries the **string**, and `@nxgt/mongo` reads it as the
+	 * parameter carries the **string**, and `@softistx/mongo` reads it as the
 	 * `ObjectId` the collection stores, so nothing here converts by hand; a
 	 * string that is no id matches nothing, which is the 404 the handler
 	 * wanted anyway. A caller that already holds the `ObjectId` passes that.

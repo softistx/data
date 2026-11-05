@@ -1,4 +1,4 @@
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 import type { MongoClient } from 'mongodb';
 
 /**

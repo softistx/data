@@ -6,8 +6,8 @@ import {
 	expect,
 	test,
 } from 'bun:test';
-import { type BoundBucket, bindBucket, defineBucket } from '@nxgt/s3';
-import { startTestS3, type TestS3 } from '@nxgt/s3/testing';
+import { type BoundBucket, bindBucket, defineBucket } from '@softistx/s3';
+import { startTestS3, type TestS3 } from '@softistx/s3/testing';
 import { writePng } from '../../test/images';
 import { rejection } from '../../test/rejection';
 import { scene } from '../../test/scene';

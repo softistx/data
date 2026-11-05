@@ -1,4 +1,4 @@
-import { defineIdempotency, defineRateLimit } from '@nxgt/redis';
+import { defineIdempotency, defineRateLimit } from '@softistx/redis';
 import { zArticle } from '../../generated/zod';
 import type { AppRedis } from '../../redis';
 

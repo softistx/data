@@ -1,7 +1,11 @@
 // What createSearchSync refuses. Checked by `tsc --noEmit`, never run: a
 // refusal that stops holding fails the typecheck on its unused directive.
-import { bindIndex, defineIndex } from '@nxgt/meilisearch';
-import { type CloseReason, defineCollection, getCollection } from '@nxgt/mongo';
+import { bindIndex, defineIndex } from '@softistx/meilisearch';
+import {
+	type CloseReason,
+	defineCollection,
+	getCollection,
+} from '@softistx/mongo';
 import { Meilisearch } from 'meilisearch';
 import { MongoClient, type ObjectId } from 'mongodb';
 import { z } from 'zod';

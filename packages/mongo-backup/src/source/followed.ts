@@ -1,4 +1,4 @@
-import type { Since } from '@nxgt/backup';
+import type { Since } from '@softistx/backup';
 import { MongoBackupError } from '../errors';
 import { METADATA } from '../format/names';
 import type { Position } from '../format/position';
@@ -33,7 +33,7 @@ export function differenceOf(
 	};
 }
 
-/** The most a position may hold: `@nxgt/backup`'s limit. */
+/** The most a position may hold: `@softistx/backup`'s limit. */
 export const POSITION_MAX_BYTES = 64 * 1024;
 
 /** `text`, unless it is longer than a position may be. */

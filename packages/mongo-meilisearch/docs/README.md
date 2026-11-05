@@ -1,4 +1,4 @@
-# `@nxgt/mongo-meilisearch` documentation
+# `@softistx/mongo-meilisearch` documentation
 
 The [README](../README.md) is the short version: what the package is, and one
 example per area. These pages are the long one.

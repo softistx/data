@@ -1,4 +1,4 @@
-# A Hono API on `@nxgt/mongo`
+# A Hono API on `@softistx/mongo`
 
 A small blog — users and articles — written to show what the Mongo wires in a
 real application: one configuration, a **Mongo per request** carrying the
@@ -6,7 +6,7 @@ author, services that take that Mongo, and the collections typed on the
 driver's own `Db`.
 
 Writing an article is guarded by
-[`@nxgt/redis`](../../packages/redis/README.md), on a Redis:
+[`@softistx/redis`](../../packages/redis/README.md), on a Redis:
 **five writes a minute per user**, with the `RateLimit-*` headers and a 429,
 and an **`Idempotency-Key`** that makes a retried write publish once — see
 [The guards](#the-guards).
@@ -284,7 +284,7 @@ console.log(`🚀 Server running at ${server.url} ${env.NODE_ENV}`);
 `POST /articles` is the one guarded route: it writes, in a transaction that
 also raises the author's count, so it is what a client hammering or retrying
 would do real damage with. Both guards are
-[`@nxgt/redis`](../../packages/redis/README.md)'s, each a Lua
+[`@softistx/redis`](../../packages/redis/README.md)'s, each a Lua
 script timed by the Redis server's clock, and the route follows its guides'
 HTTP recipes
 ([rate limits](../../packages/redis/docs/guide/guard/rate-limits.md#http-headers-for-any-framework),
@@ -418,13 +418,13 @@ here.
   controller's, written once per collection.
 - **A patch names the fields it moves, and the collection stamps the rest.**
   `PATCH /users/{id}` takes `UserPatch`, whose properties are the ones the API
-  offers; `updatedAt` and `updatedBy` are written by `@nxgt/mongo` from the
+  offers; `updatedAt` and `updatedBy` are written by `@softistx/mongo` from the
   Mongo's actor, so no handler and no service spells them, and `createdAt` never
   moves. A body that names no field is allowed and changes only `updatedAt` —
   the spec says `minProperties: 1` nowhere, because the generator does not
   enforce it and a README that claimed it would be wrong.
 - **A path id goes to the collection as the string it arrived as.**
-  `@nxgt/mongo` reads its schema and converts it, so nothing in a handler
+  `@softistx/mongo` reads its schema and converts it, so nothing in a handler
   parses an id; one that is no id matches nothing, which is the same 404 as
   a document that is not there. The header is the exception: `tryObjectId`
   checks `x-user-id` in the middleware, because an actor nobody can name is
@@ -450,7 +450,7 @@ here.
   reads them off it, in `buildApp`, and every request shares the result.
   (Before the guards were wired this API called `bindRateLimit` and
   `bindIdempotency` itself, on a bare client, and its keys had no prefix.)
-- **Headers are delays in whole seconds, rounded up.** `@nxgt/redis`
+- **Headers are delays in whole seconds, rounded up.** `@softistx/redis`
   answers in milliseconds; `Retry-After: 11` for 11 001 ms would tell a
   client to come back a millisecond early, so `seconds(ms)` is a
   `Math.ceil`. None is a date: the client counts from when it read the reply,

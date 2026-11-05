@@ -1,4 +1,4 @@
-# @nxgt/meilisearch
+# @softistx/meilisearch
 
 ## 0.6.3
 

@@ -6,7 +6,7 @@ getting a refusal **before** anything goes over the wire.
 ## The smallest thing that works
 
 ```ts
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 const avatars = defineBucket({
 	bucket: 'avatars',
@@ -101,7 +101,7 @@ the value is checked at run time as well — before anything is sent, with the
 content type and the size, and as the same `S3Error`:
 
 ```ts
-import { S3Error, type PutOptions } from '@nxgt/s3';
+import { S3Error, type PutOptions } from '@softistx/s3';
 
 const bad = { type: 'text/plain', storageClass: 'CHEAP' } as unknown as PutOptions;
 
@@ -165,7 +165,7 @@ multipart upload leaves. For a body that wants parts, use
 the request goes out. A refused body is never sent.
 
 ```ts
-import { S3Error } from '@nxgt/s3';
+import { S3Error } from '@softistx/s3';
 
 try {
 	await store.put({ userId: 'u1' }, pdf, { type: 'application/pdf' });
@@ -247,7 +247,7 @@ deadline a stream is read into memory first; see
 
 ```ts
 import { Hono } from 'hono';
-import { bindBucket, defineBucket, S3Error } from '@nxgt/s3';
+import { bindBucket, defineBucket, S3Error } from '@softistx/s3';
 
 const avatars = defineBucket({
 	bucket: 'avatars',

@@ -11,7 +11,7 @@ import {
 	directorySource,
 	directoryTarget,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const uploads = defineBackup({ name: 'uploads' });
 
@@ -355,7 +355,7 @@ import {
 	defineBackup,
 	directorySource,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const backups = bindBackup(defineBackup({ name: 'uploads' }), {
 	repositories: [
@@ -408,7 +408,7 @@ import {
 	defineBackup,
 	localRepository,
 	type RestoreTarget,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 import { generateIdentity, identityToRecipient } from 'age-encryption';
 
 let root: string;

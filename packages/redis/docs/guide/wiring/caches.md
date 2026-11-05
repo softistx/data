@@ -4,7 +4,7 @@
 right client and already writing under the deployment's prefix.
 
 ```ts
-import { openRedis, defineRedis } from '@nxgt/redis';
+import { openRedis, defineRedis } from '@softistx/redis';
 import * as caches from './caches';
 
 const redis = await openRedis(

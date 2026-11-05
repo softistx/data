@@ -2,13 +2,13 @@ import type {
 	AnyIndexDefinition,
 	SyncOptions,
 	SyncReport,
-} from '@nxgt/meilisearch';
+} from '@softistx/meilisearch';
 import type {
 	AnyCollectionDefinition,
 	CollectionsIn,
 	CollectionsOf,
 	DbName,
-} from '@nxgt/mongo';
+} from '@softistx/mongo';
 import type {
 	ReindexReport,
 	RunningSearchSync,
@@ -68,7 +68,7 @@ export type ByKey<S, T> = { readonly [K in keyof S]: T };
 /**
  * Every collection's sync, wired to the Mongo's collections — not started.
  *
- * `syncs` is each one as `@nxgt/mongo-meilisearch` builds it, so anything
+ * `syncs` is each one as `@softistx/mongo-meilisearch` builds it, so anything
  * createSearchSyncs does not wrap is still reachable under its key.
  */
 export interface SearchSyncs<S> {
@@ -79,7 +79,7 @@ export interface SearchSyncs<S> {
 	/**
 	 * Brings every index the Mongo wires in line with its definition — created
 	 * with its primary key, its settings updated where they differ — one
-	 * after another, and reports each under its key. `@nxgt/meilisearch`'s
+	 * after another, and reports each under its key. `@softistx/meilisearch`'s
 	 * `syncIndex`, per entry; the first that throws stops the rest. `dryRun`
 	 * shows every settings difference, but a primary-key mismatch throws even
 	 * then. A deployment step, run before `reindexAll` or `start`.

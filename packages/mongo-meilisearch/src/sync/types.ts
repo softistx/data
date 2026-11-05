@@ -3,7 +3,7 @@ import type {
 	DocumentOf as IndexDocumentOf,
 	IdOf as IndexIdOf,
 	TypedIndex,
-} from '@nxgt/meilisearch';
+} from '@softistx/meilisearch';
 import type {
 	AnyCollectionDefinition,
 	CloseReason,
@@ -11,7 +11,7 @@ import type {
 	ReadDocumentOf,
 	ResumeToken,
 	TypedCollection,
-} from '@nxgt/mongo';
+} from '@softistx/mongo';
 
 /**
  * What a document of the collection becomes in the index: a document, or

@@ -1,4 +1,4 @@
-import { openRedis } from '@nxgt/redis';
+import { openRedis } from '@softistx/redis';
 import { type AppRedis, config } from './redis';
 
 /** Queues a welcome mail; the tenant is the group, so a busy tenant waits its turn. */

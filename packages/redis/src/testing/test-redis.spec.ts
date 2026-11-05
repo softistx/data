@@ -8,7 +8,7 @@ import {
 	type TestRedis,
 } from './';
 
-// `@nxgt/redis/testing`, as a consumer's suite uses it. The binary is the one
+// `@softistx/redis/testing`, as a consumer's suite uses it. The binary is the one
 // `scripts/redis.ts` built before the specs: through `$REDIS_BIN`, or through
 // `downloadDir`, where the pinned version is already cached.
 

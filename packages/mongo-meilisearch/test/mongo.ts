@@ -3,7 +3,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
 
 /**
- * A copy of `@nxgt/mongo`'s `test/server.ts`: this package reaches no sibling's
+ * A copy of `@softistx/mongo`'s `test/server.ts`: this package reaches no sibling's
  * tests. Keep `MONGOD_VERSION` the same in both; CI keys its cache on both.
  *
  * The mongod the specs run against. Pinned, because the memory server's own

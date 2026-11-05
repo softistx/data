@@ -1,4 +1,4 @@
-# @nxgt/drizzle documentation
+# @softistx/drizzle documentation
 
 The [README](../README.md) is the short version: what the package is, and one
 example per area. These pages are the long one.
@@ -14,5 +14,5 @@ example per area. These pages are the long one.
 | [troubleshooting.md](troubleshooting.md) | you have an error message and want the fix |
 | [roadmap.md](roadmap.md) | you are wondering what is planned, shipped, or deliberately left out |
 
-Every example is TypeScript, imports from `@nxgt/drizzle` or
-`@nxgt/drizzle/pg`, and runs against PostgreSQL through any Drizzle driver.
+Every example is TypeScript, imports from `@softistx/drizzle` or
+`@softistx/drizzle/pg`, and runs against PostgreSQL through any Drizzle driver.

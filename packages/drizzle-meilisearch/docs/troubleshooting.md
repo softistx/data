@@ -33,12 +33,12 @@ afternoon.
 
 ```
 npm error Could not resolve dependency:
-npm error peer @nxgt/drizzle@"^0.4.1" from @nxgt/drizzle-meilisearch
+npm error peer @softistx/drizzle@"^0.4.1" from @softistx/drizzle-meilisearch
 ```
 
 **When:** `npm install`, before anything is downloaded.
 
-**Why:** this package is a bridge: `@nxgt/drizzle` and `@nxgt/meilisearch` are
+**Why:** this package is a bridge: `@softistx/drizzle` and `@softistx/meilisearch` are
 **required peers**, and their ranges are carets on 0.x versions, so each
 accepts one minor only. The repository and the index are built by those two
 packages and handed here, so they have to be the copies this version was built
@@ -48,7 +48,7 @@ terms.
 **Fix:**
 
 ```sh
-bun add @nxgt/drizzle @nxgt/meilisearch @nxgt/drizzle-meilisearch drizzle-orm@rc meilisearch typescript
+bun add @softistx/drizzle @softistx/meilisearch @softistx/drizzle-meilisearch drizzle-orm@rc meilisearch typescript
 ```
 
 Raise the siblings rather than install past the conflict: `--force` and
@@ -57,24 +57,24 @@ one of them builds are not the ones this package reads. `bun install` does not
 fail here at all — it warns (`warn: incorrect peer dependency`) and carries
 on, so read that warning as this error.
 
-### `error TS2307: Cannot find module '@nxgt/drizzle' or its corresponding type declarations.`
+### `error TS2307: Cannot find module '@softistx/drizzle' or its corresponding type declarations.`
 
 At run time the same tree gives
-`Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@nxgt/drizzle'` under
-Node, and `error: Cannot find module '@nxgt/drizzle'` under Bun.
+`Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@softistx/drizzle'` under
+Node, and `error: Cannot find module '@softistx/drizzle'` under Bun.
 
 **When:** the first build or the first import of your own code, typically
 under pnpm or npm with a strict `node_modules` layout.
 
 **Why:** a peer installed *for* this package is not a dependency of **yours**.
-It resolves under the bridge alone, so `@nxgt/drizzle-meilisearch` finds it and
-your own `import { createRepository } from '@nxgt/drizzle/pg'` does not.
+It resolves under the bridge alone, so `@softistx/drizzle-meilisearch` finds it and
+your own `import { createRepository } from '@softistx/drizzle/pg'` does not.
 
 **Fix:** install both siblings yourself — you call them to build the two
 arguments this package takes.
 
 ```sh
-bun add @nxgt/drizzle @nxgt/meilisearch
+bun add @softistx/drizzle @softistx/meilisearch
 ```
 
 ## Options
@@ -94,9 +94,9 @@ is not callable — usually an object destructured from a config, or an
 **Fix:**
 
 ```ts
-import { createRepository } from '@nxgt/drizzle/pg';
-import { createSearchSync } from '@nxgt/drizzle-meilisearch';
-import { bindIndex } from '@nxgt/meilisearch';
+import { createRepository } from '@softistx/drizzle/pg';
+import { createSearchSync } from '@softistx/drizzle-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
 
 const articles = createRepository(db, articlesTable);
 const articleIndex = bindIndex(meili, articleIndexDefinition);
@@ -116,7 +116,7 @@ and the `defineIndex` definition are refused by the types.
 
 **When:** calling `createSearchSync`.
 
-**Why:** `toIndexId` is **required here**, where `@nxgt/mongo-meilisearch`
+**Why:** `toIndexId` is **required here**, where `@softistx/mongo-meilisearch`
 defaults it to `String`. There, the id is `_id` on every document. Here,
 Drizzle 1.0's column types do not carry `.primaryKey()`, so neither the table
 nor the repository can say at the type level which column the id is in —
@@ -277,7 +277,7 @@ the `cause`.
 **Why:** `FAILED` is the code that means "anything else". The reason after the
 colon is the original error's own message, so read the `cause` rather than the
 sentence: it is the driver's error, or `SearchIndexError` from
-`@nxgt/meilisearch` carrying the failed task.
+`@softistx/meilisearch` carrying the failed task.
 
 **Fix:** keep the transform total — catch what you can, and return `null` for a
 row you cannot index:
@@ -303,9 +303,9 @@ no id on it. Pass the row the repository's `delete` gave back, whole.
 **When:** the first write of a sync is a **delete** — `removeRow`, `remove` or
 `removeMany` with `{ wait: true }`, on an index nothing has created yet.
 Meilisearch's own sentence, ``Index `articles` not found.``, is on
-`error.cause.cause.message`, not in the message: `@nxgt/meilisearch` keeps
+`error.cause.cause.message`, not in the message: `@softistx/meilisearch` keeps
 the server's text out of it, since a sentence about a filter or an id quotes
-it. Before `@nxgt/meilisearch` 0.4.1 the line ended with
+it. Before `@softistx/meilisearch` 0.4.1 the line ended with
 `Task 0 (documentDeletion) … failed: ` and that sentence.
 
 **Why:** Meilisearch creates an index on a write of documents, but **not** on
@@ -354,7 +354,7 @@ should not hold its response open while Meilisearch applies the task.
 **When:** `reindexAll({ pageSize: 1000 })` on a large table — the run is slower
 than the number suggests, and the report is still correct.
 
-**Why:** the pages come from the repository, and `@nxgt/drizzle` silently
+**Why:** the pages come from the repository, and `@softistx/drizzle` silently
 lowers a `limit` above its `maxPageSize` — `100` by default — to that
 maximum. Nothing is thrown here or there; the page is simply smaller than
 asked.
@@ -362,7 +362,7 @@ asked.
 **Fix:** raise it on the repository, which is what owns the cap:
 
 ```ts
-import { createRepository } from '@nxgt/drizzle/pg';
+import { createRepository } from '@softistx/drizzle/pg';
 
 const articles = createRepository(db, articlesTable, { maxPageSize: 1000 });
 ```

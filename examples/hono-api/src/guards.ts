@@ -1,8 +1,8 @@
-import type { LimitResult } from '@nxgt/redis';
+import type { LimitResult } from '@softistx/redis';
 
 /**
- * The HTTP side of `@nxgt/redis`, shared by every module that guards a
- * route: `@nxgt/redis` answers in milliseconds, and HTTP asks for
+ * The HTTP side of `@softistx/redis`, shared by every module that guards a
+ * route: `@softistx/redis` answers in milliseconds, and HTTP asks for
  * seconds.
  */
 

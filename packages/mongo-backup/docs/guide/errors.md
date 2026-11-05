@@ -1,11 +1,11 @@
 # Errors
 
-This page lists everything `@nxgt/mongo-backup` throws — `MongoBackupError`
+This page lists everything `@softistx/mongo-backup` throws — `MongoBackupError`
 and its eight codes, and the bare `TypeError`s — with every message, and a
 handler for a scheduled job.
 
 ```ts
-import { MongoBackupError, mongoBackups } from '@nxgt/mongo-backup';
+import { MongoBackupError, mongoBackups } from '@softistx/mongo-backup';
 
 const backups = mongoBackups({ db, repository: '/mnt/backups', keyFile: '/etc/backup/shop.key' });
 try {
@@ -46,9 +46,9 @@ class MongoBackupError extends Error {
 - **`cause` is the server's error**, when there is one — for
   `SNAPSHOT_TOO_OLD` and `HISTORY_LOST` — and the file system's `ENOENT`
   for a missing key file.
-- **It passes through `@nxgt/backup` as it is**: `create` and `restore`
+- **It passes through `@softistx/backup` as it is**: `create` and `restore`
   reject with it, never wrapped. Check `instanceof MongoBackupError`
-  before `code` — `@nxgt/backup`'s `BackupError` has a `code` too, and so
+  before `code` — `@softistx/backup`'s `BackupError` has a `code` too, and so
   does Node's `ENOENT`.
 
 ## The codes
@@ -69,7 +69,7 @@ tried again on the next call, so fixing the file needs no restart —
 | `mongoBackups on "shop": the key file is not one keygen wrote` | it holds no age identity, no Ed25519 private key, or one that does not parse — an identity with a bad checksum, or a private key that is not Ed25519, among them. No `cause`: the parsers' own errors quote the key |
 
 ```ts
-import { MongoBackupError } from '@nxgt/mongo-backup';
+import { MongoBackupError } from '@softistx/mongo-backup';
 
 try {
 	await backups.run();
@@ -101,7 +101,7 @@ Search for the part after the colon: every message on this page, and on
 [troubleshooting](../troubleshooting.md), is quoted with its direct prefix.
 A partial `restore` throws `restoreCollections:`'s messages under its own
 prefix at once, so those have no `cause`. An error
-from the driver or from `@nxgt/backup` is not renamed. `restoreCollections` called directly does the same for the `mongoTarget:`
+from the driver or from `@softistx/backup` is not renamed. `restoreCollections` called directly does the same for the `mongoTarget:`
 refusals of the restore it runs into its scratch database: they read
 `restoreCollections: …`, the original as `cause`.
 
@@ -217,7 +217,7 @@ message names the call and the backup — `name`, or the database's name;
 | `drill on "shop": the repository holds no backup yet` | `drill`, before the first `run` |
 | `restore on "shop": no backup was made at or before that time` | `restore` with an `at` date older than every backup the repository holds |
 
-An `at` id the repository does not hold is `@nxgt/backup`'s `BackupError`
+An `at` id the repository does not hold is `@softistx/backup`'s `BackupError`
 `NOT_FOUND`, not this one.
 
 A name in the list `restoreCollections` was given as `collections` is not
@@ -234,7 +234,7 @@ restoreCollections: a collection named in collections is not in the backup
 `restoreCollections`, and throws the same, naming its own call:
 `restore on "shop": a collection named in collections is not in the backup`.
 
-`@nxgt/backup`'s `BackupError` has a `NOT_FOUND` too — a backup id that is
+`@softistx/backup`'s `BackupError` has a `NOT_FOUND` too — a backup id that is
 not there: check `instanceof` before `code`.
 
 ## The bare `TypeError`s
@@ -291,7 +291,7 @@ and before anything reaches `db`.
 | `restoreCollections: as gives two collections one name` | `as` gives two collections or views the same name |
 | `restoreCollections: as names a collection not restored` | a key of an `as` map names no collection or view restored — a typo, or a view when `documents` is given; checked once the backup has been rebuilt |
 
-`mongoBackups` checks what `@nxgt/backup` would refuse — the name, the
+`mongoBackups` checks what `@softistx/backup` would refuse — the name, the
 repositories, `tmpDir` — when it is called, so none of `defineBackup`'s or
 `bindBackup`'s `TypeError`s reaches you from a later call.
 
@@ -302,7 +302,7 @@ repositories, `tmpDir` — when it is called, so none of `defineBackup`'s or
   reject `create` or `restore` unchanged, as the driver threw them. **Their
   messages may quote collection names, index keys and values**: redact them
   before they reach a shared log, or log `error.code` and `error.name` only.
-- **`@nxgt/backup`'s** — `NOT_FOUND`, `INTEGRITY`, `DECRYPT`, `LOCKED`,
+- **`@softistx/backup`'s** — `NOT_FOUND`, `INTEGRITY`, `DECRYPT`, `LOCKED`,
   `PARTIAL`, … — are its own `BackupError`, documented with it:
   [errors](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/errors.md).
 
@@ -313,8 +313,8 @@ run that met another on the repository's lock, make a full backup when the
 chain cannot go on, and alert on everything else.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
-import { MongoBackupError, mongoBackups, mongoSource } from '@nxgt/mongo-backup';
+import { BackupError } from '@softistx/backup';
+import { MongoBackupError, mongoBackups, mongoSource } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -359,8 +359,8 @@ that makes its own incrementals: start a new chain when the chain cannot go
 on, and alert on everything else.
 
 ```ts
-import { BackupError, bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { MongoBackupError, mongoSource } from '@nxgt/mongo-backup';
+import { BackupError, bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { MongoBackupError, mongoSource } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);

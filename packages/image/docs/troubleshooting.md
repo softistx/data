@@ -16,7 +16,7 @@ Any other error is not this package's: it is rethrown untouched (see
 [Errors that are not an `ImageError`](#errors-that-are-not-an-imageerror)).
 
 - **Install and runtime**
-  - [`@nxgt/image needs Bun 1.4.1 or later, where Bun.Image exists`](#nxgtimage-needs-bun-141-or-later-where-bunimage-exists)
+  - [`@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists`](#nxgtimage-needs-bun-141-or-later-where-bunimage-exists)
   - [`this machine cannot decode HEIC (Linux cannot)`](#this-machine-cannot-decode-heic-linux-cannot)
   - [`this machine cannot decode <format>`](#this-machine-cannot-decode-format)
   - [Memory grows under large images](#memory-grows-under-large-images)
@@ -39,7 +39,7 @@ Any other error is not this package's: it is rethrown untouched (see
   - [`a crop is { x, y, size }, three whole numbers of 0 or more`](#a-crop-is--x-y-size--three-whole-numbers-of-0-or-more)
   - [`a <size>px crop at (<x>, <y>) does not fit the <w>x<h> image`](#a-sizepx-crop-at-x-y-does-not-fit-the-wxh-image)
   - [`a <w>x<h> region at (<x>, <y>) does not fit a <w>x<h> image`](#a-wxh-region-at-x-y-does-not-fit-a-wxh-image)
-- **Storage (`@nxgt/image/s3`)**
+- **Storage (`@softistx/image/s3`)**
   - [`<call>: size <n> is not one of the set's sizes (<sizes>)`](#call-size-n-is-not-one-of-the-sets-sizes-sizes)
   - [An S3 error from `replace`](#an-s3-error-from-replace)
   - [`remove` throws `NoSuchKey`, or the bytes stay after `remove`](#remove-throws-nosuchkey-or-the-bytes-stay-after-remove)
@@ -49,7 +49,7 @@ Any other error is not this package's: it is rethrown untouched (see
 
 ## Install and runtime
 
-### `@nxgt/image needs Bun 1.4.1 or later, where Bun.Image exists`
+### `@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists`
 
 `TypeError`, thrown by `defineImageSet` before it reads any option.
 
@@ -91,7 +91,7 @@ before it uploads it:
 And tell the user, rather than a generic failure, when it still arrives:
 
 ```ts
-import { ImageError } from '@nxgt/image';
+import { ImageError } from '@softistx/image';
 
 try {
 	await avatars.process(await request.blob());
@@ -149,7 +149,7 @@ waiting call holds its bytes (up to `maxBytes`), so cap uploads before
 their turn, in order:
 
 ```ts
-import { defineImageSet } from '@nxgt/image';
+import { defineImageSet } from '@softistx/image';
 
 const avatars = defineImageSet({
 	maxPixels: 16_000_000, // a 16 MP photo is enough for a 256 px avatar
@@ -456,7 +456,7 @@ image's size and format, and the crop given.
 
 ### `<call>: size <n> is not one of the set's sizes (<sizes>)`
 
-`RangeError`, from `@nxgt/image/s3`, for example
+`RangeError`, from `@softistx/image/s3`, for example
 `presignGet: size 128 is not one of the set's sizes (256, 64)`. `<call>` is
 `presignGet`, `bytes` or `keyFor` for a caller; `replace` and `remove` use the
 same text internally.
@@ -470,9 +470,9 @@ point at nothing.
 **Fix:** read the sizes off the set rather than writing numbers twice:
 
 ```ts
-import { defineImageSet } from '@nxgt/image';
-import { bindImageStore } from '@nxgt/image/s3';
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { defineImageSet } from '@softistx/image';
+import { bindImageStore } from '@softistx/image/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 const avatarBucket = defineBucket({
 	bucket: 'avatars',
@@ -501,16 +501,16 @@ Refusals of the upload (`TOO_LARGE`, `UNSUPPORTED_TYPE`, ...) happen in
 **When:** a put to the bucket fails inside `replace`: a bad credential, a
 network error, a missing bucket, a refused write (a bucket that does not accept
 `image/webp`, or whose `maxSize` is under the largest variant) — or, since
-`@nxgt/s3` 0.6.0, a `TIMEOUT`: the bucket's `timeoutMs` bounds each variant's
+`@softistx/s3` 0.6.0, a `TIMEOUT`: the bucket's `timeoutMs` bounds each variant's
 put, so a default sized for reads can cut an upload (`replace` takes no
 per-call timeout).
 **Why:** the store does not wrap the service's errors. Every put is awaited,
 then a best-effort delete removes the keys whose put succeeded (never the
-refused one), and the first error is rethrown **unchanged**, so `@nxgt/s3`'s
+refused one), and the first error is rethrown **unchanged**, so `@softistx/s3`'s
 own handling and messages apply. A put that failed after sending (a network
 error) may still land on the server after the cleanup.
 **Fix:** for a `TIMEOUT`, raise the bucket's `timeoutMs` default. Otherwise
-read the cause in [`@nxgt/s3`'s troubleshooting](https://github.com/softistx/nxgt-data/blob/develop/packages/s3/docs/troubleshooting.md)
+read the cause in [`@softistx/s3`'s troubleshooting](https://github.com/softistx/nxgt-data/blob/develop/packages/s3/docs/troubleshooting.md)
 and use a fresh id per upload, so that the cleanup never deletes an image that
 is in use:
 

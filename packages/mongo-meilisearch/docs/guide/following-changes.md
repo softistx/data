@@ -4,9 +4,9 @@
 the last run stopped, and gives back the running sync.
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { getCollection, type ReadDocumentOf } from '@nxgt/mongo';
-import { createSearchSync } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { getCollection, type ReadDocumentOf } from '@softistx/mongo';
+import { createSearchSync } from '@softistx/mongo-meilisearch';
 import { db, meili } from './clients';            // a driver Db, an SDK client
 import { articles, articleIndex } from './search';
 
@@ -100,7 +100,7 @@ Both are on the error too, read from the lease document, so a caller waits
 for that moment instead of guessing:
 
 ```ts
-import { SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { SearchSyncError } from '@softistx/mongo-meilisearch';
 
 try {
 	await articleSearch.start();
@@ -194,7 +194,7 @@ having removed nothing unless the lease went while the removal itself ran. The
 pages already sent stay in the index.
 
 ```ts
-import { SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { SearchSyncError } from '@softistx/mongo-meilisearch';
 
 try {
 	await articleSearch.reindex();
@@ -226,7 +226,7 @@ longer than it covers cannot resume from its recorded point. By default
 decision back:
 
 ```ts
-import { type RunningSearchSync, SearchSyncError } from '@nxgt/mongo-meilisearch';
+import { type RunningSearchSync, SearchSyncError } from '@softistx/mongo-meilisearch';
 
 const articleSearch = createSearchSync({
 	collection,
@@ -276,7 +276,7 @@ running.closed.then(
 
 | `code` | When |
 | --- | --- |
-| `HISTORY_LOST` | `start` with `onHistoryLost: 'fail'`, and the recorded point is older than the server's history. `cause` is `@nxgt/mongo`'s `DataError`, `serverCode` 286 or 280 |
+| `HISTORY_LOST` | `start` with `onHistoryLost: 'fail'`, and the recorded point is older than the server's history. `cause` is `@softistx/mongo`'s `DataError`, `serverCode` 286 or 280 |
 | `ID_MISMATCH` | the transform gave a document whose primary key is not its index id |
 | `NOT_A_DOCUMENT` | the transform gave back something that is neither a document nor `null` — a string, a number, an array. The message says its shape, never its value |
 | `RUNNING` | the name is taken: a second `start()`, or a `reindex()`, while this sync is already following in this process — or another process, or another `createSearchSync` of the same name in this one, holds its lease |
@@ -333,7 +333,7 @@ interface SearchSyncErrorOptions {
 }
 ```
 
-`CloseReason` is `@nxgt/mongo`'s; its third value, `'failed'`, never occurs
+`CloseReason` is `@softistx/mongo`'s; its third value, `'failed'`, never occurs
 here — a failure rejects instead.
 
 ## Next

@@ -1,6 +1,6 @@
 # Roadmap
 
-Where `@nxgt/mongo-backup` is going. A direction, not a commitment: the
+Where `@softistx/mongo-backup` is going. A direction, not a commitment: the
 version an item shipped in is the only number on this page.
 
 ## Later
@@ -47,7 +47,7 @@ version an item shipped in is the only number on this page.
   or others, into the same database or another; each whole, or only the
   documents a filter takes (by `_id` or any query), merged into what is
   there with `existing: 'replace' | 'keep'`.
-- **MongoDB as a source and a target for `@nxgt/backup`** — 0.1.0, the first
+- **MongoDB as a source and a target for `@softistx/backup`** — 0.1.0, the first
   release: a full backup of every collection read at one cluster time, with
   each collection's options and indexes, its documents as BSON with no
   number changing kind, views with their pipeline, and GridFS buckets;

@@ -1,5 +1,5 @@
-import { openMongo } from '@nxgt/mongo';
-import { openRedis } from '@nxgt/redis';
+import { openMongo } from '@softistx/mongo';
+import { openRedis } from '@softistx/redis';
 import { serve } from 'bun';
 import { buildApp } from './app';
 import { config } from './db';

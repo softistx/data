@@ -17,7 +17,7 @@ export type AnyRow = Record<string, unknown>;
  * It holds **data only**. The operations are plain functions that take it as
  * their first argument, in `filters.ts`, `stamp-writes.ts` and `operations/` —
  * a context of closures would only be the factory this package split up, one
- * size down. `@nxgt/mongo`'s `collection/context.ts` is the same seam.
+ * size down. `@softistx/mongo`'s `collection/context.ts` is the same seam.
  *
  * `with()` builds another one through `rebound`, cheaply: the same repository
  * on a different database.

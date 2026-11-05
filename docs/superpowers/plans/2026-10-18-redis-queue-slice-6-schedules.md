@@ -155,7 +155,7 @@
 - Create: `worker/sync.ts`. On the first `work()` of a queue in a process, SYNC runs once before the first claim. Memoise it per (client, queue storage name). Computing the definition's `next` values happens here, with `now` from the client's clock. That is fine: SYNC keeps stored scores when nothing changed, and a skew only shifts a first occurrence.
 - Modify: the spec, "The worker" › Schedules, with the due list in the claim reply and the 20 cap, and "Scripts" FIRE and SYNC with the ownership rules.
 - Test: `worker/schedules.spec.ts`.
-- Changeset: `.changeset/redis-queue-schedules.md`, `'@nxgt/redis': minor`.
+- Changeset: `.changeset/redis-queue-schedules.md`, `'@softistx/redis': minor`.
 
 - [ ] **Step 1: Write the failing tests.**
   - An `every: '1s'` runtime schedule fires about every second on one worker. Assert the occurrence ids `schedule:<id>:<ms>` lie on the grid.

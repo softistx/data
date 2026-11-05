@@ -5,7 +5,7 @@ keeps to itself, and `redis.ping` says whether the Redis instances it wires are
 answering.
 
 ```ts
-import { openRedis, defineRedis } from '@nxgt/redis';
+import { openRedis, defineRedis } from '@softistx/redis';
 import * as caches from './caches';
 
 const redis = await openRedis(
@@ -54,7 +54,7 @@ The lock is given back when the work returns, including when it throws.
 ## What it throws
 
 ```ts
-import { RedisError } from '@nxgt/redis';
+import { RedisError } from '@softistx/redis';
 
 try {
 	await redis.lock('invoices:nightly', sendInvoices, { ttl: 60_000 });

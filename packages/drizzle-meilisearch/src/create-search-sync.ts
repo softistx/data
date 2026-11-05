@@ -1,5 +1,5 @@
-import type { Row } from '@nxgt/drizzle/pg';
-import type { AnyIndexDefinition, IdOf } from '@nxgt/meilisearch';
+import type { Row } from '@softistx/drizzle/pg';
+import type { AnyIndexDefinition, IdOf } from '@softistx/meilisearch';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { createContext } from './context';
 import { reindex } from './reindex';

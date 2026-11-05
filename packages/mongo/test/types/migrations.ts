@@ -1,4 +1,4 @@
-// What `@nxgt/mongo/migrations` accepts, checked by `tsc` and never run.
+// What `@softistx/mongo/migrations` accepts, checked by `tsc` and never run.
 
 import type { ClientSession, Db, MongoClient } from 'mongodb';
 import {

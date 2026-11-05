@@ -1,4 +1,4 @@
-import { defineMongo, type MongoOf } from '@nxgt/mongo';
+import { defineMongo, type MongoOf } from '@softistx/mongo';
 import * as collections from './collections';
 import { env } from './env';
 

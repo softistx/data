@@ -6,7 +6,7 @@ indexes are keyed on. `defineCollection` is where that schema and the
 behaviours around it are written down.
 
 ```ts
-import { defineCollection, id, objectId } from '@nxgt/mongo';
+import { defineCollection, id, objectId } from '@softistx/mongo';
 import { z } from 'zod';
 
 export const users = defineCollection({
@@ -49,7 +49,7 @@ The schema is the one source of truth: `z.output` is what a read gives back,
 is optional to write and always there once read.
 
 ```ts
-import type { DocumentOf, ReadDocumentOf } from '@nxgt/mongo';
+import type { DocumentOf, ReadDocumentOf } from '@softistx/mongo';
 
 type User = DocumentOf<typeof users>;        // as stored
 type ReadUser = ReadDocumentOf<typeof users>; // the same, plus the computed `id`
@@ -69,7 +69,7 @@ The single-field builders are there for a field with **no** behaviour
 attached — a date that nothing touches, a counter nothing raises:
 
 ```ts
-import { actorFieldOf, deletedAtField, timestampField, versionField } from '@nxgt/mongo';
+import { actorFieldOf, deletedAtField, timestampField, versionField } from '@softistx/mongo';
 
 schema: z.object({
 	_id: id(),
@@ -181,7 +181,7 @@ defineCollection({
 schema rather than writing a validator the server would refuse.
 
 ```ts
-import { toMongoJsonSchema } from '@nxgt/mongo';
+import { toMongoJsonSchema } from '@softistx/mongo';
 
 const jsonSchema = toMongoJsonSchema(users.schema);
 ```
@@ -230,7 +230,7 @@ list anyone keeps up to date. Importing the module that defines a collection
 is what puts it in.
 
 ```ts
-import { registeredCollections } from '@nxgt/mongo';
+import { registeredCollections } from '@softistx/mongo';
 
 registeredCollections().map((definition) => definition.name);
 ```

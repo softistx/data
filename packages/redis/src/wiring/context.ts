@@ -16,8 +16,8 @@ export type Wired<D> = readonly [key: string, definition: D];
 /**
  * One Redis instance, resolved once.
  *
- * **Data only**, like `@nxgt/mongo`'s collection context and
- * `@nxgt/drizzle`'s repository context: every operation is a plain function
+ * **Data only**, like `@softistx/mongo`'s collection context and
+ * `@softistx/drizzle`'s repository context: every operation is a plain function
  * taking it as its first argument. A context that also returned the
  * functions closed over it would be the factory this package split up, one
  * size down.
@@ -44,7 +44,7 @@ export interface InstanceContext {
  *
  * There is no derived redis here — Redis has no actor and no session — so
  * there is one context per redis and `close()` always belongs to it. That is
- * the one place this Redis is simpler than `@nxgt/mongo`'s wiring, which needs a
+ * the one place this Redis is simpler than `@softistx/mongo`'s wiring, which needs a
  * `root` flag to tell the closable redis from the derived ones.
  */
 export interface WiringContext {

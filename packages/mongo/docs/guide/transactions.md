@@ -5,7 +5,7 @@ several writes must stand or fall together, and optimistic locking, when two
 writers race on one document.
 
 ```ts
-import { getCollection, withTransaction } from '@nxgt/mongo';
+import { getCollection, withTransaction } from '@softistx/mongo';
 import { teams, users } from './collections';
 
 const teamsCollection = getCollection(db, teams);
@@ -179,7 +179,7 @@ Give the version you read, under the version field's own name, and the update
 only applies while the document is still at it:
 
 ```ts
-import { OptimisticLockError } from '@nxgt/mongo';
+import { OptimisticLockError } from '@softistx/mongo';
 
 const user = await usersCollection.getById(id);
 try {

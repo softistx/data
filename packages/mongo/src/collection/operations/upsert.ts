@@ -228,7 +228,7 @@ export async function upsert(
 		throw new DataError(
 			`upsert on "${ctx.name}" was answered with no document, although ` +
 				'MongoDB answers an upsert with the document it matched or ' +
-				'inserted. Nothing was stored. This is a bug in @nxgt/mongo or ' +
+				'inserted. Nothing was stored. This is a bug in @softistx/mongo or ' +
 				'something rewriting replies between the process and the server: ' +
 				'report it at https://github.com/softistx/nxgt-data/issues',
 			{ collection: ctx.name },

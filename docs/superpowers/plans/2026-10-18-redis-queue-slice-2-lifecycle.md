@@ -171,7 +171,7 @@
 ### Task 7: Exports, docs, changeset
 
 **Files:**
-- Modify: `packages/redis/src/index.ts` (export `WorkerEvents`, `ResultOf`, `Handler` and any new public type), `.changeset/` (new file, `'@nxgt/redis': minor`), `packages/redis/test/declarations/queue.ts` (a queue with `result`)
+- Modify: `packages/redis/src/index.ts` (export `WorkerEvents`, `ResultOf`, `Handler` and any new public type), `.changeset/` (new file, `'@softistx/redis': minor`), `packages/redis/test/declarations/queue.ts` (a queue with `result`)
 - Docs (controller dispatches the documentation agents): README Queue section, `docs/guide/queues.md` (results and `finished`, cancel, timeout, the signal, progress, events, idle, close with grace), troubleshooting entries for the new `QueueError` codes and `TypeError`s, roadmap Now entry updated.
 
 - [ ] **Step 1: Export and add the declaration case.**

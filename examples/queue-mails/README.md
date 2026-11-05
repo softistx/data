@@ -1,6 +1,6 @@
 # queue-mails (example)
 
-A SaaS sends its tenants' mails through [`@nxgt/redis`](../../packages/redis)'s
+A SaaS sends its tenants' mails through [`@softistx/redis`](../../packages/redis)'s
 queues, with a producer and a worker as separate entry points. It is not
 published. Its guide is [Queues](../../packages/redis/docs/guide/queues.md).
 

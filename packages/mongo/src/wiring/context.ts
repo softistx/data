@@ -15,7 +15,7 @@ export type Wired = readonly [key: string, definition: AnyCollectionDefinition];
 /** A bucket as the Mongo holds it, the same way. */
 export type WiredBucket = readonly [key: string, definition: BucketDefinition];
 
-/** One database of a mongo, resolved once: data, like `@nxgt/mongo`'s own context. */
+/** One database of a mongo, resolved once: data, like `@softistx/mongo`'s own context. */
 export interface DatabaseContext {
 	/** The name the config gave it, which is the key on `mongo.databases`. */
 	readonly name: string;

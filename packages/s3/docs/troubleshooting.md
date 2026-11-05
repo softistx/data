@@ -87,7 +87,7 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
 
 ### `Cannot find package 'bun'`
 
-**When:** importing `@nxgt/s3` under Node — the full line names the file it
+**When:** importing `@softistx/s3` under Node — the full line names the file it
 was imported from.
 **Why:** the client is Bun's own `S3Client`, which is why there is no AWS SDK
 to install and why this package does not run on Node. Measured on Node 22.
@@ -99,7 +99,7 @@ bun run ./src/index.ts   # Bun 1.4 or later
 
 ### `Cannot find module 'bun' or its corresponding type declarations.`
 
-**When:** typechecking, on the first file that imports `@nxgt/s3`.
+**When:** typechecking, on the first file that imports `@softistx/s3`.
 **Why:** the shipped declarations import `S3Client`, `S3File` and `S3Options`
 from `bun`, so your project needs Bun's types. They are not a dependency of
 this package.
@@ -182,7 +182,7 @@ let every other error through. A refusal of the caller's input (`TOO_LARGE`,
 `WRONG_TYPE`, …) and a per-request code such as `NoSuchKey` are `false`.
 
 ```ts
-import { isBucketUnavailable } from '@nxgt/s3';
+import { isBucketUnavailable } from '@softistx/s3';
 
 try {
 	await avatars.put(key, body);
@@ -208,7 +208,7 @@ are ignored, nothing else is.
 **Fix:**
 
 ```ts
-import { S3Error } from '@nxgt/s3';
+import { S3Error } from '@softistx/s3';
 
 try {
 	await avatars.put({ userId }, body, { type: file.type });
@@ -286,7 +286,7 @@ them, so one `catch` covers every refusal of a `put`.
 call:
 
 ```ts
-import { S3Error, type PutOptions } from '@nxgt/s3';
+import { S3Error, type PutOptions } from '@softistx/s3';
 
 // the classes this application allows, proved against the option's type
 const CLASSES = ['STANDARD', 'STANDARD_IA'] as const satisfies readonly NonNullable<
@@ -556,7 +556,7 @@ it is refused rather than guessed.
 
 ## Testing
 
-Errors of `@nxgt/s3/testing`; see the [testing guide](guide/testing.md).
+Errors of `@softistx/s3/testing`; see the [testing guide](guide/testing.md).
 
 ### `WEED_BIN is /nowhere/weed, which does not exist`
 
@@ -591,7 +591,7 @@ WEED_BIN=/usr/local/bin/weed bun test
 ### `SeaweedFS 4.47 linux_amd64.tar.gz has SHA-256 …, expected …: refusing to run it.`
 
 **When:** the first run, downloading SeaweedFS.
-**Why:** the archive is not the one this version of `@nxgt/s3` pins. A proxy
+**Why:** the archive is not the one this version of `@softistx/s3` pins. A proxy
 that rewrites downloads, a truncated transfer, or a release asset replaced
 upstream all end here. Nothing was unpacked or cached.
 **Fix:** retry on a clean connection; behind a proxy that serves its own
@@ -640,7 +640,7 @@ longer than 90 s; stop other test servers, and give `beforeAll` a timeout of
 ### `reset (list) on "avatars": the test S3 server gave no answer in 3000ms; it is stuck`
 
 **When:** `reset(bucket, { timeoutMs })` or `createBucket(name, { timeoutMs })`
-from `@nxgt/s3/testing`. The error is an `S3Error` coded `TIMEOUT`. The
+from `@softistx/s3/testing`. The error is an `S3Error` coded `TIMEOUT`. The
 message starts with the call that was waiting: `reset (list)`, `reset
 (delete)` or `createBucket`; `createBucket` can also end with `did not take a
 write in <n>ms. Its log, <path>, says:` followed by the server's log.

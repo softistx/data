@@ -1,4 +1,4 @@
-# @nxgt/drizzle
+# @softistx/drizzle
 
 ## 0.7.0
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { defineMongo, openMongo } from '@nxgt/mongo';
-import { defineBucket } from '@nxgt/mongo/gridfs';
+import { defineMongo, openMongo } from '@softistx/mongo';
+import { defineBucket } from '@softistx/mongo/gridfs';
 import {
 	type Article,
 	articles,

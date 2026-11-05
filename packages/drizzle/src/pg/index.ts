@@ -1,5 +1,5 @@
 // PostgreSQL. The errors, the cursor and the page shapes come from
-// `@nxgt/drizzle` itself.
+// `@softistx/drizzle` itself.
 
 export {
 	actors,

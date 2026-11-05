@@ -1,6 +1,6 @@
 # Roadmap
 
-Where `@nxgt/image` is going. A direction, not a commitment: the version an
+Where `@softistx/image` is going. A direction, not a commitment: the version an
 item shipped in is the only number on this page.
 
 ## Now
@@ -28,7 +28,7 @@ _Nothing queued._
 ## Not planned
 
 - **A third-party image library (sharp)** — the package runs on Bun's own
-  `Bun.Image` and has no required dependency (`@nxgt/s3` is an optional peer).
+  `Bun.Image` and has no required dependency (`@softistx/s3` is an optional peer).
   That is the point of it, and a feature Bun lacks waits for Bun, as the
   entries under Later do.
 - **Public URLs** — a stored image is never public: no `acl` is ever passed,
@@ -45,12 +45,12 @@ _Nothing queued._
   with its GPS, and the ICC profile) is stripped; `concurrency` bounds how
   many uploads decode at once, and is not a hard memory ceiling. Every refusal is an `ImageError`
   with a `code` to switch on — 0.1.0.
-- **Storing the variants in a bucket** — `@nxgt/image/s3` `bindImageStore`
-  gives `replace`, `remove`, `presignGet` and `bytes` over a `@nxgt/s3`
+- **Storing the variants in a bucket** — `@softistx/image/s3` `bindImageStore`
+  gives `replace`, `remove`, `presignGet` and `bytes` over a `@softistx/s3`
   bucket. `replace` returns a `version` that changes with the content, a
   refused upload writes nothing, and objects are never public — 0.1.0.
 - **Upload route helpers** — `cropFromQuery` reads an optional crop from
-  `?x=&y=&size=`, and `@nxgt/image/s3` `uploadImage` turns an `image/*` request
+  `?x=&y=&size=`, and `@softistx/image/s3` `uploadImage` turns an `image/*` request
   into a stored image under a fresh id, returning `{ id, version, variants }`.
 
 Everything released is in [`CHANGELOG.md`](https://github.com/softistx/nxgt-data/blob/develop/packages/image/CHANGELOG.md) — it is not in

@@ -4,7 +4,7 @@ Reads the collection definitions a glob matches, for a **script** that has no
 Mongo to work from — a sync, a migration, a one-off run from the repository.
 
 ```ts
-import { connectMongo, discoverCollections, syncCollections } from '@nxgt/mongo';
+import { connectMongo, discoverCollections, syncCollections } from '@softistx/mongo';
 
 const mongo = await connectMongo(process.env.MONGO_URI!);
 const definitions = await discoverCollections({ glob: 'src/**/*.model.ts' });
@@ -12,7 +12,7 @@ await syncCollections(mongo.db, definitions);
 await mongo.close();
 ```
 
-It gives `@nxgt/mongo`'s `AnyCollectionDefinition[]`, sorted by path and with
+It gives `@softistx/mongo`'s `AnyCollectionDefinition[]`, sorted by path and with
 each definition appearing once.
 
 ## It is for scripts, and for nothing else

@@ -1,7 +1,7 @@
 import { createPublicKey } from 'node:crypto';
 import { open, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { generateSigningKeys } from '@nxgt/backup';
+import { generateSigningKeys } from '@softistx/backup';
 import { generateIdentity, identityToRecipient } from 'age-encryption';
 import { MongoBackupError } from '../errors';
 
@@ -18,7 +18,7 @@ export interface BackupKeys {
 }
 
 const HEADER =
-	'# @nxgt/mongo-backup key file: an age identity, then an Ed25519 signing key.\n' +
+	'# @softistx/mongo-backup key file: an age identity, then an Ed25519 signing key.\n' +
 	'# Keep it secret, and keep a copy away from the backups: without it they are noise.\n';
 
 const IDENTITY = /^AGE-SECRET-KEY-1[0-9A-Z]+$/m;

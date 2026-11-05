@@ -46,7 +46,7 @@ export interface StoredObject {
 
 /**
  * One page of a listing. The same shape as the `CursorPage` of
- * `@nxgt/drizzle` and `@nxgt/mongo`, so a caller pages the same way here —
+ * `@softistx/drizzle` and `@softistx/mongo`, so a caller pages the same way here —
  * S3's `continuationToken` is what `nextCursor` carries.
  */
 export interface ObjectPage {

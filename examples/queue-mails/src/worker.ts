@@ -1,4 +1,4 @@
-import { type JobContext, openRedis } from '@nxgt/redis';
+import { type JobContext, openRedis } from '@softistx/redis';
 import type { mailSchema } from './mails';
 import { type AppRedis, config } from './redis';
 

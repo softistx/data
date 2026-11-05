@@ -5,9 +5,9 @@ the transform, and then out of the index everything the collection no longer
 gives it.
 
 ```ts
-import { bindIndex } from '@nxgt/meilisearch';
-import { getCollection } from '@nxgt/mongo';
-import { createSearchSync } from '@nxgt/mongo-meilisearch';
+import { bindIndex } from '@softistx/meilisearch';
+import { getCollection } from '@softistx/mongo';
+import { createSearchSync } from '@softistx/mongo-meilisearch';
 import { db, meili } from './clients';            // a driver Db, an SDK client
 import { articles, articleIndex } from './search';
 

@@ -11,8 +11,8 @@ that is not in the schema, an option a collection does not have — is a
 refusals are a `WiringError` — a `TypeError` with a `code` — and have a
 [part of their own](#wiring) at the end.
 
-The classes are exported from `@nxgt/mongo`, and the same classes again from
-`@nxgt/mongo/gridfs`, so `instanceof` holds across both.
+The classes are exported from `@softistx/mongo`, and the same classes again from
+`@softistx/mongo/gridfs`, so `instanceof` holds across both.
 
 - **Install and types**
   - [`Cannot find module 'mongodb' or its corresponding type declarations.`](#cannot-find-module-mongodb-or-its-corresponding-type-declarations)
@@ -158,14 +158,14 @@ The classes are exported from `@nxgt/mongo`, and the same classes again from
 
 ### `Cannot find module 'mongodb' or its corresponding type declarations.`
 
-**When:** typechecking, on the first file that imports `@nxgt/mongo`.
+**When:** typechecking, on the first file that imports `@softistx/mongo`.
 **Why:** `mongodb` and `zod` are both **required peers**. Zod is not an
 implementation detail here: the schema your application writes is this
 package's input, so it has to be the copy the package parses with.
 **Fix:**
 
 ```sh
-bun add @nxgt/mongo mongodb zod
+bun add @softistx/mongo mongodb zod
 ```
 
 The supported ranges are `mongodb` `>=7.0.0 <8` and `zod` `>=4.6.5 <5`.
@@ -188,10 +188,10 @@ Keep one `mongodb` in the tree and let every package take it as a peer. This
 package reads error **fields** rather than classes for the same reason, so
 `ConflictError` and the rest still work when a tree does hold two.
 
-### `TS2305: Module '"@nxgt/mongo"' has no exported member 'defineCollection'.`
+### `TS2305: Module '"@softistx/mongo"' has no exported member 'defineCollection'.`
 
 **When:** typechecking under `moduleResolution` `nodenext` or `node16`, with
-`@nxgt/mongo` 0.19.1 or earlier. Every name the entry re-exports is reported
+`@softistx/mongo` 0.19.1 or earlier. Every name the entry re-exports is reported
 missing, not only `defineCollection`. The same holds for every `@nxgt/*`
 package of this repository at the versions released alongside it.
 **Why:** those versions' declaration files import each other without an
@@ -201,7 +201,7 @@ not complete.
 **Fix:** upgrade to 0.19.2 or later, or use `bundler` until then.
 
 ```sh
-bun add @nxgt/mongo@latest
+bun add @softistx/mongo@latest
 ```
 
 ## Definition
@@ -214,7 +214,7 @@ of it: nothing can be typed, coerced or validated without it.
 **Fix:**
 
 ```ts
-import { defineCollection, id } from '@nxgt/mongo';
+import { defineCollection, id } from '@softistx/mongo';
 
 defineCollection({ name: 'users', schema: z.object({ _id: id(), email: z.email() }) });
 ```
@@ -447,7 +447,7 @@ for a single write — `values`.
 **Fix:**
 
 ```ts
-import { ConflictError } from '@nxgt/mongo';
+import { ConflictError } from '@softistx/mongo';
 
 try {
 	await users.create({ email });
@@ -471,7 +471,7 @@ paths, the rules, and what the server considered.
 **Fix:**
 
 ```ts
-import { ValidationError } from '@nxgt/mongo';
+import { ValidationError } from '@softistx/mongo';
 
 if (error instanceof ValidationError) return badRequest(error.issues);
 ```
@@ -492,7 +492,7 @@ higher. An `OptimisticLockError` carries `expectedVersion` and
 **Fix:**
 
 ```ts
-import { OptimisticLockError } from '@nxgt/mongo';
+import { OptimisticLockError } from '@softistx/mongo';
 
 try {
 	await users.update(id, { name, version: read.version });
@@ -682,7 +682,7 @@ body's field.
 ### `upsert on "users" was answered with no document`
 
 The message goes on: *although MongoDB answers an upsert with the document it
-matched or inserted. Nothing was stored. This is a bug in @nxgt/mongo or
+matched or inserted. Nothing was stored. This is a bug in @softistx/mongo or
 something rewriting replies between the process and the server: report it at
 https://github.com/softistx/nxgt-data/issues*
 
@@ -734,7 +734,7 @@ handler wants to answer 400 or 404 rather than crash.
 **Fix:**
 
 ```ts
-import { InvalidIdError, toObjectId } from '@nxgt/mongo';
+import { InvalidIdError, toObjectId } from '@softistx/mongo';
 
 try {
 	return await users.getById(toObjectId(request.params.id));
@@ -775,7 +775,7 @@ so a 400.
 **Fix:**
 
 ```ts
-import { InvalidCursorError } from '@nxgt/mongo';
+import { InvalidCursorError } from '@softistx/mongo';
 
 if (error instanceof InvalidCursorError) return badRequest('cursor');
 ```
@@ -1247,7 +1247,7 @@ that are not there. A `CorruptFileError`.
 **Fix:**
 
 ```ts
-import { CorruptFileError } from '@nxgt/mongo/gridfs';
+import { CorruptFileError } from '@softistx/mongo/gridfs';
 
 if (error instanceof CorruptFileError) return gone(); // then re-upload the file
 ```
@@ -1331,7 +1331,7 @@ holds something that cannot be read as bytes. The message reports the
 **Fix:**
 
 ```ts
-import { CorruptFileError } from '@nxgt/mongo/gridfs';
+import { CorruptFileError } from '@softistx/mongo/gridfs';
 
 if (error instanceof CorruptFileError) return gone(); // then store the file again
 ```
@@ -1406,7 +1406,7 @@ lapsed one is taken over on its own; until it lapses, this is the answer.
 **Fix:**
 
 ```ts
-import { MigrationLockedError } from '@nxgt/mongo/migrations';
+import { MigrationLockedError } from '@softistx/mongo/migrations';
 
 if (error instanceof MigrationLockedError) process.exit(0); // let the other run finish
 ```
@@ -1474,7 +1474,7 @@ not a function.
 **Fix:**
 
 ```ts
-import { defineMigration } from '@nxgt/mongo/migrations';
+import { defineMigration } from '@softistx/mongo/migrations';
 
 export const addSlug = defineMigration({
 	id: '0004-add-slug',
@@ -1551,7 +1551,7 @@ Nothing is wrong with the URI, so this is the one connect failure worth
 retrying: calling `connectMongo` again opens a fresh client.
 
 ```ts
-import { ConnectionError, connectMongo } from '@nxgt/mongo';
+import { ConnectionError, connectMongo } from '@softistx/mongo';
 
 try {
 	return await connectMongo(uri);
@@ -1568,7 +1568,7 @@ every later `connectMongo` for that URI gets it, dead, until `closeMongo()`.
 
 Everything the **wiring** refuses — `defineMongo`, `openMongo`, a derived
 `Mongo`'s `transaction` and `close`, and `discoverCollections` — is a
-`WiringError`, exported from `@nxgt/mongo`. It carries a `code` — `CONFIG`,
+`WiringError`, exported from `@softistx/mongo`. It carries a `code` — `CONFIG`,
 `COLLISION`, `NO_DATABASE`, `SEVERAL_DATABASES`, `TRANSACTION`, `DERIVED` or
 `DISCOVERY` — beside the `database` and the `key` it is about, so a caller
 switches on the code instead of matching the sentence. It extends
@@ -1576,7 +1576,7 @@ switches on the code instead of matching the sentence. It extends
 driver's own errors, and the `DataError`s above, reach you unchanged.
 
 ```ts
-import { WiringError } from '@nxgt/mongo';
+import { WiringError } from '@softistx/mongo';
 
 try {
 	await mongo.transaction(work, { on: 'main' });
@@ -2154,7 +2154,7 @@ itself works.
 **Why:** nothing creates a bucket's indexes until something is asked to, and
 `mongo.sync()` does not: it syncs collection definitions. Without
 `files_id_1_n_1`, reading one file examines every chunk of the bucket. The
-warning comes from `@nxgt/mongo/gridfs`, which is why it names that package's
+warning comes from `@softistx/mongo/gridfs`, which is why it names that package's
 `syncIndexes()`; on the Mongo the call is `syncBuckets()`.
 
 **Fix:** create the indexes at start-up, beside `sync()`:
@@ -2238,7 +2238,7 @@ export const mongo = await openMongo(defineMongo({ client, collections }));
 
 **When:** `openMongo`, or a second `openMongo` in the same process.
 
-**Why:** `@nxgt/mongo` shares one client per URI, and a shared client can only
+**Why:** `@softistx/mongo` shares one client per URI, and a shared client can only
 have one set of options. Two databases on one URI with different
 `clientOptions` — or a test that builds a second Mongo with other options —
 ask for two.

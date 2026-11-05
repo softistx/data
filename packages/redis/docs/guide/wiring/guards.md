@@ -7,7 +7,7 @@ guards of [the guard guides](../guard/rate-limits.md).
 
 ```ts
 // src/redis/limits.ts
-import { defineRateLimit } from '@nxgt/redis';
+import { defineRateLimit } from '@softistx/redis';
 
 export const login = defineRateLimit({
 	name: 'login',
@@ -19,7 +19,7 @@ export const login = defineRateLimit({
 
 ```ts
 // src/redis/idempotency.ts
-import { defineIdempotency } from '@nxgt/redis';
+import { defineIdempotency } from '@softistx/redis';
 import { z } from 'zod';
 
 export const orders = defineIdempotency({
@@ -32,7 +32,7 @@ export const orders = defineIdempotency({
 
 ```ts
 // src/redis/index.ts
-import { defineRedis, openRedis } from '@nxgt/redis';
+import { defineRedis, openRedis } from '@softistx/redis';
 import * as idempotency from './idempotency';
 import * as limits from './limits';
 

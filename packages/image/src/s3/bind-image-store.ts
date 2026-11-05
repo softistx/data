@@ -1,4 +1,4 @@
-import type { BoundBucket } from '@nxgt/s3';
+import type { BoundBucket } from '@softistx/s3';
 import type { ImageSet } from '../set/types';
 import type { ImageStore, StoredImage } from './types';
 
@@ -10,7 +10,7 @@ function versionOf(parts: readonly Uint8Array[]): string {
 }
 
 /**
- * Binds an image set to a `@nxgt/s3` bucket whose key is built from the
+ * Binds an image set to a `@softistx/s3` bucket whose key is built from the
  * params **and a `size`**.
  *
  * ```ts

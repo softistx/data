@@ -1,4 +1,4 @@
-# @nxgt/meilisearch
+# @softistx/meilisearch
 
 A typed [Meilisearch](https://www.meilisearch.com) index, on the official
 [`meilisearch`](https://www.npmjs.com/package/meilisearch) SDK: one
@@ -29,8 +29,19 @@ and `distinct` take only what the definition made sortable or filterable.
 
 ## Install
 
+`@softistx/meilisearch` is a private package on GitHub Packages. It moved from
+`@nxgt/meilisearch` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+```
+
 ```sh
-bun add @nxgt/meilisearch meilisearch
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/meilisearch meilisearch
 ```
 
 - `meilisearch` `>=0.62.0 <1`: required peer, the official SDK. You create
@@ -43,7 +54,7 @@ bun add @nxgt/meilisearch meilisearch
 Define each index once, next to its document type:
 
 ```ts
-import { defineIndex } from '@nxgt/meilisearch';
+import { defineIndex } from '@softistx/meilisearch';
 
 export interface Movie {
 	id: number;
@@ -75,7 +86,7 @@ Then, where the app starts, bring the server in line with the definitions:
 
 ```ts
 import { Meilisearch } from 'meilisearch';
-import { bindIndex, syncIndexes } from '@nxgt/meilisearch';
+import { bindIndex, syncIndexes } from '@softistx/meilisearch';
 
 export const client = new Meilisearch({ host: process.env.MEILI_HOST!, apiKey: process.env.MEILI_KEY });
 
@@ -313,7 +324,7 @@ a single setting), `movieIndex.raw` is the SDK's own `Index`.
 ### Several indexes in one request
 
 ```ts
-import { multiSearch } from '@nxgt/meilisearch';
+import { multiSearch } from '@softistx/meilisearch';
 
 const [films, persons] = await multiSearch(client, [
 	{ index: movieIndex, q: 'alien', sort: ['year:desc'], facets: ['genres'] },
@@ -332,7 +343,7 @@ not wrapped: call `client.multiSearch({ federation, queries })`.
 ## Tenant tokens
 
 ```ts
-import { tenantToken } from '@nxgt/meilisearch';
+import { tenantToken } from '@softistx/meilisearch';
 
 // on the server, per user; `searchKey` holds the `search` action on 'movies'
 const token = await tenantToken({
@@ -433,7 +444,7 @@ This package throws one error of its own, `SearchIndexError`:
 | `INVALID_EXPIRES_AT` | `tenantToken` was given no `expiresAt`, or one past, in milliseconds, fractional, an invalid `Date`, a `Date` past the year 5138, or an object that is not a real `Date` | `indexUid`: the token's uids, joined by `,` |
 
 ```ts
-import { SearchIndexError } from '@nxgt/meilisearch';
+import { SearchIndexError } from '@softistx/meilisearch';
 
 try {
 	await movieIndex.add(docs, { wait: true });
@@ -451,7 +462,7 @@ try {
 - **A tasks or errors layer.** Tasks and errors are the SDK's; the only error
   added is `SearchIndexError`, and only `REBUILD_FAILED` wraps one of the
   SDK's, as its `cause`.
-- **Syncing documents from a database**, with `@nxgt/drizzle` or anything
+- **Syncing documents from a database**, with `@softistx/drizzle` or anything
   else. Write the documents with `add` or `update` where your data changes.
 
 ## API

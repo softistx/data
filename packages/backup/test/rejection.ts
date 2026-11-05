@@ -1,5 +1,5 @@
 /**
- * A copy of `@nxgt/mongo`'s `test/rejection.ts`: a package reaches no
+ * A copy of `@softistx/mongo`'s `test/rejection.ts`: a package reaches no
  * sibling's tests. The measurements below were made there, against mongod;
  * the rule they gave holds for any server a spec waits on, Redis included.
  */

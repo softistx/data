@@ -12,7 +12,7 @@ export interface Heartbeat {
 /**
  * Renews a running record's lease every third of `lease`, while `work` runs.
  *
- * After `@nxgt/mongo-meilisearch`'s `keepLease`, sharing no code with it —
+ * After `@softistx/mongo-meilisearch`'s `keepLease`, sharing no code with it —
  * see AGENTS.md's table of deliberate duplications. A renewal that finds the
  * key gone or holding another token marks the lease lost and stops the beat:
  * nothing can give it back, and `run` then refuses to store. One that does

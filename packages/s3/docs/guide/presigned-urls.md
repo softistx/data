@@ -6,7 +6,7 @@ for a while, without ever handing over a credential.
 ## The smallest thing that works
 
 ```ts
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 const avatars = defineBucket({
 	bucket: 'avatars',
@@ -56,7 +56,7 @@ service does not accept is an `S3Error` with `code: 'WRONG_OPTION'` and no
 URL is signed:
 
 ```ts
-import { S3Error } from '@nxgt/s3';
+import { S3Error } from '@softistx/s3';
 
 try {
 	store.presignPut({ userId: 'u1' }, { acl: 'everyone' as never });
@@ -335,7 +335,7 @@ the run time signs with only the keys above — `expiresIn` and `acl`, plus
 dropped.
 
 ```ts
-import type { PresignOptions } from '@nxgt/s3';
+import type { PresignOptions } from '@softistx/s3';
 
 // A bag off a request body never met the types.
 const bag = { expiresIn: 60, bucket: 'somewhere-else' } as PresignOptions;
@@ -354,7 +354,7 @@ there too: `form.url` is still the bound bucket's.
 
 ```ts
 import { Hono } from 'hono';
-import { bindBucket, defineBucket, S3Error } from '@nxgt/s3';
+import { bindBucket, defineBucket, S3Error } from '@softistx/s3';
 
 const avatars = defineBucket({
 	bucket: 'avatars',

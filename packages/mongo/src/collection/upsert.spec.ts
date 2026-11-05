@@ -742,7 +742,7 @@ describe('a server that answers an upsert with nothing', () => {
 		expect((error as Error).message).toBe(
 			'upsert on "users" was answered with no document, although MongoDB ' +
 				'answers an upsert with the document it matched or inserted. ' +
-				'Nothing was stored. This is a bug in @nxgt/mongo or something ' +
+				'Nothing was stored. This is a bug in @softistx/mongo or something ' +
 				'rewriting replies between the process and the server: report it ' +
 				'at https://github.com/softistx/nxgt-data/issues',
 		);

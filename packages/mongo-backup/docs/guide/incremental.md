@@ -10,8 +10,8 @@ one is due or the oplog has moved on —
 each one, and how to make them by hand.
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { mongoSource, mongoTarget } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { mongoSource, mongoTarget } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -33,7 +33,7 @@ await backups.restore(tuesday.id, mongoTarget({ db: client.db('shop-restored') }
 ```
 
 Which backup each kind builds on, the key it needs on the host that makes
-it, and how `prune` keeps a chain are `@nxgt/backup`'s rules —
+it, and how `prune` keeps a chain are `@softistx/backup`'s rules —
 [chains](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/chains.md).
 This page is about what `mongoSource` adds to them.
 
@@ -256,8 +256,8 @@ whenever an incremental cannot be made:
 
 ```ts
 // backup.ts — run nightly with `bun run backup.ts`
-import { BackupError, bindBackup, type CreateOptions, defineBackup, localRepository } from '@nxgt/backup';
-import { MongoBackupError, mongoSource } from '@nxgt/mongo-backup';
+import { BackupError, bindBackup, type CreateOptions, defineBackup, localRepository } from '@softistx/backup';
+import { MongoBackupError, mongoSource } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -306,7 +306,7 @@ too, with the same code: leave the collection out with `collections`.
 
 Either way a restore reads the full backup's collections whole, then
 applies changes; what grows with an incremental chain is the number of
-backups that must be there, intact — `@nxgt/backup`'s
+backups that must be there, intact — `@softistx/backup`'s
 [chains](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/chains.md#a-typical-schedule).
 
 ## Errors
@@ -317,7 +317,7 @@ backups that must be there, intact — `@nxgt/backup`'s
 | `MongoBackupError` `UNSUPPORTED` | an update to a dotted or numeric field name without a post-image; a rename into the collections followed — a restore's own included, [above](#renames); more collections created, renamed or dropped since the full backup than a position records; a time-series collection created |
 | `MongoBackupError` `MALFORMED`: `mongoSource: the backup built on recorded no position this version reads; make a full backup` | the parent holds no position this version wrote |
 | `MongoBackupError` `MALFORMED`: `mongoSource: an entry of the backup built on was asked for again; it has no fingerprint, so make a full backup` | the parent recorded an entry without the fingerprint this source gave it |
-| `BackupError` `NOT_FOUND` | nothing to build on — `@nxgt/backup`'s |
+| `BackupError` `NOT_FOUND` | nothing to build on — `@softistx/backup`'s |
 
 Every one is in [errors](errors.md), and each message in
 [troubleshooting](../troubleshooting.md).

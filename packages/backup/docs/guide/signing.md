@@ -11,7 +11,7 @@ import {
 	directorySource,
 	generateSigningKeys,
 	localRepository,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 
 const uploads = defineBackup({ name: 'uploads' });
 const repositories = [localRepository({ path: '/mnt/backups' })] as const;
@@ -148,7 +148,7 @@ sizes either: at most 65 bytes of `manifest.sig` are read, and at most
   manifest that does not read. `verify` on it gives the `SIGNATURE` error.
 
 ```ts
-import { BackupError } from '@nxgt/backup';
+import { BackupError } from '@softistx/backup';
 
 try {
 	await reader.restore(id, target, { identities: [identity] });
@@ -194,7 +194,7 @@ if (!verified.signatureChecked) {
 
 ```ts
 import { chmod } from 'node:fs/promises';
-import { generateSigningKeys, type SigningKeys } from '@nxgt/backup';
+import { generateSigningKeys, type SigningKeys } from '@softistx/backup';
 
 const keys: SigningKeys = generateSigningKeys();
 await Bun.write('signing.pem', keys.privateKey);    // -----BEGIN PRIVATE KEY-----

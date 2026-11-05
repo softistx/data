@@ -18,7 +18,7 @@ application can handle.
   - [`Cannot find package 'bun'`](#cannot-find-package-bun)
   - [`Cannot find module 'bun' or its corresponding type declarations.`](#cannot-find-module-bun-or-its-corresponding-type-declarations)
   - [`Cannot find module 'zod' or its corresponding type declarations.`](#cannot-find-module-zod-or-its-corresponding-type-declarations)
-  - [`Cannot find package 'redis-memory-server'`](#cannot-find-package-redis-memory-server) — importing `@nxgt/redis/testing`
+  - [`Cannot find package 'redis-memory-server'`](#cannot-find-package-redis-memory-server) — importing `@softistx/redis/testing`
   - [The first `startTestRedis` takes minutes, or its `beforeAll` times out](#the-first-starttestredis-takes-minutes-or-its-beforeall-times-out)
 - **Types**
   - [`Argument of type 'Date' is not assignable to parameter of type 'string'.`](#argument-of-type-date-is-not-assignable-to-parameter-of-type-string)
@@ -213,7 +213,7 @@ application can handle.
 
 ### `Cannot find package 'bun'`
 
-**When:** importing `@nxgt/redis` under Node — the full line names the file it
+**When:** importing `@softistx/redis` under Node — the full line names the file it
 was imported from.
 **Why:** the client is Bun's own `RedisClient`, which is why there is no
 driver to install and why this package does not run on Node. Measured on Node
@@ -226,7 +226,7 @@ bun run ./src/index.ts   # Bun 1.4 or later
 
 ### `Cannot find module 'bun' or its corresponding type declarations.`
 
-**When:** typechecking, on the first file that imports `@nxgt/redis`.
+**When:** typechecking, on the first file that imports `@softistx/redis`.
 **Why:** the shipped declarations import `RedisClient` and `RedisOptions`
 from `bun`, so your project needs Bun's types. They are not a dependency of
 this package.
@@ -264,10 +264,10 @@ bun add zod
 
 ### `Cannot find package 'redis-memory-server'`
 
-**When:** importing `@nxgt/redis/testing` — the full line ends `from
-'…/node_modules/@nxgt/redis/dist/testing/index.js'` — in a project that has
+**When:** importing `@softistx/redis/testing` — the full line ends `from
+'…/node_modules/@softistx/redis/dist/testing/index.js'` — in a project that has
 not installed `redis-memory-server`. Measured on Bun 1.4.2; the root
-`@nxgt/redis` loads without it.
+`@softistx/redis` loads without it.
 **Why:** it is an **optional** peer, used by that subpath alone, so that an
 application which never imports `/testing` never installs a package that
 compiles Redis. Nothing installs it for you.
@@ -293,7 +293,7 @@ default, or the `downloadDir` you pass to both calls):
 
 ```ts
 // test/redis.ts — "test": "bun run test/redis.ts && bun test"
-import { buildTestRedis } from '@nxgt/redis/testing';
+import { buildTestRedis } from '@softistx/redis/testing';
 console.log(await buildTestRedis());
 ```
 
@@ -340,7 +340,7 @@ import {
 	type InputOf,
 	type ParamsOf,
 	type ValueOf,
-} from '@nxgt/redis';
+} from '@softistx/redis';
 
 const seenCache = defineCache({
 	name: 'seen',
@@ -402,7 +402,7 @@ nothing has connected yet.
 **Fix:**
 
 ```ts
-import { defineChannel } from '@nxgt/redis';
+import { defineChannel } from '@softistx/redis';
 import { z } from 'zod';
 
 export const orders = defineChannel({
@@ -462,7 +462,7 @@ It is the one failure worth retrying — the connect raced the shutdown, the
 URI is fine — so a worker that reconnects can tell it apart:
 
 ```ts
-import { RedisError } from '@nxgt/redis';
+import { RedisError } from '@softistx/redis';
 
 try {
 	return await connectRedis(url);
@@ -498,7 +498,7 @@ path, not a mode.
 **Fix:** bind the definitions to the in-process transport instead:
 
 ```ts
-import { localChannels } from '@nxgt/redis';
+import { localChannels } from '@softistx/redis';
 import * as channels from './channels';
 
 const local = localChannels({ channels });
@@ -2408,7 +2408,7 @@ key: (p: { user: string; key: string }) => `${p.user}/${p.key}`,
 **When:** at import, on a `ttl` that is 0, negative, fractional, `NaN` or
 infinite. The message quotes the value it was given.
 **Why:** `ttl` is Redis's `EXPIRE`, in whole **seconds**, as `defineCache`'s
-is in `@nxgt/redis`. A `ttl` written in milliseconds is not refused — it is
+is in `@softistx/redis`. A `ttl` written in milliseconds is not refused — it is
 just a thousand times too long — so check the unit when it looks large.
 **Fix:**
 

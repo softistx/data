@@ -2,7 +2,7 @@
 	"name": "hono-api-example",
 	"version": "0.0.0",
 	"private": true,
-	"description": "A Hono API on @nxgt/mongo and @nxgt/redis, from an OpenAPI spec: the example is not published",
+	"description": "A Hono API on @softistx/mongo and @softistx/redis, from an OpenAPI spec: the example is not published",
 	"type": "module",
 	"scripts": {
 		"generate:api": "nxgt-openapi generate",
@@ -15,9 +15,9 @@
 		"check": "biome check --write"
 	},
 	"dependencies": {
-		"@nxgt/mongo": "workspace:^",
+		"@softistx/mongo": "workspace:^",
 		"@nxgt/openapi-hono": "^0.3.0",
-		"@nxgt/redis": "workspace:^",
+		"@softistx/redis": "workspace:^",
 		"hono": "^4.13.8",
 		"mongodb": "7.6.0",
 		"zod": "4.6.5"

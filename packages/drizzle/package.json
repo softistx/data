@@ -1,5 +1,5 @@
 {
-	"name": "@nxgt/drizzle",
+	"name": "@softistx/drizzle",
 	"version": "0.7.0",
 	"description": "Typed repositories, pagination, transactions, database errors and common columns for Drizzle ORM",
 	"license": "MIT",
@@ -39,8 +39,8 @@
 		"directory": "packages/drizzle"
 	},
 	"publishConfig": {
-		"registry": "https://registry.npmjs.org",
-		"access": "public"
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted"
 	},
 	"scripts": {
 		"build": "bun run ../../build.ts",

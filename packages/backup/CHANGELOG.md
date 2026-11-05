@@ -1,4 +1,4 @@
-# @nxgt/backup
+# @softistx/backup
 
 ## 0.6.4
 

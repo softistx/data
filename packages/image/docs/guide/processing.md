@@ -5,7 +5,7 @@ WebP variants, and what it refuses. For storing the result, see
 [storing](storing.md).
 
 ```ts
-import { defineImageSet } from '@nxgt/image';
+import { defineImageSet } from '@softistx/image';
 
 const avatars = defineImageSet({ sizes: [256, 64] });
 const { source, variants } = await avatars.process(await request.blob());
@@ -136,7 +136,7 @@ stays a `RangeError`: it is a bug guard, not a request value.
 ## Refusals
 
 ```ts
-import { defineImageSet, ImageError } from '@nxgt/image';
+import { defineImageSet, ImageError } from '@softistx/image';
 
 try {
 	await avatars.process(bytes);

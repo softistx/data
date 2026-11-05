@@ -60,7 +60,7 @@ function scopeFor(
 		/**
 		 * The prefix lands inside `lock:`, not in front of it —
 		 * `lock:myapp:import`, where a cache key is `myapp:user:ada`. That is
-		 * `@nxgt/redis`'s doing: `withLock` writes `lock:${key}` itself, and
+		 * `@softistx/redis`'s doing: `withLock` writes `lock:${key}` itself, and
 		 * this package does not reach into a sibling to reorder it. Two
 		 * deployments are still kept apart, which is what the prefix is for.
 		 */

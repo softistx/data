@@ -1,4 +1,4 @@
-import type { PresignGetOptions } from '@nxgt/s3';
+import type { PresignGetOptions } from '@softistx/s3';
 import type { ImageInput } from '../input/read-input';
 import type { ProcessOptions } from '../set/types';
 

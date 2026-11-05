@@ -5,7 +5,7 @@ import {
 	bindBackup,
 	type Repository,
 	type Restored,
-} from '@nxgt/backup';
+} from '@softistx/backup';
 import { MongoBackupError, renamed } from '../errors';
 import type { RestoredCollections } from '../restore/options';
 import { restoreSome } from '../restore/restore-collections';

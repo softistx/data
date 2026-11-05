@@ -5,7 +5,7 @@ field filled before every create, an audit line after every delete, a tenant
 added to every filter.
 
 ```ts
-import { getCollection } from '@nxgt/mongo';
+import { getCollection } from '@softistx/mongo';
 import { users } from './collections';
 
 const collection = getCollection(db, users, {
@@ -125,7 +125,7 @@ the previous one returned. A set written once is typed by the collection it
 is for.
 
 ```ts
-import type { CollectionHooks } from '@nxgt/mongo';
+import type { CollectionHooks } from '@softistx/mongo';
 import { users } from './collections';
 
 export const auditUsers: CollectionHooks<typeof users> = {

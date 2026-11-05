@@ -1,5 +1,5 @@
 /**
- * The SeaweedFS `weed` binary `@nxgt/s3/testing` starts: where it comes from,
+ * The SeaweedFS `weed` binary `@softistx/s3/testing` starts: where it comes from,
  * and how it is checked.
  *
  * SeaweedFS is the server because **MinIO no longer is** — measured on

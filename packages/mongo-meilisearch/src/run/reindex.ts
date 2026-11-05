@@ -1,4 +1,4 @@
-import type { ResumeToken } from '@nxgt/mongo';
+import type { ResumeToken } from '@softistx/mongo';
 import { MeilisearchApiError } from 'meilisearch';
 import { deleteIds, sendDocuments } from '../sync/batch';
 import type { Doc, SyncContext } from '../sync/context';

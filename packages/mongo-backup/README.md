@@ -1,9 +1,9 @@
-# @nxgt/mongo-backup
+# @softistx/mongo-backup
 
 Encrypted, signed, verifiable backups of a MongoDB database, on **Bun**:
 `mongoBackups` makes a full backup a week and incrementals in between, reads
 each one back, rotates them, and restores a whole database or part of it.
-It is built on [`@nxgt/backup`](https://www.npmjs.com/package/@nxgt/backup),
+It is built on `@softistx/backup`,
 and its lower-level source and target stay there for what it does not do.
 
 - a **full** backup reads every collection in **one snapshot**, at one
@@ -25,13 +25,13 @@ bunx nxgt-mongo-backup keygen /etc/backup/shop.key   # once; keep a copy away fr
 ```
 
 ```ts
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string); // a replica set
 const backups = mongoBackups({
 	db: client.db('shop'),
-	repository: '/mnt/backups', // an absolute folder, or @nxgt/backup repositories
+	repository: '/mnt/backups', // an absolute folder, or @softistx/backup repositories
 	keyFile: '/etc/backup/shop.key',
 });
 
@@ -47,14 +47,25 @@ await backups.restore({ into: client.db('shop-restored') }); // the newest, whol
 
 ## Install
 
+`@softistx/mongo-backup` is a private package on GitHub Packages. It moved from
+`@nxgt/mongo-backup` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+```
+
 ```sh
-bun add @nxgt/mongo-backup @nxgt/backup mongodb
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/mongo-backup @softistx/backup mongodb
 bun add -d @types/bun typescript
 ```
 
-- **Bun only**, as `@nxgt/backup` is: zstd, hashing, the files a restore
+- **Bun only**, as `@softistx/backup` is: zstd, hashing, the files a restore
   stages and the `nxgt-mongo-backup` bin are Bun's own.
-- **Required peers:** `@nxgt/backup` 0.6, `mongodb` `>=7.0.0 <8` (the
+- **Required peers:** `@softistx/backup` 0.6, `mongodb` `>=7.0.0 <8` (the
   Node.js driver), `typescript` `^6.0.3 || ^7.0.0`.
 - **`age-encryption` is a dependency**, installed with it: the key file
   holds an age identity.
@@ -66,7 +77,7 @@ bun add -d @types/bun typescript
   stream's expanded events (collections and indexes created, modified,
   dropped) and its `disambiguatedPaths`, which 6.0 and 6.1 added. The specs
   run against MongoDB 8.2.
-- It does not depend on `@nxgt/mongo`: it takes the driver's `Db`, so an
+- It does not depend on `@softistx/mongo`: it takes the driver's `Db`, so an
   application on the plain driver uses it as is.
 
 ## Setup
@@ -88,7 +99,7 @@ not. `generateKeyFile(path)` writes the same file from code —
 ## Back up: `run`
 
 ```ts
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -119,7 +130,7 @@ try {
 ## Restore: `restore`
 
 ```ts
-import { mongoBackups } from '@nxgt/mongo-backup';
+import { mongoBackups } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -168,16 +179,16 @@ database dropped, failed or not. A backup never restored is a hope —
 ## Lower level
 
 `mongoBackups` is built on three exports a consumer can use directly, with
-`@nxgt/backup`'s `bindBackup`: for differential backups, keys kept apart
+`@softistx/backup`'s `bindBackup`: for differential backups, keys kept apart
 rather than in one file, a restore with `only`, or a schedule of your own.
-`mongoBackups(…).binding()` gives the `@nxgt/backup` binding and keys it
+`mongoBackups(…).binding()` gives the `@softistx/backup` binding and keys it
 uses, so the two levels mix.
 
 ### Back up with `mongoSource`
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { mongoSource } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { mongoSource } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -239,8 +250,8 @@ older than the oplog reaches back fails with `HISTORY_LOST` —
 ### Restore with `mongoTarget`
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { mongoTarget } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { mongoTarget } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -282,8 +293,8 @@ if (latest) {
 ### Restore part of a backup with `restoreCollections`
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { restoreCollections } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { restoreCollections } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -322,7 +333,7 @@ if (latest) {
 
 | Export | |
 | --- | --- |
-| `mongoBackups({ db, repository, keyFile, name?, collections?, fullEvery?, keep?, tmpDir? })` | the main way in: `{ run(now?), restore(options), drill(), list(), binding() }` for one database. `repository` is an absolute folder or `@nxgt/backup` repositories; `name` is `db.databaseName` by default |
+| `mongoBackups({ db, repository, keyFile, name?, collections?, fullEvery?, keep?, tmpDir? })` | the main way in: `{ run(now?), restore(options), drill(), list(), binding() }` for one database. `repository` is an absolute folder or `@softistx/backup` repositories; `name` is `db.databaseName` by default |
 | `generateKeyFile(path)` | writes a new key file, mode `0600`, never over another; resolves to `{ recipient }`. The bin `nxgt-mongo-backup keygen <path>` calls it |
 | `readKeyFile(path, where?)` | the `BackupKeys` in a key file; refuses with `KEY_FILE` one that is not there, one others than its owner can read or write, or one `keygen` did not write. Its messages start with `readKeyFile:`, or `mongoBackups on "<name>":` through `mongoBackups` |
 | `DEFAULT_FULL_EVERY` | `604_800_000`: a week, in milliseconds |
@@ -348,7 +359,7 @@ if (latest) {
 | `MongoBackupErrorCode` | `'SNAPSHOT_TOO_OLD' \| 'CHANGING' \| 'HISTORY_LOST' \| 'UNSUPPORTED' \| 'EXISTS' \| 'MALFORMED' \| 'NOT_FOUND' \| 'KEY_FILE'` |
 
 Repositories, `bindBackup`, `create`, `verify`, `prune` and `KeepPolicy`
-are `@nxgt/backup`'s.
+are `@softistx/backup`'s.
 
 ## Errors
 
@@ -402,7 +413,7 @@ backup: `run on "shop": now must be a valid Date`,
 `restoreCollections` does, but with `restore on "shop":` where it says
 `restoreCollections:` — `restore on "shop": as names a collection not restored`.
 All are listed in
-[errors](docs/guide/errors.md#the-bare-typeerrors). Every `@nxgt/backup` error passes through as it is, and so does an
+[errors](docs/guide/errors.md#the-bare-typeerrors). Every `@softistx/backup` error passes through as it is, and so does an
 error from the driver — an `E11000` duplicate key during a restore, a
 server error — **whose message may quote collection names and values**:
 only `MongoBackupError` and the bare `TypeError`s quote none. Every message

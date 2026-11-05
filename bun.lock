@@ -17,9 +17,9 @@
       "name": "hono-api-example",
       "version": "0.0.0",
       "dependencies": {
-        "@nxgt/mongo": "workspace:^",
         "@nxgt/openapi-hono": "^0.3.0",
-        "@nxgt/redis": "workspace:^",
+        "@softistx/mongo": "workspace:^",
+        "@softistx/redis": "workspace:^",
         "hono": "^4.13.8",
         "mongodb": "7.6.0",
         "zod": "4.6.5",
@@ -37,8 +37,8 @@
       "name": "mongo-backup-job-example",
       "version": "0.0.0",
       "dependencies": {
-        "@nxgt/backup": "workspace:^",
-        "@nxgt/mongo-backup": "workspace:^",
+        "@softistx/backup": "workspace:^",
+        "@softistx/mongo-backup": "workspace:^",
         "mongodb": "7.6.0",
       },
       "devDependencies": {
@@ -51,7 +51,7 @@
       "name": "queue-mails-example",
       "version": "0.0.0",
       "dependencies": {
-        "@nxgt/redis": "workspace:^",
+        "@softistx/redis": "workspace:^",
         "zod": "4.6.5",
       },
       "devDependencies": {
@@ -61,13 +61,13 @@
       },
     },
     "packages/backup": {
-      "name": "@nxgt/backup",
+      "name": "@softistx/backup",
       "version": "0.6.4",
       "dependencies": {
         "age-encryption": "~0.3.1",
       },
       "devDependencies": {
-        "@nxgt/s3": "workspace:^",
+        "@softistx/s3": "workspace:^",
         "@types/bun": "^1.4.4",
       },
       "peerDependencies": {
@@ -75,7 +75,7 @@
       },
     },
     "packages/drizzle": {
-      "name": "@nxgt/drizzle",
+      "name": "@softistx/drizzle",
       "version": "0.7.0",
       "devDependencies": {
         "@electric-sql/pglite": "0.5.8",
@@ -88,41 +88,41 @@
       },
     },
     "packages/drizzle-meilisearch": {
-      "name": "@nxgt/drizzle-meilisearch",
+      "name": "@softistx/drizzle-meilisearch",
       "version": "0.2.9",
       "devDependencies": {
         "@electric-sql/pglite": "0.5.8",
-        "@nxgt/drizzle": "workspace:^",
-        "@nxgt/meilisearch": "workspace:^",
+        "@softistx/drizzle": "workspace:^",
+        "@softistx/meilisearch": "workspace:^",
         "@types/bun": "^1.4.4",
         "drizzle-orm": "1.0.0-rc.4",
         "meilisearch": "0.62.0",
       },
       "peerDependencies": {
-        "@nxgt/drizzle": "workspace:^",
-        "@nxgt/meilisearch": "workspace:^",
+        "@softistx/drizzle": "workspace:^",
+        "@softistx/meilisearch": "workspace:^",
         "drizzle-orm": ">=1.0.0-rc.4 <2",
         "meilisearch": ">=0.62.0 <1",
         "typescript": "^6.0.3 || ^7.0.0",
       },
     },
     "packages/image": {
-      "name": "@nxgt/image",
+      "name": "@softistx/image",
       "version": "0.2.4",
       "devDependencies": {
-        "@nxgt/s3": "workspace:^",
+        "@softistx/s3": "workspace:^",
         "@types/bun": "^1.4.4",
       },
       "peerDependencies": {
-        "@nxgt/s3": "workspace:^",
+        "@softistx/s3": "workspace:^",
         "typescript": "^6.0.3 || ^7.0.0",
       },
       "optionalPeers": [
-        "@nxgt/s3",
+        "@softistx/s3",
       ],
     },
     "packages/meilisearch": {
-      "name": "@nxgt/meilisearch",
+      "name": "@softistx/meilisearch",
       "version": "0.6.3",
       "devDependencies": {
         "@types/bun": "^1.4.4",
@@ -134,7 +134,7 @@
       },
     },
     "packages/mongo": {
-      "name": "@nxgt/mongo",
+      "name": "@softistx/mongo",
       "version": "0.26.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
@@ -149,7 +149,7 @@
       },
     },
     "packages/mongo-backup": {
-      "name": "@nxgt/mongo-backup",
+      "name": "@softistx/mongo-backup",
       "version": "0.3.3",
       "bin": {
         "nxgt-mongo-backup": "./dist/cli.js",
@@ -158,23 +158,23 @@
         "age-encryption": "~0.3.1",
       },
       "devDependencies": {
-        "@nxgt/backup": "workspace:^",
+        "@softistx/backup": "workspace:^",
         "@types/bun": "^1.4.4",
         "mongodb": "7.6.0",
         "mongodb-memory-server-core": "11.2.0",
       },
       "peerDependencies": {
-        "@nxgt/backup": "workspace:^",
+        "@softistx/backup": "workspace:^",
         "mongodb": ">=7.0.0 <8",
         "typescript": "^6.0.3 || ^7.0.0",
       },
     },
     "packages/mongo-meilisearch": {
-      "name": "@nxgt/mongo-meilisearch",
+      "name": "@softistx/mongo-meilisearch",
       "version": "0.5.9",
       "devDependencies": {
-        "@nxgt/meilisearch": "workspace:^",
-        "@nxgt/mongo": "workspace:^",
+        "@softistx/meilisearch": "workspace:^",
+        "@softistx/mongo": "workspace:^",
         "@types/bun": "^1.4.4",
         "meilisearch": "0.62.0",
         "mongodb": "7.6.0",
@@ -182,15 +182,15 @@
         "zod": "4.6.5",
       },
       "peerDependencies": {
-        "@nxgt/meilisearch": "workspace:^",
-        "@nxgt/mongo": "workspace:^",
+        "@softistx/meilisearch": "workspace:^",
+        "@softistx/mongo": "workspace:^",
         "meilisearch": ">=0.62.0 <1",
         "mongodb": ">=7.0.0 <8",
         "typescript": "^6.0.3 || ^7.0.0",
       },
     },
     "packages/redis": {
-      "name": "@nxgt/redis",
+      "name": "@softistx/redis",
       "version": "0.13.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
@@ -207,7 +207,7 @@
       ],
     },
     "packages/s3": {
-      "name": "@nxgt/s3",
+      "name": "@softistx/s3",
       "version": "0.11.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
@@ -301,29 +301,9 @@
 
     "@noble/post-quantum": ["@noble/post-quantum@0.5.4", "", { "dependencies": { "@noble/curves": "~2.0.0", "@noble/hashes": "~2.0.0" } }, "sha512-leww0zzIirrvwaYMPI9fj6aRIlA/c6Y0/lifQQ1YOOyHEr0MNH3yYpjXeiVG+tWdPps4XxGclFWX2INPO3Yo5w=="],
 
-    "@nxgt/backup": ["@nxgt/backup@workspace:packages/backup"],
-
-    "@nxgt/drizzle": ["@nxgt/drizzle@workspace:packages/drizzle"],
-
-    "@nxgt/drizzle-meilisearch": ["@nxgt/drizzle-meilisearch@workspace:packages/drizzle-meilisearch"],
-
-    "@nxgt/image": ["@nxgt/image@workspace:packages/image"],
-
-    "@nxgt/meilisearch": ["@nxgt/meilisearch@workspace:packages/meilisearch"],
-
-    "@nxgt/mongo": ["@nxgt/mongo@workspace:packages/mongo"],
-
-    "@nxgt/mongo-backup": ["@nxgt/mongo-backup@workspace:packages/mongo-backup"],
-
-    "@nxgt/mongo-meilisearch": ["@nxgt/mongo-meilisearch@workspace:packages/mongo-meilisearch"],
-
     "@nxgt/openapi-codegen": ["@nxgt/openapi-codegen@0.4.1", "", { "peerDependencies": { "@redocly/openapi-core": "^2.52.1", "typescript": "^6.0.3", "zod": "^4.5.4" }, "optionalPeers": ["@redocly/openapi-core"], "bin": { "nxgt-openapi": "dist/cli.js" } }, "sha512-GrJzkidA9ef3AjoZIOryaie/Oknwa5CDncAMEKlvz+Ize2Yh8IHdbrgvoRGkuiacsCtDbaWQmONSsGDlI44asA=="],
 
     "@nxgt/openapi-hono": ["@nxgt/openapi-hono@0.3.0", "", { "peerDependencies": { "hono": "^4.13.4", "typescript": "^6.0.3" } }, "sha512-FMOJxP/TehtFrmOOYQjKI0+UiXuGn/GTXkhdjj5kzZVBy42fwquQbToeR4cZanfDjAH8SUgx0eQdIBxxyRaNUQ=="],
-
-    "@nxgt/redis": ["@nxgt/redis@workspace:packages/redis"],
-
-    "@nxgt/s3": ["@nxgt/s3@workspace:packages/s3"],
 
     "@pkgjs/parseargs": ["@pkgjs/parseargs@0.11.0", "", {}, "sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg=="],
 
@@ -336,6 +316,26 @@
     "@redocly/openapi-core": ["@redocly/openapi-core@2.53.3", "", { "dependencies": { "@redocly/ajv": "^8.18.3", "@redocly/config": "^0.56.0", "ajv": "npm:@redocly/ajv@^8.18.3", "ajv-formats": "^3.0.1", "colorette": "^1.2.0", "graphql": "^16.14.1", "js-levenshtein": "^1.1.6", "js-yaml": "^5.2.2", "picomatch": "^4.0.4", "pluralize": "^8.0.0", "yaml-ast-parser": "0.0.43" } }, "sha512-dBh/k3+ahGFnNjlNkER8MZN9j1Lq186z4SG38DSHfX/j+xRMrZexJmb+A4xmGDdXUzFYZXSN6gU1FWUlRMNAYA=="],
 
     "@scure/base": ["@scure/base@2.4.0", "", {}, "sha512-thZ1TuJwFwBblOhgsjDKvvGirBxNp+wSvY/DR6tJBJOTDhdAAcHJ8Vbr2eFnqaxeca4+t0i9KBf+uHYGWwZORg=="],
+
+    "@softistx/backup": ["@softistx/backup@workspace:packages/backup"],
+
+    "@softistx/drizzle": ["@softistx/drizzle@workspace:packages/drizzle"],
+
+    "@softistx/drizzle-meilisearch": ["@softistx/drizzle-meilisearch@workspace:packages/drizzle-meilisearch"],
+
+    "@softistx/image": ["@softistx/image@workspace:packages/image"],
+
+    "@softistx/meilisearch": ["@softistx/meilisearch@workspace:packages/meilisearch"],
+
+    "@softistx/mongo": ["@softistx/mongo@workspace:packages/mongo"],
+
+    "@softistx/mongo-backup": ["@softistx/mongo-backup@workspace:packages/mongo-backup"],
+
+    "@softistx/mongo-meilisearch": ["@softistx/mongo-meilisearch@workspace:packages/mongo-meilisearch"],
+
+    "@softistx/redis": ["@softistx/redis@workspace:packages/redis"],
+
+    "@softistx/s3": ["@softistx/s3@workspace:packages/s3"],
 
     "@types/bun": ["@types/bun@1.4.4", "", { "dependencies": { "bun-types": "1.4.4" } }, "sha512-9wkRDXUXK124pEnAutE6n/l18j+i9GC5IAHK8TmX/2nlySETmky0OU6yL5U8pW1AoKh++AN9auDCr647BfurjQ=="],
 

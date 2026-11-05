@@ -4,7 +4,7 @@ Every heading is the message as it is printed, with the stack and the row ids
 cut, and a long one ended in `…`. The table, column and constraint names in
 them are an example — the message you get names yours, so search for the
 words around the name. The errors this package raises are the classes
-`@nxgt/drizzle` exports: `DataError` and its subclasses for what the database
+`@softistx/drizzle` exports: `DataError` and its subclasses for what the database
 answered, and `ArgumentError` for an argument refused before any SQL is
 built. Every one of them carries a `code` you can switch on —
 `ArgumentError`'s is `INVALID_ARGUMENT`, beside the `argument` it is about
@@ -80,14 +80,14 @@ one.
 
 ### `Cannot find module 'drizzle-orm' or its corresponding type declarations.`
 
-**When:** typechecking, on the first file that imports `@nxgt/drizzle/pg`.
+**When:** typechecking, on the first file that imports `@softistx/drizzle/pg`.
 **Why:** `drizzle-orm` is a required peer — the package builds on your copy so
 that there is only ever one `SQL` class in the tree — and a peer is not
 installed for you.
 **Fix:**
 
 ```sh
-bun add @nxgt/drizzle drizzle-orm@rc
+bun add @softistx/drizzle drizzle-orm@rc
 ```
 
 Drizzle 1.0 is a release candidate and its types move between RCs: the
@@ -163,7 +163,7 @@ none. `softDelete` is on by itself whenever the column exists, so passing
 **Fix:**
 
 ```ts
-import { softDelete } from '@nxgt/drizzle/pg';
+import { softDelete } from '@softistx/drizzle/pg';
 
 export const users = pgTable('users', { /* … */ ...softDelete() });
 ```
@@ -190,7 +190,7 @@ assert it. A bare `TypeError`: no request can cause it.
 **Fix:**
 
 ```ts
-import { version } from '@nxgt/drizzle/pg';
+import { version } from '@softistx/drizzle/pg';
 
 export const tickets = pgTable('tickets', { /* … */ ...version() });
 // alter table tickets add column version integer not null default 0;
@@ -226,7 +226,7 @@ wiring, not input.
 **Fix:**
 
 ```ts
-import { actors } from '@nxgt/drizzle/pg';
+import { actors } from '@softistx/drizzle/pg';
 
 export const teams = pgTable('teams', { /* … */ ...actors() });
 // or drop the as() for this table
@@ -244,7 +244,7 @@ value.
 **Fix:**
 
 ```ts
-import { ConflictError } from '@nxgt/drizzle';
+import { ConflictError } from '@softistx/drizzle';
 
 try {
 	await users.create({ email });
@@ -262,7 +262,7 @@ client.
 
 ### `Failed query: insert into "users" …`, on Bun's `SQL`, where a `ConflictError` was expected
 
-**When:** on `@nxgt/drizzle` 0.6.1 or earlier, over `drizzle-orm/bun-sql`: a
+**When:** on `@softistx/drizzle` 0.6.1 or earlier, over `drizzle-orm/bun-sql`: a
 unique violation, or any other database error, reaches the `catch` as
 Drizzle's `DrizzleQueryError` instead of a `ConflictError` or a `DataError`
 with its `sqlState`.
@@ -274,7 +274,7 @@ error as it was.
 SQLSTATE:
 
 ```sh
-bun add @nxgt/drizzle@latest
+bun add @softistx/drizzle@latest
 ```
 
 On a version that cannot move, read the SQLSTATE yourself:
@@ -296,7 +296,7 @@ deleting a row something still points at.
 **Fix:**
 
 ```ts
-import { ForeignKeyError } from '@nxgt/drizzle';
+import { ForeignKeyError } from '@softistx/drizzle';
 
 if (error instanceof ForeignKeyError) return badRequest(error.constraint);
 ```
@@ -312,7 +312,7 @@ rules apart; PostgreSQL does not say which column was wrong.
 **Fix:**
 
 ```ts
-import { CheckViolationError } from '@nxgt/drizzle';
+import { CheckViolationError } from '@softistx/drizzle';
 
 try {
 	await users.create({ email, age });
@@ -369,7 +369,7 @@ await users.findById(id.data);
 ```
 
 ```ts
-import { InvalidValueError } from '@nxgt/drizzle';
+import { InvalidValueError } from '@softistx/drizzle';
 
 try {
 	return await users.getById(request.params.id);
@@ -392,7 +392,7 @@ methods do not see.
 **Fix:**
 
 ```ts
-import { NotFoundError } from '@nxgt/drizzle';
+import { NotFoundError } from '@softistx/drizzle';
 
 const row = await users.findById(id); // undefined instead of throwing
 await users.getById(id, { withDeleted: true }); // or look past the stamp
@@ -427,7 +427,7 @@ the two it came from, and `error.key` is the key.
 **Fix:**
 
 ```ts
-import { ArgumentError } from '@nxgt/drizzle';
+import { ArgumentError } from '@softistx/drizzle';
 
 try {
 	await users.findMany({ where: { [query.field]: query.value } });
@@ -572,7 +572,7 @@ is); the message leaves the values out.
 decide; answer the request with a 409.
 
 ```ts
-import { OptimisticLockError } from '@nxgt/drizzle';
+import { OptimisticLockError } from '@softistx/drizzle';
 
 if (error instanceof OptimisticLockError) {
 	return c.json({ error: 'Changed since you read it', version: error.actualVersion }, 409);
@@ -789,7 +789,7 @@ input, so it is a 400, not a 500.
 **Fix:**
 
 ```ts
-import { InvalidCursorError } from '@nxgt/drizzle';
+import { InvalidCursorError } from '@softistx/drizzle';
 
 try {
 	return await users.paginateByCursor({ after: query.cursor });
@@ -814,7 +814,7 @@ same `catch` covers it.
 **Fix:**
 
 ```ts
-import { encodeCursor } from '@nxgt/drizzle';
+import { encodeCursor } from '@softistx/drizzle';
 
 // only `nextCursor`, or `encodeCursor`, produces a cursor this reads
 const cursor = encodeCursor({ key: 'createdAt:asc', values: [row.createdAt, row.id] });
@@ -851,7 +851,7 @@ carries the `table`.
 **Fix:** treat it as any other bad cursor, and hand back the first page:
 
 ```ts
-import { InvalidCursorError } from '@nxgt/drizzle';
+import { InvalidCursorError } from '@softistx/drizzle';
 
 try {
 	return await users.paginateByCursor({ orderBy: 'createdAt', after });
@@ -1018,8 +1018,8 @@ differently per isolation level — and retry the whole transaction, not the
 statement that failed:
 
 ```ts
-import { DataError } from '@nxgt/drizzle';
-import { withTransaction } from '@nxgt/drizzle/pg';
+import { DataError } from '@softistx/drizzle';
+import { withTransaction } from '@softistx/drizzle/pg';
 
 async function serializable<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
 	for (let attempt = 1; ; attempt++) {

@@ -1,6 +1,6 @@
 # Roadmap
 
-Where `@nxgt/mongo-meilisearch` is going. A direction, not a commitment: the
+Where `@softistx/mongo-meilisearch` is going. A direction, not a commitment: the
 version an item shipped in is the only number on this page.
 
 ## Now
@@ -20,7 +20,7 @@ _Nothing queued._
 - **Partial updates** — a change sends the whole document the transform gives,
   never a patch. The transform is a function of the document alone, which is
   also what makes a change safe to apply twice.
-- **Keeping the index's settings** — that is `@nxgt/meilisearch`'s `syncIndex`
+- **Keeping the index's settings** — that is `@softistx/meilisearch`'s `syncIndex`
   / `syncIndexes`, run as a deployment step. This package writes documents.
 - **Joining other collections into a document** — the transform may read them,
   but a change to one of them does not reach the index: the sync follows the
@@ -43,7 +43,7 @@ _Nothing queued._
 ## Shipped
 
 - **Several collections from one config** — `createSearchSyncs(mongo, config)`
-  over what `@nxgt/mongo`'s `openMongo` returns: one entry per collection,
+  over what `@softistx/mongo`'s `openMongo` returns: one entry per collection,
   under the key the Mongo wires it as, and one `syncIndexes`, `reindexAll`,
   `start` and `close` for all of them, with `failed` for the first sync that
   stops. It is `@nxgt/mongo-search-kit`, folded in and renamed
@@ -73,15 +73,15 @@ _Nothing queued._
   package's boundaries are, a troubleshooting page whose headings are the
   exact error text, and this roadmap, installed in `docs/` rather than left on
   GitHub — 0.1.7.
-- **`@nxgt/mongo` 0.15.0** — a deduplicated file write two callers cannot
+- **`@softistx/mongo` 0.15.0** — a deduplicated file write two callers cannot
   both win — 0.1.6.
-- **`@nxgt/mongo` 0.14.0** — files under its `./gridfs` subpath — 0.1.5.
-- **`@nxgt/mongo` 0.13.0** — `upsert` in one round trip — 0.1.4.
+- **`@softistx/mongo` 0.14.0** — files under its `./gridfs` subpath — 0.1.5.
+- **`@softistx/mongo` 0.13.0** — `upsert` in one round trip — 0.1.4.
 - **A reindex's cost written down** — it holds one id per live document in
   memory and pages the whole index, so it is a deployment step — 0.1.3.
-- **`@nxgt/mongo` 0.12.0** — strings from outside read from the schema —
+- **`@softistx/mongo` 0.12.0** — strings from outside read from the schema —
   0.1.2.
-- **A peer range that matches what it is built against** — `@nxgt/mongo`
+- **A peer range that matches what it is built against** — `@softistx/mongo`
   `^0.11.0`, which has the `position` this package records while a collection
   is quiet — 0.1.1.
 - **First release** — `createSearchSync` with a transform typed by both

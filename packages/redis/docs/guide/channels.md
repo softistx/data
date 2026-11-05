@@ -7,7 +7,7 @@ by a schema on both ends.
 
 ```ts
 import { z } from 'zod';
-import { connectRedis, defineChannel, publish, subscribe } from '@nxgt/redis';
+import { connectRedis, defineChannel, publish, subscribe } from '@softistx/redis';
 
 export const userCreated = defineChannel({
 	name: 'user.created',
@@ -87,7 +87,7 @@ const handed = await publish(redis.client, userCreated, user);
 The payload is checked against the schema **before** it is published:
 
 ```ts
-import { RedisError } from '@nxgt/redis';
+import { RedisError } from '@softistx/redis';
 
 try {
 	await publish(redis.client, userCreated, { id: 'u1' } as never);
@@ -162,7 +162,7 @@ The definition, shared:
 ```ts
 // events.ts
 import { z } from 'zod';
-import { defineChannel } from '@nxgt/redis';
+import { defineChannel } from '@softistx/redis';
 
 export const userCreated = defineChannel({
 	name: 'user.created',
@@ -174,7 +174,7 @@ The server, publishing after a write:
 
 ```ts
 import { Hono } from 'hono';
-import { connectRedis, publish } from '@nxgt/redis';
+import { connectRedis, publish } from '@softistx/redis';
 import { userCreated } from './events';
 
 const redis = await connectRedis(process.env.REDIS_URL!);
@@ -190,7 +190,7 @@ app.post('/users', async (c) => {
 The worker, reacting:
 
 ```ts
-import { closeRedis, connectRedis, subscribe } from '@nxgt/redis';
+import { closeRedis, connectRedis, subscribe } from '@softistx/redis';
 import { userCreated } from './events';
 
 const redis = await connectRedis(process.env.REDIS_URL!);

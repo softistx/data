@@ -25,7 +25,7 @@ export type PayloadOf<D> =
 /**
  * One channel, bound to a client and carrying its prefixed name.
  *
- * `subscribe` is the Redis's, not `@nxgt/redis`'s: it hands back the same
+ * `subscribe` is the Redis's, not `@softistx/redis`'s: it hands back the same
  * `Subscription` — so a caller can still close one early — and also records
  * it, so `redis.close()` closes the ones nobody did. Each subscription holds a
  * duplicated connection, which is what makes a forgotten one cost something.

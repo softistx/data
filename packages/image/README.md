@@ -1,12 +1,12 @@
-# @nxgt/image
+# @softistx/image
 
 Avatar and photo uploads on **Bun's own `Bun.Image`**: an upload is checked by
 its first bytes, cropped to a square, resized and re-encoded to WebP, with
 every piece of metadata stripped. Refusals are thrown before anything is
-stored, and `@nxgt/image/s3` stores the result in a `@nxgt/s3` bucket.
+stored, and `@softistx/image/s3` stores the result in a `@softistx/s3` bucket.
 
 ```ts
-import { defineImageSet } from '@nxgt/image';
+import { defineImageSet } from '@softistx/image';
 
 const avatars = defineImageSet();
 const { variants } = await avatars.process(await request.blob());
@@ -17,9 +17,20 @@ const { variants } = await avatars.process(await request.blob());
 
 ## Install
 
+`@softistx/image` is a private package on GitHub Packages. It moved from
+`@nxgt/image` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+```
+
 ```sh
-bun add @nxgt/image typescript @types/bun@^1.4.1
-bun add @nxgt/s3   # optional: only for @nxgt/image/s3
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/image typescript @types/bun@^1.4.1
+bun add @softistx/s3   # optional: only for @softistx/image/s3
 ```
 
 - **Bun 1.4.1 or later, and Bun only.** `Bun.Image` landed in 1.4.1; this
@@ -27,15 +38,15 @@ bun add @nxgt/s3   # optional: only for @nxgt/image/s3
   work is Bun's own. HEIC decodes on macOS and Windows and is refused on Linux.
 - `typescript` `^6.0.3 || ^7.0.0`: required peer.
 - `@types/bun` `^1.4.1`: needed to typecheck the shipped declarations.
-- `@nxgt/s3`: **optional** peer, needed only for the `/s3` subpath. The root
+- `@softistx/s3`: **optional** peer, needed only for the `/s3` subpath. The root
   entry never imports it.
 
 ## Subpaths
 
 | Subpath | Exports |
 | --- | --- |
-| `@nxgt/image` | `defineImageSet`, `ImageError`, and the types `ImageSet`, `ImageSetOptions`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
-| `@nxgt/image/s3` | `bindImageStore`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@nxgt/s3`) |
+| `@softistx/image` | `defineImageSet`, `ImageError`, and the types `ImageSet`, `ImageSetOptions`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
+| `@softistx/image/s3` | `bindImageStore`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
 
 ## Process an upload
 
@@ -43,7 +54,7 @@ bun add @nxgt/s3   # optional: only for @nxgt/image/s3
 is a `Uint8Array`, an `ArrayBuffer`, a `Blob` or a `ReadableStream<Uint8Array>`.
 
 ```ts
-import { defineImageSet, ImageError, type ImageErrorCode } from '@nxgt/image';
+import { defineImageSet, ImageError, type ImageErrorCode } from '@softistx/image';
 import { Hono } from 'hono'; // hono is only the example router
 
 const avatars = defineImageSet({ sizes: [256, 64] });
@@ -88,14 +99,14 @@ Any other input type is a `TypeError`.
 
 ## Store the variants
 
-`bindImageStore` stores every size in a `@nxgt/s3` bucket whose key takes a
+`bindImageStore` stores every size in a `@softistx/s3` bucket whose key takes a
 `size` beside its other params. Put a **fresh id per upload** in the key.
 
 ```ts
 import { randomUUID } from 'node:crypto';
-import { defineImageSet } from '@nxgt/image';
-import { bindImageStore } from '@nxgt/image/s3';
-import { bindBucket, defineBucket } from '@nxgt/s3';
+import { defineImageSet } from '@softistx/image';
+import { bindImageStore } from '@softistx/image/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
 
 const avatarBucket = defineBucket({
 	bucket: 'avatars',
@@ -139,7 +150,7 @@ set is defined.
 | `concurrency` | `number` | `2` | how many uploads decode at once, 1 to 64. Not a hard memory ceiling: Bun keeps each PNG it encodes until a later collection (see [Traps](#traps)) |
 
 ```ts
-import { defineImageSet } from '@nxgt/image';
+import { defineImageSet } from '@softistx/image';
 
 const photos = defineImageSet({
 	sizes: [1024, 256],
@@ -157,7 +168,7 @@ to keep another one, in pixels of the picture **as a person sees it, after EXIF
 rotation**: `(x, y)` is its top-left corner.
 
 ```ts
-import { defineImageSet } from '@nxgt/image';
+import { defineImageSet } from '@softistx/image';
 
 const avatars = defineImageSet();
 const { variants } = await avatars.process(await request.blob(), {
@@ -176,7 +187,7 @@ every other metadata are removed, so a photo's location never reaches a stored
 file.
 
 ```ts
-import { defineImageSet } from '@nxgt/image';
+import { defineImageSet } from '@softistx/image';
 
 const [large, small] = (await defineImageSet().process(bytes)).variants;
 await Bun.write('avatar-256.webp', large.bytes);
@@ -251,13 +262,13 @@ is present, otherwise a crop where a missing, blank or non-numeric value is
 `NaN`. Nothing is validated here: the set refuses it as `INVALID_CROP`.
 
 ```ts
-import { cropFromQuery } from '@nxgt/image';
+import { cropFromQuery } from '@softistx/image';
 
 const crop = cropFromQuery(new URL(request.url).searchParams);
 const processed = await set.process(await request.blob(), { crop });
 ```
 
-### `uploadImage(store, owner, request)` (`@nxgt/image/s3`)
+### `uploadImage(store, owner, request)` (`@softistx/image/s3`)
 
 `<P extends { imageId: string }>(store, owner: Omit<P, 'imageId'>, request: Request) => Promise<{ id, version, variants }>`.
 Refuses a request whose `content-type` is not `image/*` with
@@ -267,13 +278,13 @@ byte limit is `TOO_LARGE`; a bad crop is `INVALID_CROP`. Save `id` and
 `version`, then remove the former image.
 
 ```ts
-import { uploadImage } from '@nxgt/image/s3';
+import { uploadImage } from '@softistx/image/s3';
 
 // PUT /images/item?x=0&y=0&size=300
 const { id, version } = await uploadImage(avatars, { userId }, request);
 ```
 
-### `bindImageStore(set, bucket)` (`@nxgt/image/s3`)
+### `bindImageStore(set, bucket)` (`@softistx/image/s3`)
 
 `<P extends { size: number }>(set: ImageSet, bucket: BoundBucket<P>) => ImageStore<Omit<P, 'size'>>`.
 The bucket's key takes a `size` number beside its other params; the store's
@@ -283,7 +294,7 @@ methods take the params without it.
 | --- | --- |
 | `replace(params, input, { crop }?)` | `Promise<StoredImage>`: processes the upload, puts every size as `image/webp`, returns `{ version, variants }`. A refused upload writes nothing; a failed put deletes only the keys whose put succeeded |
 | `remove(params)` | `Promise<void>`: deletes every size; a missing object is fine |
-| `presignGet(params, size, options?)` | a signed URL for one size (`options` is `@nxgt/s3`'s `PresignGetOptions`). A `size` outside the set is a `RangeError` |
+| `presignGet(params, size, options?)` | a signed URL for one size (`options` is `@softistx/s3`'s `PresignGetOptions`). A `size` outside the set is a `RangeError` |
 | `bytes(params, size)` | `Promise<Uint8Array \| undefined>` |
 | `keyFor(params, size)` | the key of one size. A `size` outside the set is a `RangeError` |
 
@@ -317,7 +328,7 @@ check failed. Every one is thrown before anything is stored.
 | `INVALID_CROP` | `crop` | the `crop` is not three whole numbers of 0 or more, or does not fit the image |
 
 ```ts
-import { defineImageSet, ImageError } from '@nxgt/image';
+import { defineImageSet, ImageError } from '@softistx/image';
 
 try {
 	await defineImageSet().process(bytes);
@@ -342,7 +353,7 @@ The exact messages of the other errors, each explained in
 - `ImageError` `INVALID_CROP`: [`a crop is { x, y, size }, three whole numbers of 0 or more`](docs/troubleshooting.md#a-crop-is--x-y-size--three-whole-numbers-of-0-or-more)
 - `ImageError` `INVALID_CROP`: [`a <size>px crop at (<x>, <y>) does not fit the <w>x<h> image`](docs/troubleshooting.md#a-sizepx-crop-at-x-y-does-not-fit-the-wxh-image)
 - `RangeError`: [`<call>: size <n> is not one of the set's sizes (<sizes>)`](docs/troubleshooting.md#call-size-n-is-not-one-of-the-sets-sizes-sizes)
-- `TypeError` on an old Bun: [`@nxgt/image needs Bun 1.4.1 or later, where Bun.Image exists`](docs/troubleshooting.md#nxgtimage-needs-bun-141-or-later-where-bunimage-exists)
+- `TypeError` on an old Bun: [`@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists`](docs/troubleshooting.md#nxgtimage-needs-bun-141-or-later-where-bunimage-exists)
 
 ## What does not compile
 

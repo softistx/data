@@ -11,8 +11,8 @@ for a whole restore, `restoreCollections` when `collections`, `as` or
 Its own options are in [getting started](getting-started.md#restore).
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { mongoTarget } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { mongoTarget } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -31,7 +31,7 @@ const restored = await backups.restore(latest.id, mongoTarget({ db: client.db('s
 ```
 
 `restore` itself — `identities`, `from`, `only`, and the checks it makes on
-every object before a byte is decrypted — is `@nxgt/backup`'s.
+every object before a byte is decrypted — is `@softistx/backup`'s.
 
 ## `mongoTarget`
 
@@ -100,7 +100,7 @@ A collection is never written in place:
 3. the documents are inserted into it, in ordered batches of up to 1000
    documents or 8 MiB, with **`bypassDocumentValidation`**;
 4. its indexes are built;
-5. only once the entry's stream has ended cleanly — `@nxgt/backup` checks
+5. only once the entry's stream has ended cleanly — `@softistx/backup` checks
    every byte against what it recorded, and can only say so at the end — it
    is **renamed into place**.
 
@@ -121,7 +121,7 @@ lands nothing of that collection.
 ## `EXISTS` and `replace`
 
 ```ts
-import { MongoBackupError, mongoTarget } from '@nxgt/mongo-backup';
+import { MongoBackupError, mongoTarget } from '@softistx/mongo-backup';
 
 try {
 	await backups.restore(id, mongoTarget({ db: client.db('shop') }), { identities });
@@ -162,7 +162,7 @@ made with `mkdtemp` and readable only by the user that runs the restore,
 since the changes hold whole documents in the clear — until its stream has
 ended cleanly; then it is applied, in order, and the folder removed. A
 change applied cannot be taken back, so none is applied before
-`@nxgt/backup` has checked the whole entry.
+`@softistx/backup` has checked the whole entry.
 
 - **Document changes** to one collection go as ordered bulk writes of up
   to 1000, with `bypassDocumentValidation`. An insert or a replace is a
@@ -187,7 +187,7 @@ await backups.restore(next.id, mongoTarget({ db: client.db('shop-restored') }), 
 - **`dropDatabase` drops the database restored into**, whatever else it
   holds — [incremental](incremental.md#a-dropped-database).
 - **`tmpDir` needs room for the largest changes entry**, decrypted and
-  decompressed — on top of the room `@nxgt/backup`'s own `tmpDir` needs for
+  decompressed — on top of the room `@softistx/backup`'s own `tmpDir` needs for
   each object. `tmpDir: '/var/tmp'` when `/tmp` is a small tmpfs.
 
 What each recorded change is is on the
@@ -224,8 +224,8 @@ application at it, is the safest way back:
 
 ```ts
 // restore.ts — `bun run restore.ts <backup id> <database>`
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { mongoTarget } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { mongoTarget } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const [id, database] = Bun.argv.slice(2);
@@ -301,8 +301,8 @@ only the documents a query takes — from a backup, chain included, under
 their own names or others, into a database that already holds other data.
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { restoreCollections } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { restoreCollections } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -337,7 +337,7 @@ collection is downloaded, decrypted, written to the scratch database and
 indexed, and every change applied, before one byte reaches `db`. Plan for
 the time, and for the room on the server, of a full restore.
 
-The rebuild is an ordinary `restore`: a `BackupError` from `@nxgt/backup`
+The rebuild is an ordinary `restore`: a `BackupError` from `@softistx/backup`
 or a driver error passes through as it is; a refusal of the `mongoTarget`
 behind it is told as `restoreCollections: …`, same class and code, the
 `mongoTarget:` original as its `cause` ([errors](errors.md)). The scratch
@@ -504,7 +504,7 @@ the backup's time:
   view there is dropped first.
 
 ```ts
-import { MongoBackupError, restoreCollections } from '@nxgt/mongo-backup';
+import { MongoBackupError, restoreCollections } from '@softistx/mongo-backup';
 
 try {
 	await restoreCollections(backups, id, { identities, db: client.db('shop'), collections: ['orders'] });
@@ -609,8 +609,8 @@ A function an admin route or a job calls to restore one customer as the
 last backup had them, without touching anything else:
 
 ```ts
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
-import { MongoBackupError, restoreCollections } from '@nxgt/mongo-backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
+import { MongoBackupError, restoreCollections } from '@softistx/mongo-backup';
 import { MongoClient } from 'mongodb';
 
 const client = await MongoClient.connect(process.env.MONGO_URL as string);
@@ -677,7 +677,7 @@ is refused for not being empty, which leaves it as it was. In `db`:
 | `TypeError: restoreCollections: …` | `restoreCollections` given options it cannot use — [the messages](errors.md#the-bare-typeerrors) |
 | `MongoBackupError` `EXISTS`, from `restoreCollections` | a collection or view to restore is already in `db`, without `replace`; or the `scratch` given holds collections — [whole collections](#whole-collections) |
 | `MongoBackupError` `NOT_FOUND` | a name in `restoreCollections`' `collections` list is not in the backup — [`collections`](#collections-names-at-the-backups-time) |
-| `BackupError` `INTEGRITY`, `DECRYPT`, … | the backup itself — `@nxgt/backup`'s, passed through |
+| `BackupError` `INTEGRITY`, `DECRYPT`, … | the backup itself — `@softistx/backup`'s, passed through |
 | a driver error — `MongoServerError: E11000 duplicate key error …`, a refused write, a lost connection | passed through unchanged; its message may quote collection names and values |
 
 Every message is in [errors](errors.md) and in

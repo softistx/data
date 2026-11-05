@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
 import { generateIdentity, identityToRecipient } from 'age-encryption';
 import { BSON, type Db } from 'mongodb';
 

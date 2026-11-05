@@ -1,4 +1,4 @@
-import type { BackupInfo } from '@nxgt/backup';
+import type { BackupInfo } from '@softistx/backup';
 import type { Db } from 'mongodb';
 import { MongoBackupError } from '../errors';
 

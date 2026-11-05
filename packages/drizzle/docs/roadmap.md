@@ -1,19 +1,19 @@
 # Roadmap
 
-Where `@nxgt/drizzle` is going. A direction, not a commitment: the version an
+Where `@softistx/drizzle` is going. A direction, not a commitment: the version an
 item shipped in is the only number on this page.
 
 ## Now
 
 - **Silent updates** — `update` and `updateMany` take `{ audit: false }`, as
-  `@nxgt/mongo` does since 0.24: `version`, `updatedAt` (a `$onUpdate` column
+  `@softistx/mongo` does since 0.24: `version`, `updatedAt` (a `$onUpdate` column
   too) and `updatedBy` are left as they were, in the repository's
   transaction, with the table's checks and coercion.
 
 ## Next
 
 - **Hooks around the writes** — `beforeCreate`, `afterUpdate` and the rest,
-  typed by the table, as `@nxgt/mongo` runs them around a collection's
+  typed by the table, as `@softistx/mongo` runs them around a collection's
   writes: a field filled before every create, an audit row written in the
   same transaction after every delete. With them, `upsert` would tell the
   hooks which half ran, as it does there.
@@ -23,9 +23,9 @@ The dialects under **Later** come after.
 ## Later
 
 - **MySQL** — `createRepository`, pagination and `withTransaction` under
-  `@nxgt/drizzle/mysql`, throwing the same error classes as
-  `@nxgt/drizzle/pg`, so an `instanceof` works across dialects.
-- **SQLite** — the same surface under `@nxgt/drizzle/sqlite`.
+  `@softistx/drizzle/mysql`, throwing the same error classes as
+  `@softistx/drizzle/pg`, so an `instanceof` works across dialects.
+- **SQLite** — the same surface under `@softistx/drizzle/sqlite`.
 
 ## Not planned
 
@@ -63,7 +63,7 @@ The dialects under **Later** come after.
   Bun's `SQL` sends it, so a unique violation over `drizzle-orm/bun-sql` is a
   `ConflictError` and every other database error carries its `sqlState` —
   0.6.2.
-- **`upsert`, optimistic locking and actor stamps, as `@nxgt/mongo` has
+- **`upsert`, optimistic locking and actor stamps, as `@softistx/mongo` has
   them** — `upsert(where, values)` inserts or updates in one
   `INSERT … ON CONFLICT` on the columns a unique constraint covers, and
   refuses to write over a soft-deleted row; a table with an integer

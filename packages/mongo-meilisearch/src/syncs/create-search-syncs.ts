@@ -1,9 +1,9 @@
-import type { SyncReport, TypedIndex } from '@nxgt/meilisearch';
+import type { SyncReport, TypedIndex } from '@softistx/meilisearch';
 import type {
 	AnyCollectionDefinition,
 	Mongo,
 	TypedCollection,
-} from '@nxgt/mongo';
+} from '@softistx/mongo';
 import { createSearchSync } from '../sync/create-search-sync';
 import type {
 	ReindexReport,

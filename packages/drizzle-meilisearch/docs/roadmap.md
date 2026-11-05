@@ -1,6 +1,6 @@
 # Roadmap
 
-Where `@nxgt/drizzle-meilisearch` is going. A direction, not a commitment: the
+Where `@softistx/drizzle-meilisearch` is going. A direction, not a commitment: the
 version an item shipped in is the only number on this page.
 
 The scope is narrow on purpose. This package removes the collage around a
@@ -29,7 +29,7 @@ _Nothing queued._
 ## Not planned
 
 - **Following the table's changes, a `start()` and a resume point** — the one
-  that matters. `@nxgt/mongo-meilisearch` follows a MongoDB change stream and
+  that matters. `@softistx/mongo-meilisearch` follows a MongoDB change stream and
   records where it stopped; PostgreSQL offers nothing equivalent a library
   could read without owning the deployment. Logical replication wants a
   replication slot, a publication, `wal_level=logical` and a connection that
@@ -41,7 +41,7 @@ _Nothing queued._
   because nothing is followed. `reindexAll` is the way back to a correct index.
 - **Reading the primary key from the table, so `toIndexId` could be optional**
   — Drizzle 1.0's column types do not carry `.primaryKey()`, which is why
-  `@nxgt/drizzle`'s own `PrimaryKeyOf` falls back to the key `id`. A guessed
+  `@softistx/drizzle`'s own `PrimaryKeyOf` falls back to the key `id`. A guessed
   index id writes documents under an id nothing can take out again; one line
   per sync says it outright, and says it where the index's id type can check
   it.

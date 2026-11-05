@@ -10,7 +10,7 @@ import {
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bindBackup, defineBackup, localRepository } from '@nxgt/backup';
+import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
 import { contents } from '../../test/fixtures';
 import { startMongo, type TestServer } from '../../test/mongo';
 import { rejection } from '../../test/rejection';

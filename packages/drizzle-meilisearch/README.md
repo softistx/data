@@ -1,17 +1,17 @@
-# @nxgt/drizzle-meilisearch
+# @softistx/drizzle-meilisearch
 
 Keeps a [Meilisearch](https://www.meilisearch.com) index in step with a
 PostgreSQL table: a typed transform from a Drizzle row to a document, a full
 reindex, and one call per write.
 
 ```ts
-import { createSearchSync } from '@nxgt/drizzle-meilisearch';
+import { createSearchSync } from '@softistx/drizzle-meilisearch';
 
-const articleRepository = createRepository(db, articles); // @nxgt/drizzle
+const articleRepository = createRepository(db, articles); // @softistx/drizzle
 
 const articleSearch = createSearchSync({
 	repository: articleRepository,
-	index: bindIndex(meili, articleIndex),        // @nxgt/meilisearch
+	index: bindIndex(meili, articleIndex),        // @softistx/meilisearch
 	toIndexId: (article) => article.id,
 	transform: (article) =>
 		article.draft ? null : { id: article.id, title: article.title },
@@ -32,15 +32,26 @@ it removes the collage around a write — the transform, the id, the batching,
 the delete of a row that stopped qualifying — and not the decision of when to
 index. [The roadmap](docs/roadmap.md) says why.
 
-> **0.x, on `@nxgt/drizzle` and `@nxgt/meilisearch`.** The API is still settling.
+> **0.x, on `@softistx/drizzle` and `@softistx/meilisearch`.** The API is still settling.
 
 ## Install
 
-```sh
-bun add @nxgt/drizzle-meilisearch @nxgt/drizzle @nxgt/meilisearch drizzle-orm@rc meilisearch typescript
+`@softistx/drizzle-meilisearch` is a private package on GitHub Packages. It moved from
+`@nxgt/drizzle-meilisearch` (npm), which gets no new version: replace the name in your imports
+and `package.json`. Tell your package manager where the scope lives and give it
+a token with `read:packages`. With Bun, in `bunfig.toml`:
+
+```toml
+[install.scopes]
+"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
 ```
 
-- `@nxgt/drizzle` and `@nxgt/meilisearch`: required peers. The repository and
+```sh
+export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+bun add @softistx/drizzle-meilisearch @softistx/drizzle @softistx/meilisearch drizzle-orm@rc meilisearch typescript
+```
+
+- `@softistx/drizzle` and `@softistx/meilisearch`: required peers. The repository and
   the index are theirs, and so are their options; this package creates
   neither.
 - `drizzle-orm` `>=1.0.0-rc.4 <2` and `meilisearch` `>=0.62.0 <1`: required
@@ -52,12 +63,12 @@ bun add @nxgt/drizzle-meilisearch @nxgt/drizzle @nxgt/meilisearch drizzle-orm@rc
 
 ## Setup
 
-The table is `@nxgt/drizzle`'s and the index is `@nxgt/meilisearch`'s; this
+The table is `@softistx/drizzle`'s and the index is `@softistx/meilisearch`'s; this
 package defines neither:
 
 ```ts
-import { id, softDelete, timestamps } from '@nxgt/drizzle/pg';
-import { defineIndex } from '@nxgt/meilisearch';
+import { id, softDelete, timestamps } from '@softistx/drizzle/pg';
+import { defineIndex } from '@softistx/meilisearch';
 import { boolean, pgTable, text } from 'drizzle-orm/pg-core';
 
 export const articles = pgTable('articles', {
@@ -83,13 +94,13 @@ export const articleIndex = defineIndex<ArticleHit>()({
 Then, where the app starts:
 
 ```ts
-import { createRepository } from '@nxgt/drizzle/pg';
-import { bindIndex } from '@nxgt/meilisearch';
-import { createSearchSync } from '@nxgt/drizzle-meilisearch';
+import { createRepository } from '@softistx/drizzle/pg';
+import { bindIndex } from '@softistx/meilisearch';
+import { createSearchSync } from '@softistx/drizzle-meilisearch';
 
 export const articleRepository = createRepository(db, articles);
 export const index = bindIndex(meili, articleIndex);
-await index.sync(); // the index's settings are @nxgt/meilisearch's to apply
+await index.sync(); // the index's settings are @softistx/meilisearch's to apply
 
 export const articleSearch = createSearchSync({
 	repository: articleRepository,
@@ -174,7 +185,7 @@ Every failure of a write or a reindex is a `SearchSyncError`, with the sync's
 | `FAILED` | anything else: the transform threw, PostgreSQL or Meilisearch refused. The message says what the sync was doing |
 
 ```ts
-import { SearchSyncError } from '@nxgt/drizzle-meilisearch';
+import { SearchSyncError } from '@softistx/drizzle-meilisearch';
 
 try {
 	await articleSearch.indexRow(article, { wait: true });
@@ -217,7 +228,7 @@ function createSearchSync<TTable extends PgTable, I extends AnyIndexDefinition>(
 | --- | --- | --- |
 | `repository: SyncRepository<TTable>` | | from `createRepository`, or one narrowed by `with(tx)`: the table and `paginateByCursor` are all this package reads |
 | `index: TypedIndex<I>` | | from `bindIndex` |
-| `transform: Transform<TTable, I>` | | `(row: Row<TTable>) => DocumentOf<I> \| null`, or a promise of it. `Row` is `@nxgt/drizzle`'s, `DocumentOf` `@nxgt/meilisearch`'s |
+| `transform: Transform<TTable, I>` | | `(row: Row<TTable>) => DocumentOf<I> \| null`, or a promise of it. `Row` is `@softistx/drizzle`'s, `DocumentOf` `@softistx/meilisearch`'s |
 | `toIndexId: ToIndexId<TTable, I>` | | `(row: Row<TTable>) => IdOf<I>`. **Required** |
 | `name: string` | `'<table>:<index uid>'` | what the errors carry as `sync` |
 | `batchSize: number` | `500` | documents, or ids, per Meilisearch task |
@@ -296,7 +307,7 @@ Each is a `@ts-expect-error` case in this package's type tests.
   worker: a row is indexed when the application says so.
 - **No partial updates.** A write sends the whole document the transform
   gives, never a patch.
-- **Keeping the index's settings** — that is `@nxgt/meilisearch`'s `sync()`.
+- **Keeping the index's settings** — that is `@softistx/meilisearch`'s `sync()`.
 - **Joining other tables into a document.** The transform may read them, but
   a write to them does not reach the index.
 

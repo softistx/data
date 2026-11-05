@@ -1,13 +1,13 @@
 # Roadmap
 
-Where `@nxgt/backup` is going. A direction, not a commitment: the version an
+Where `@softistx/backup` is going. A direction, not a commitment: the version an
 item shipped in is the only number on this page.
 
 ## Next
 
 - **Granular restore** — part of a database backup — one collection, say —
   without restoring the rest. `only` already picks whole entries; for
-  MongoDB it is the next step of `@nxgt/mongo-backup`.
+  MongoDB it is the next step of `@softistx/mongo-backup`.
 
 ## Later
 
@@ -35,8 +35,8 @@ item shipped in is the only number on this page.
 
 ## Shipped
 
-- **A MongoDB source and target, `@nxgt/mongo-backup`** — `@nxgt/mongo-backup`
-  0.1.0, a separate package peering on `@nxgt/backup`: a full backup of every
+- **A MongoDB source and target, `@softistx/mongo-backup`** — `@softistx/mongo-backup`
+  0.1.0, a separate package peering on `@softistx/backup`: a full backup of every
   collection at one cluster time, views and GridFS buckets included;
   incremental and differential backups read from the change stream, its
   position kept as the backup's `position`; and a restore in which each

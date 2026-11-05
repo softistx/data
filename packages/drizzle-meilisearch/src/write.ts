@@ -19,7 +19,7 @@ export async function indexRows(
 		// then deletes every id, which is only safe while no id is on both
 		// sides: two states of one row in the same call — a caller batching
 		// its writes can hand them over — would otherwise delete the document
-		// the same call had just added. `@nxgt/mongo-meilisearch` gets this
+		// the same call had just added. `@softistx/mongo-meilisearch` gets this
 		// from the `Map` its follower buffers into; here the list is the
 		// caller's, so the dedup belongs on this side.
 		const entries = new Map<string, Entry>();
