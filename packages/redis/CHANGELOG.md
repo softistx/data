@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.14.0
+
+### Minor Changes
+
+- [#344](https://github.com/softistx/nxgt-data/pull/344) [`6723b89`](https://github.com/softistx/nxgt-data/commit/6723b89036eadc343fecba9287118ea078d246f9) Thanks [@SteveGT96](https://github.com/SteveGT96)! - The package moved from `@nxgt/redis` (npm) to `@softistx/redis` on GitHub Packages, private. Nothing in the API changed: replace `@nxgt/redis` with `@softistx/redis` in your imports and `package.json`, and add the `@softistx` scope to `bunfig.toml` with a token that has `read:packages`. `@nxgt/redis` gets no new version.
+
 ## 0.13.0
 
 ### Minor Changes

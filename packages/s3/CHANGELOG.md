@@ -1,5 +1,11 @@
 # @softistx/s3
 
+## 0.12.0
+
+### Minor Changes
+
+- [#344](https://github.com/softistx/nxgt-data/pull/344) [`6723b89`](https://github.com/softistx/nxgt-data/commit/6723b89036eadc343fecba9287118ea078d246f9) Thanks [@SteveGT96](https://github.com/SteveGT96)! - The package moved from `@nxgt/s3` (npm) to `@softistx/s3` on GitHub Packages, private. Nothing in the API changed: replace `@nxgt/s3` with `@softistx/s3` in your imports and `package.json`, and add the `@softistx` scope to `bunfig.toml` with a token that has `read:packages`. `@nxgt/s3` gets no new version.
+
 ## 0.11.0
 
 ### Minor Changes

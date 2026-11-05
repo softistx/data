@@ -1,5 +1,11 @@
 # @softistx/drizzle
 
+## 0.8.0
+
+### Minor Changes
+
+- [#344](https://github.com/softistx/nxgt-data/pull/344) [`6723b89`](https://github.com/softistx/nxgt-data/commit/6723b89036eadc343fecba9287118ea078d246f9) Thanks [@SteveGT96](https://github.com/SteveGT96)! - The package moved from `@nxgt/drizzle` (npm) to `@softistx/drizzle` on GitHub Packages, private. Nothing in the API changed: replace `@nxgt/drizzle` with `@softistx/drizzle` in your imports and `package.json`, and add the `@softistx` scope to `bunfig.toml` with a token that has `read:packages`. `@nxgt/drizzle` gets no new version.
+
 ## 0.7.0
 
 ### Minor Changes
