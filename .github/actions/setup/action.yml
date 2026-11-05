@@ -1,6 +1,11 @@
 name: 'Setup'
 description: 'Common setup steps for CI jobs'
 
+inputs:
+  save-cache:
+    description: 'Save the Bun cache at the end of the job. "false" for a job that installs versions bun.lock does not hold: it restores the cache and never writes it.'
+    default: 'true'
+
 runs:
   using: 'composite'
   steps:
@@ -16,6 +21,25 @@ runs:
       uses: oven-sh/setup-bun@v2
       with:
         bun-version: 1.4.4
+    # Keyed on bun.lock. A pull request reads the cache the nightly `Full` job
+    # saved on develop (nightly.yml), and writes its own only when the lock
+    # moved.
+    - name: Cache Bun's install cache
+      if: inputs.save-cache == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.bun/install/cache
+        key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          bun-${{ runner.os }}-
+    - name: Restore Bun's install cache
+      if: inputs.save-cache != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.bun/install/cache
+        key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          bun-${{ runner.os }}-
     - name: Install dependencies
       # bunfig.toml reads GITHUB_TOKEN for the @softistx scope (GitHub
       # Packages, private). Every @softistx package is a workspace here, so

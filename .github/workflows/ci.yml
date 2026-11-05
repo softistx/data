@@ -8,34 +8,44 @@ on:
     # CI at all — no tests, no artifact check.
     branches: [develop, main, 'feat/**']
   # Pull requests only (owner's rule of 2026-11-02): a push run on `develop`
-  # re-checked the commit its pull request had just checked. Known, accepted
-  # cost: a cache written by a pull request is scoped to its own
-  # `refs/pull/<N>/merge`, so nothing is warm from `develop` and runs start
-  # cold (bun, mongod, Meilisearch, SeaweedFS, the Redis build).
+  # re-checked the commit its pull request had just checked. The caches a pull
+  # request reads (Bun, mongod, Meilisearch, SeaweedFS, the Redis build) are
+  # the ones the nightly `Full` job saves on develop (nightly.yml); a cache a
+  # pull request writes is scoped to its own `refs/pull/<N>/merge`.
 
 # A pull request's new push supersedes its run in progress.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# ONE light job per pull request (owner's rule of 2026-11-05, "CI stays
+# light"): Biome, build, type checking, and the tests of the members (packages
+# and examples) the change touches and of those that depend on them
+# (`scripts/affected.ts`), never the whole workspace, and `verify:artifacts`
+# when a package is selected. What the old job also ran moved to nightly.yml:
+# the whole workspace's tests, the artifacts check and the newest-peers matrix.
 jobs:
   ci:
     name: CI
     # The runner comes from the org variable CI_RUNNER_LIBS, JSON: a string or a
-    # label array; ubuntu-latest when unset. The jobs start their own servers
+    # label array; ubuntu-latest when unset. The job starts its own servers
     # (binaries cached or downloaded by the specs), so any runner will do.
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
-    # Measured on the 60 runs up to 2026-09-27: 6½ to 9¾ minutes, of which
-    # `bun install` took almost 4 — a Redis nothing used, compiled by a
-    # postinstall the setup action now skips — and the tests about 3. Past
-    # 25, it is hung, and the six-hour default would hold the runner for
+    # Measured on the laptop, 2026-11-05, with cold caches (the worst case: a
+    # change to scripts/ or a root file selects every member): build 2 s,
+    # type checking 6 s, every member's tests 359 s (Redis compiled and the
+    # four servers downloaded), verify:artifacts 67 s, about 7½ minutes. The
+    # CPU-capped vps runner can take 2.5 times that, plus the install: 20 to 22
+    # minutes. A change to one package with its dependents is far shorter.
+    # Past 25, it is hung, and the six-hour default would hold the runner for
     # nothing.
     timeout-minutes: 25
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          # `changeset status --since=origin/develop` needs the base branch.
+          # `scripts/affected.ts` and `changeset status` diff against the base
+          # branch.
           fetch-depth: 0
       - name: Setup
         uses: ./.github/actions/setup
@@ -43,24 +53,38 @@ jobs:
       # version, the one biome.json's $schema names, and never `latest`.
       - name: Lint code
         run: bunx biome ci
-      # Build FIRST. Every package's `exports` points at `./dist/*`, so on a
-      # clean checkout a package that imports a sibling resolves it to nothing
-      # and typecheck reports phantom TS2307s. A developer's tree always has a
-      # stale `dist/` lying around, which hides this locally — it only ever
-      # shows up in CI. `bun run build` goes through scripts/workspace.ts,
-      # which builds each package after the siblings it depends on, so
-      # building from nothing works.
+      # Build FIRST, every package (a few seconds). Every package's `exports`
+      # points at `./dist/*`, so on a clean checkout a package that imports a
+      # sibling resolves it to nothing and typecheck reports phantom TS2307s.
+      # A developer's tree always has a stale `dist/` lying around, which hides
+      # this locally. `bun run build` goes through scripts/workspace.ts, which
+      # builds each package after the siblings it depends on.
       - name: Build packages
         run: bun run build
+      # The members holding a changed file, plus every member that needs one of
+      # them. A change outside packages/ and examples/ that can alter any
+      # result (the lockfile, root manifests, tsconfigs, Biome, build.ts,
+      # .github/, scripts/) selects them all. `mongo`, `meilisearch`,
+      # `seaweedfs` and `redis` say whether a selected member's specs start
+      # that server; `packages` counts the selected packages.
+      - name: Select the affected members
+        run: bun scripts/affected.ts --since="origin/$BASE" --github-output
+        id: affected
+        env:
+          BASE: ${{ github.base_ref }}
       - name: Type checking
-        run: bun run typecheck
-      # Per package, then the scripts' own specs. The specs run PostgreSQL in
-      # process with PGlite: no service container, no Docker.
-      # @softistx/meilisearch's specs start the official Meilisearch binary, which
-      # its `test` script downloads when it is missing. Cached, keyed on the
-      # script that pins its version, so a run downloads it only once per
-      # version.
+        run: |
+          bun run typecheck:scripts
+          bun scripts/affected.ts --since="origin/$BASE" --run typecheck
+        env:
+          BASE: ${{ github.base_ref }}
+      # @softistx/meilisearch's specs start the official Meilisearch binary,
+      # which its `test` script downloads when it is missing. Cached, keyed on
+      # the script that pins its version, so a run downloads it only once per
+      # version. Skipped, like the other three, when no selected member needs
+      # the server.
       - name: Cache the Meilisearch binary
+        if: steps.affected.outputs.meilisearch == 'true'
         uses: actions/cache@v4
         with:
           path: .cache/meilisearch
@@ -69,6 +93,7 @@ jobs:
       # binary from its GitHub releases. Not MinIO — it is archived and
       # publishes none any more; scripts/seaweedfs.ts says so.
       - name: Cache the SeaweedFS binary
+        if: steps.affected.outputs.seaweedfs == 'true'
         uses: actions/cache@v4
         with:
           path: .cache/seaweedfs
@@ -77,28 +102,43 @@ jobs:
       # one — redis/redis and valkey both ship source only — so
       # redis-memory-server compiles it; packages/redis/test/server.ts has
       # what that costs. scripts/redis.ts does the build before the specs
-      # run, so it never lands inside a test's timeout. The file that pins
-      # the version (src/testing/test-redis.ts), the server file and the
-      # script are hashed here: a change to any is a different build.
+      # run, in the step below, so it never lands inside a test's timeout. The
+      # file that pins the version (src/testing/test-redis.ts), the server file
+      # and the script are hashed here: a change to any is a different build.
       - name: Cache the Redis build
+        if: steps.affected.outputs.redis == 'true'
         uses: actions/cache@v4
         with:
           path: .cache/redis
           key: redis-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/redis/src/testing/test-redis.ts', 'packages/redis/test/server.ts', 'scripts/redis.ts') }}
-      # @softistx/mongo's specs start a real mongod, as a single-node replica set,
-      # which is what transactions need. mongodb-memory-server downloads it on
-      # the first start; the version is pinned in the file this key hashes.
+      - name: Build Redis
+        if: steps.affected.outputs.redis == 'true'
+        run: bun run scripts/redis.ts
+      # @softistx/mongo's specs start a real mongod, as a single-node replica
+      # set, which is what transactions need. mongodb-memory-server downloads it
+      # on the first start; the version is pinned in the files this key hashes.
       - name: Cache the mongod binary
+        if: steps.affected.outputs.mongo == 'true'
         uses: actions/cache@v4
         with:
           path: .cache/mongodb
           key: mongod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/mongo/test/server.ts', 'packages/mongo-meilisearch/test/mongo.ts', 'packages/mongo-backup/test/mongo.ts', 'examples/hono-api/test/mongo.ts', 'examples/mongo-backup-job/test/mongo.ts') }}
+      # The selected members' own specs, then the scripts' (under a second).
+      # @softistx/drizzle's specs run PostgreSQL in process with PGlite: no
+      # service container, no Docker.
       - name: Run tests
-        run: bun run test
-      # The build exits 0 on packages that throw the instant they are imported —
-      # it happened three times in nxgt-core. This packs them, installs them as a consumer
-      # does and imports every declared subpath.
+        run: |
+          bun scripts/affected.ts --since="origin/$BASE" --run test
+          bun test ./scripts/
+        env:
+          BASE: ${{ github.base_ref }}
+      # The build exits 0 on packages that throw the instant they are
+      # imported — it happened three times in nxgt-core. This packs them,
+      # installs them as a consumer does and imports every declared subpath;
+      # skipped when the change selects no package. Also in nightly.yml and
+      # release.yml (`changeset:publish`).
       - name: Verify the built artifacts load
+        if: steps.affected.outputs.packages != '0'
         run: bun run verify:artifacts
       # A change to a package without a changeset is a change that never
       # reaches a consumer: the release workflow has nothing to version.
@@ -113,57 +153,3 @@ jobs:
       - name: Changeset present
         if: github.head_ref != 'changeset-release/develop'
         run: bun run changeset:status
-
-  newest-peers:
-    # The job above runs the lockfile's toolchain: the exact versions each
-    # package pins as a devDependency, the oldest end of each peer range. This
-    # one runs the newest end — the latest drizzle-orm, meilisearch, mongodb
-    # and zod each range accepts, and TypeScript within `^6.0.3 || ^7.0.0` — so a range
-    # stays true after the release that would break it. It resolves without a
-    # lockfile, so an upstream release can turn it red with no change here:
-    # read it, do not make it a required check.
-    name: Newest peers
-    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
-    timeout-minutes: 25
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-      - name: Setup
-        uses: ./.github/actions/setup
-      # Rewrites the manifests in this checkout only, then installs what they
-      # now name. The lockfile goes: its versions satisfy the rewritten
-      # ranges, so an install that kept it would test the oldest end again.
-      - name: Use the newest peers
-        run: bun scripts/newest-peers.ts && rm bun.lock && bun install
-        env:
-          REDISMS_DISABLE_POSTINSTALL: '1'
-          GITHUB_TOKEN: ${{ secrets.PACKAGES_TOKEN || github.token }}
-      - name: Build packages
-        run: bun run build
-      - name: Type checking
-        run: bun run typecheck
-      # The same four servers as the job above, from the same caches.
-      - name: Cache the Meilisearch binary
-        uses: actions/cache@v4
-        with:
-          path: .cache/meilisearch
-          key: meilisearch-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/meilisearch.ts') }}
-      - name: Cache the SeaweedFS binary
-        uses: actions/cache@v4
-        with:
-          path: .cache/seaweedfs
-          key: seaweedfs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/s3/src/testing/seaweedfs.ts', 'scripts/seaweedfs.ts') }}
-      - name: Cache the Redis build
-        uses: actions/cache@v4
-        with:
-          path: .cache/redis
-          key: redis-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/redis/src/testing/test-redis.ts', 'packages/redis/test/server.ts', 'scripts/redis.ts') }}
-      - name: Cache the mongod binary
-        uses: actions/cache@v4
-        with:
-          path: .cache/mongodb
-          key: mongod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/mongo/test/server.ts', 'packages/mongo-meilisearch/test/mongo.ts', 'packages/mongo-backup/test/mongo.ts', 'examples/hono-api/test/mongo.ts', 'examples/mongo-backup-job/test/mongo.ts') }}
-      - name: Run tests
-        run: bun run test
-      - name: Verify the built artifacts load
-        run: bun run verify:artifacts
