@@ -349,9 +349,8 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   hung, and the six-hour default holds the runner for nothing; the weekly
   `nxgt versions` job has 5, as nxgt-janus's does. `ci.yml` has
   a `concurrency` group, nxgt-janus's: a pull request's new push cancels its
-  run in progress, and a push to `develop` never does — each is in a group of
-  its own, by run id, because that run writes the caches every pull request
-  reads. The release has no cancelling group, since a publish killed half-way
+  run in progress. CI runs on pull requests only (owner's rule of
+  2026-11-02), so no run on `develop` warms the caches. The release has no cancelling group, since a publish killed half-way
   is worse than one waited on.
 
 - **`@softistx/redis/testing` is a subpath, and `redis-memory-server` its
