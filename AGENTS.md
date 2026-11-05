@@ -79,7 +79,7 @@ is no tsconfig `paths` to a sibling and no relative import into one.
   errors, the cursor and the page shapes, is in `@softistx/drizzle` itself, and
   every dialect throws those same classes.
 - `@softistx/mongo` has two peers, both required: `mongodb` `>=7.0.0 <8` and
-  `zod` `>=4.6.5 <5`, pinned exactly as devDependencies (`7.6.0`, `4.6.5`).
+  `zod` `>=4.6.5 <5`, pinned exactly as devDependencies (`7.6.0`, `4.6.7`).
   Zod is not an implementation detail there: the schema an application writes
   is the package's input, so the application's copy has to be the one the
   package parses with. Raise them together, with the root's and the

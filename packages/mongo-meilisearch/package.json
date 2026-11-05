@@ -55,7 +55,7 @@
 		"meilisearch": "0.62.0",
 		"mongodb": "7.6.0",
 		"mongodb-memory-server-core": "11.2.0",
-		"zod": "4.6.5"
+		"zod": "4.6.7"
 	},
 	"peerDependencies": {
 		"@softistx/meilisearch": "workspace:^",

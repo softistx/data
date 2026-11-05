@@ -14,7 +14,7 @@
 	},
 	"dependencies": {
 		"@softistx/redis": "workspace:^",
-		"zod": "4.6.5"
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@types/bun": "^1.4.4",
