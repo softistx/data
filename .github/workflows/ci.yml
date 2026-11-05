@@ -7,35 +7,15 @@ on:
     # are merged without waiting for a human. Without this they merged with no
     # CI at all — no tests, no artifact check.
     branches: [develop, main, 'feat/**']
-  # On `develop` as well, and the reason is the four caches below rather than
-  # the tests. A cache written by a pull request is scoped to
-  # `refs/pull/<N>/merge` and **no other branch can read it** — a pull request
-  # reads its base branch's caches and the default branch's, never another
-  # pull request's. With CI on `pull_request` alone, nothing was ever written
-  # under `refs/heads/develop`, so every run started cold: mongod (122 MB),
-  # Meilisearch, SeaweedFS and a Redis compiled from source, four downloads
-  # and a build in parallel before a single test.
-  #
-  # Measured on 2026-09-20: 173 cache entries, seven separate copies of
-  # mongod, one per pull request, and the only entry on `refs/heads/develop`
-  # was `bun-`. The version pull request failed twice in a row under that
-  # load — six migration specs timing out at 5 s the first time, the
-  # change-stream one the second — while the identical tree had passed on the
-  # feature pull request minutes earlier. Different tests each time, which is
-  # load, not a regression.
-  #
-  # One run per merge into `develop` fills `refs/heads/develop`, and every
-  # pull request after it starts warm.
-  push:
-    branches: [develop]
+  # Pull requests only (owner's rule of 2026-11-02): a push run on `develop`
+  # re-checked the commit its pull request had just checked. Known, accepted
+  # cost: a cache written by a pull request is scoped to its own
+  # `refs/pull/<N>/merge`, so nothing is warm from `develop` and runs start
+  # cold (bun, mongod, Meilisearch, SeaweedFS, the Redis build).
 
-# A pull request's new push supersedes its run in progress. A push to
-# `develop` never does: each one is in a group of its own, by run id, because
-# that run is what writes the caches every pull request reads — and a group
-# with `cancel-in-progress: false` still cancels a run left *pending* in it.
-# The same group as nxgt-janus's.
+# A pull request's new push supersedes its run in progress.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref != 'refs/heads/develop' && github.ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -129,15 +109,9 @@ jobs:
       # own output. Requiring a changeset there would mean requiring one for
       # the act of releasing.
       #
-      # And only on a pull request. On a push to `develop` the check compares
-      # `develop` with `origin/develop`, which is an empty diff: measured on
-      # changesets 3.0.3 it exits 0, so it cannot fail there — but it cannot
-      # catch anything either, and a step that can only pass is one a reader
-      # has to work out.
+      # Pull requests only, so the check always compares a branch with its base.
       - name: Changeset present
-        if: >-
-          github.event_name == 'pull_request' &&
-          github.head_ref != 'changeset-release/develop'
+        if: github.head_ref != 'changeset-release/develop'
         run: bun run changeset:status
 
   newest-peers:
