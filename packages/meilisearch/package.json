@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/meilisearch",
-	"version": "0.6.3",
+	"version": "0.7.0",
 	"description": "A typed Meilisearch index: its definition, its settings synced idempotently, and typed documents and searches, on the official SDK",
 	"license": "MIT",
 	"type": "module",

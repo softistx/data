@@ -1,5 +1,17 @@
 # @softistx/mongo-meilisearch
 
+## 0.6.0
+
+### Minor Changes
+
+- [#344](https://github.com/softistx/nxgt-data/pull/344) [`6723b89`](https://github.com/softistx/nxgt-data/commit/6723b89036eadc343fecba9287118ea078d246f9) Thanks [@SteveGT96](https://github.com/SteveGT96)! - The package moved from `@nxgt/mongo-meilisearch` (npm) to `@softistx/mongo-meilisearch` on GitHub Packages, private. Nothing in the API changed: replace `@nxgt/mongo-meilisearch` with `@softistx/mongo-meilisearch` in your imports and `package.json`, and add the `@softistx` scope to `bunfig.toml` with a token that has `read:packages`. `@nxgt/mongo-meilisearch` gets no new version.
+
+### Patch Changes
+
+- Updated dependencies [[`6723b89`](https://github.com/softistx/nxgt-data/commit/6723b89036eadc343fecba9287118ea078d246f9), [`6723b89`](https://github.com/softistx/nxgt-data/commit/6723b89036eadc343fecba9287118ea078d246f9)]:
+  - @softistx/meilisearch@0.7.0
+  - @softistx/mongo@0.27.0
+
 ## 0.5.9
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/redis",
-	"version": "0.13.0",
+	"version": "0.14.0",
 	"description": "Redis on Bun's own client: one connection shared per URI, typed caches, locks, typed pub/sub, rate limits, idempotency and a queue",
 	"license": "MIT",
 	"type": "module",
