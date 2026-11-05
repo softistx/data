@@ -13,7 +13,9 @@ name: nxgt versions
 #
 # Something behind opens one issue, or updates the one already open, and fails
 # the run; everything current closes it. The bump itself is a pull request
-# like any other, so it runs the whole of CI.
+# like any other: `bun.lock` selects every member in CI, and before the merge
+# the branch can be run through the nightly workflow (`gh workflow run
+# nightly.yml --ref <branch>`), which holds the newest-peers matrix.
 
 on:
   schedule:

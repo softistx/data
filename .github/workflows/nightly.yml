@@ -1,0 +1,171 @@
+name: Nightly
+
+# What a pull request's CI (ci.yml) no longer runs (owner's rule of
+# 2026-11-05, "CI stays light"): the whole workspace's tests, the artifacts
+# check, and the newest-peers matrix, which installs versions bun.lock does
+# not hold. Every night on `develop`, and on demand. A red run here is read,
+# not required.
+#
+# `verify:artifacts` also runs before every publish (release.yml, through
+# `changeset:publish`).
+
+on:
+  schedule:
+    # 07:23 UTC, off the hour, when scheduled runs queue.
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  # The pull request's job (ci.yml) tests what a change touches. This one runs
+  # everything, as the old per-PR job did.
+  #
+  # It is also what warms develop's caches for the pull requests: no run on a
+  # push to `develop` exists any more, and a cache a pull request writes is
+  # scoped to its own `refs/pull/<N>/merge`. This job installs from bun.lock
+  # and keys every cache the way ci.yml does, so the Bun install cache and the
+  # mongod, Meilisearch, SeaweedFS and Redis builds it saves are the ones a
+  # pull request restores. The newest-peers job below only restores them.
+  full:
+    name: Full
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Setup
+        uses: ./.github/actions/setup
+      # Every package's `exports` points at `./dist/*`: build first.
+      - name: Build packages
+        run: bun run build
+      - name: Type checking
+        run: bun run typecheck
+      - name: Cache the Meilisearch binary
+        uses: actions/cache@v4
+        with:
+          path: .cache/meilisearch
+          key: meilisearch-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/meilisearch.ts') }}
+      - name: Cache the SeaweedFS binary
+        uses: actions/cache@v4
+        with:
+          path: .cache/seaweedfs
+          key: seaweedfs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/s3/src/testing/seaweedfs.ts', 'scripts/seaweedfs.ts') }}
+      - name: Cache the Redis build
+        uses: actions/cache@v4
+        with:
+          path: .cache/redis
+          key: redis-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/redis/src/testing/test-redis.ts', 'packages/redis/test/server.ts', 'scripts/redis.ts') }}
+      - name: Cache the mongod binary
+        uses: actions/cache@v4
+        with:
+          path: .cache/mongodb
+          key: mongod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/mongo/test/server.ts', 'packages/mongo-meilisearch/test/mongo.ts', 'packages/mongo-backup/test/mongo.ts', 'examples/hono-api/test/mongo.ts', 'examples/mongo-backup-job/test/mongo.ts') }}
+      # `scripts/redis.ts` builds the Redis first, in a step of its own inside
+      # the root `test` script, so no test's timeout includes it.
+      - name: Run tests
+        run: bun run test
+      # The build exits 0 on packages that throw the instant they are imported —
+      # it happened three times in nxgt-core. This packs them, installs them as a
+      # consumer does and imports every declared subpath.
+      - name: Verify the built artifacts load
+        run: bun run verify:artifacts
+
+  # The job above runs the lockfile's toolchain: the exact versions each
+  # package pins as a devDependency, the oldest end of each peer range. This
+  # one runs the newest end — the latest drizzle-orm, meilisearch, mongodb
+  # and zod each range accepts, and TypeScript within `^6.0.3 || ^7.0.0` — so a range
+  # stays true after the release that would break it. It resolves without a
+  # lockfile, so an upstream release can turn it red with no change here:
+  # read it, do not make it a required check.
+  newest-peers:
+    name: Newest peers
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          # It installs versions bun.lock does not hold, so it restores the
+          # Bun cache and never writes it.
+          save-cache: 'false'
+      # Rewrites the manifests in this checkout only, then installs what they
+      # now name. The lockfile goes: its versions satisfy the rewritten
+      # ranges, so an install that kept it would test the oldest end again.
+      - name: Use the newest peers
+        run: bun scripts/newest-peers.ts && rm bun.lock && bun install
+        env:
+          REDISMS_DISABLE_POSTINSTALL: '1'
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Build packages
+        run: bun run build
+      - name: Type checking
+        run: bun run typecheck
+      # The same four servers as the `full` job, restored from its caches
+      # under the same keys and never saved: the keys do not hash bun.lock,
+      # which this job deletes, so what it builds against newer peers must not
+      # replace what the lockfile's job saved.
+      - name: Restore the Meilisearch binary
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/meilisearch
+          key: meilisearch-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/meilisearch.ts') }}
+      - name: Restore the SeaweedFS binary
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/seaweedfs
+          key: seaweedfs-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/s3/src/testing/seaweedfs.ts', 'scripts/seaweedfs.ts') }}
+      - name: Restore the Redis build
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/redis
+          key: redis-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/redis/src/testing/test-redis.ts', 'packages/redis/test/server.ts', 'scripts/redis.ts') }}
+      - name: Restore the mongod binary
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/mongodb
+          key: mongod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/mongo/test/server.ts', 'packages/mongo-meilisearch/test/mongo.ts', 'packages/mongo-backup/test/mongo.ts', 'examples/hono-api/test/mongo.ts', 'examples/mongo-backup-job/test/mongo.ts') }}
+      - name: Run tests
+        run: bun run test
+      - name: Verify the built artifacts load
+        run: bun run verify:artifacts
+
+  # One issue for a red night, opened or updated the way nxgt-versions.yml does,
+  # and closed by the next green run.
+  alert:
+    name: Alert
+    needs: [full, newest-peers]
+    if: ${{ always() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TITLE: Nightly run failed
+    steps:
+      - name: Open or update the issue
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: |
+          body="A job of the nightly run failed: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title --jq "map(select(.title == env.TITLE))[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
+          fi
+      - name: Close the issue
+        if: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+        run: |
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title --jq "map(select(.title == env.TITLE))[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Green again: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          fi
