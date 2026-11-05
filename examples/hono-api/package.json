@@ -20,7 +20,7 @@
 		"@softistx/redis": "workspace:^",
 		"hono": "^4.13.8",
 		"mongodb": "7.6.0",
-		"zod": "4.6.5"
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@nxgt/openapi-codegen": "^0.4.1",
