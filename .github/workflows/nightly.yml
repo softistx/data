@@ -143,7 +143,7 @@ jobs:
     name: Alert
     needs: [full, newest-peers]
     if: ${{ always() && github.event_name == 'schedule' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
     timeout-minutes: 5
     permissions:
       contents: read
