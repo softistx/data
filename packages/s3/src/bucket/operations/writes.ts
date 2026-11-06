@@ -8,15 +8,11 @@ import type {
 	StreamBody,
 	StreamOptions,
 } from '../types';
+import { type Counted, countedStream } from './counted-stream';
 import { checkTimeout, deadlineOf, withDeadline } from './deadline';
 import { type PutRequest, removeObject, storeObject } from './fetch-object';
 import { fetchBody } from './put-body';
-import {
-	type Counted,
-	checkDeclaredSize,
-	classify,
-	countedStream,
-} from './sized-body';
+import { checkDeclaredSize, classify } from './sized-body';
 
 /**
  * Writes it, once the bucket's content type and size have accepted it. Both
