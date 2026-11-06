@@ -12,9 +12,9 @@ import { type PutRequest, removeObject, storeObject } from './fetch-object';
 import { fetchBody } from './put-body';
 import {
 	type Counted,
-	checkStreamSize,
+	checkDeclaredSize,
+	classify,
 	countedStream,
-	isStreamBody,
 } from './sized-body';
 
 /**
@@ -28,21 +28,22 @@ export async function putObject<P>(
 	options: PutOptions & CallOptions & StreamOptions = {},
 ): Promise<void> {
 	const key = keyOf(context, params);
-	const type = effectiveType(body as PutBody, options.type);
 	const where = callOf(context, 'put');
-	const size = checkStreamSize(key, body, options.size, where);
+	const write = classify(key, body, options.size, where);
+	const type = effectiveType(write.body, options.type);
 	checkType(context, key, type, where);
-	checkSize(context, key, body as PutBody, where, size);
+	if (write.size === undefined) checkSize(context, key, write.body, where);
+	else checkDeclaredSize(context, key, write.size, where);
 	// Refused here with the other two, so every guard on this call answers
 	// before anything is sent, and every one of them is an `S3Error`.
 	const forwarded = passed(key, options, where);
 	const timeoutMs = deadlineOf(context, key, 'put', options);
-	if (size !== undefined && isStreamBody(body)) {
+	if (write.size !== undefined) {
 		await putStream(
 			context,
 			key,
-			body,
-			size,
+			write.body,
+			write.size,
 			type,
 			forwarded,
 			timeoutMs,
@@ -55,7 +56,10 @@ export async function putObject<P>(
 			storeObject(
 				context,
 				key,
-				await requestOf(body as PutBody, type, forwarded, signal),
+				{
+					...headOf(type, forwarded),
+					body: await fetchBody(write.body, signal),
+				},
 				signal,
 			),
 		);
@@ -64,7 +68,7 @@ export async function putObject<P>(
 	// The very type `checkType` approved, and nothing else: `type` is not one
 	// of the keys `passed` forwards, so no option can carry a second one in
 	// beside it.
-	await context.client.write(key, body as PutBody, {
+	await context.client.write(key, write.body, {
 		...forwarded,
 		...(type ? { type } : {}),
 	});
@@ -88,14 +92,12 @@ async function putStream<P>(
 ): Promise<void> {
 	const counted: Counted = countedStream(source, size, key, where);
 	const run = async (signal: AbortSignal) => {
-		const request = await requestOf(
-			counted.body,
-			type,
-			forwarded,
-			signal,
-			true,
-		);
-		request.headers = { ...request.headers, 'Content-Length': String(size) };
+		const head = headOf(type, forwarded);
+		const request = {
+			...head,
+			body: counted.body,
+			headers: { ...head.headers, 'Content-Length': String(size) },
+		};
 		try {
 			await storeObject(context, key, request, signal);
 		} catch (reason) {
@@ -118,15 +120,12 @@ async function putStream<P>(
  * to `presign`, which would write the type and disposition as GET response
  * overrides. A type is always named: `fetch` would otherwise guess one from a
  * string or a `Blob`, where Bun's own `write` stores `application/octet-stream`.
- * The body is read here, inside the deadline, when it has to be.
+ * The body is added by the caller: read inside the deadline when it has to be.
  */
-async function requestOf(
-	body: PutBody | StreamBody,
+function headOf(
 	type: string | undefined,
 	options: PutOptions,
-	signal: AbortSignal,
-	streamed = false,
-): Promise<PutRequest> {
+): Required<Pick<PutRequest, 'headers' | 'signed'>> {
 	// Bun's own rule for the type it stores, measured: the type as a `Blob`
 	// normalises it (lower case, `;charset=utf-8` on a text type).
 	const headers: Record<string, string> = {
@@ -139,16 +138,10 @@ async function requestOf(
 	if (options.contentEncoding) {
 		headers['Content-Encoding'] = options.contentEncoding;
 	}
-	const signed: PutRequest['signed'] = {};
+	const signed: NonNullable<PutRequest['signed']> = {};
 	if (options.acl) signed.acl = options.acl;
 	if (options.storageClass) signed.storageClass = options.storageClass;
-	return {
-		body: streamed
-			? (body as BodyInit)
-			: await fetchBody(body as PutBody, signal),
-		headers,
-		signed,
-	};
+	return { headers, signed };
 }
 
 /**

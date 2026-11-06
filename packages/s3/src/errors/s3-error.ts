@@ -31,6 +31,14 @@ export type S3ErrorCode =
 	 */
 	| 'SIZE_MISMATCH'
 	/**
+	 * The source of a streamed `put` failed or misbehaved after the upload
+	 * started: it threw (a client that disconnected, a file that vanished) or
+	 * gave a chunk that is not bytes. The upload was aborted, nothing is stored,
+	 * and the source's own error is the `cause`. Raised after the request went
+	 * out, like `TIMEOUT`.
+	 */
+	| 'SOURCE_FAILED'
+	/**
 	 * A call that names `timeoutMs` (or a bucket bound with one) got no answer
 	 * in time, and its request was aborted. The one code raised **after**
 	 * something was sent: the service may still have acted on it.
@@ -39,8 +47,8 @@ export type S3ErrorCode =
 
 /**
  * This package's error class for refusals, and every one of them is thrown
- * **before** anything is sent, except `TIMEOUT` and `SIZE_MISMATCH`, the
- * codes raised after a request went out. The package also throws a `TypeError` for a
+ * **before** anything is sent, except `TIMEOUT`, `SIZE_MISMATCH` and `SOURCE_FAILED`,
+ * the codes raised after a request went out. The package also throws a `TypeError` for a
  * bucket definition that could never work, a `bindBucket` `timeoutMs` default
  * that is not whole milliseconds, or a `presignPost` secret that is not Bun's, and a plain `Error` when the URL Bun signed cannot be read. S3's
  * own failures come back as they are, from Bun's client.
@@ -50,8 +58,13 @@ export class S3Error extends Error {
 	/** The object key it was about — the bucket and the key, never the body. */
 	readonly key: string;
 
-	constructor(code: S3ErrorCode, key: string, message: string) {
-		super(message);
+	constructor(
+		code: S3ErrorCode,
+		key: string,
+		message: string,
+		options?: { cause?: unknown },
+	) {
+		super(message, options);
 		this.name = 'S3Error';
 		this.code = code;
 		this.key = key;

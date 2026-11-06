@@ -30,7 +30,6 @@ import type {
 	PutBody,
 	PutOptions,
 	StreamBody,
-	StreamOptions,
 } from './types';
 
 /**
@@ -90,19 +89,20 @@ export interface BoundBucket<P> {
 	 * wants its own `timeoutMs`; and a body that is not a string, bytes or a
 	 * `Blob` of known size (a stream) is **read into memory** first, inside
 	 * the deadline.
-	 *
-	 * **A stream with a `size`** (a `ReadableStream` or an `AsyncIterable` of
-	 * bytes) is the exception: it goes out as it is read, **never held in
-	 * memory**, and the deadline covers the whole transfer. `size` is the exact
-	 * length: it is checked against the bucket's `maxSize` before anything is
-	 * sent (`TOO_LARGE`), and against the bytes actually sent: a stream that
-	 * ends short or runs long aborts the upload with `SIZE_MISMATCH`, and no
-	 * object is stored.
 	 */
 	put(
 		params: P,
-		body: PutBody | StreamBody,
-		options?: PutOptions & CallOptions & StreamOptions,
+		body: PutBody | ReadableStream<Uint8Array>,
+		options?: PutOptions & CallOptions,
+	): Promise<void>;
+	/**
+	 * Streams it, never held in memory; `size` is the exact length. `TOO_LARGE`,
+	 * `SIZE_MISMATCH` and `SOURCE_FAILED` leave nothing stored.
+	 */
+	put(
+		params: P,
+		body: StreamBody,
+		options: PutOptions & CallOptions & { size: number },
 	): Promise<void>;
 	/** The bytes, or `undefined` when there is no such object. */
 	bytes(params: P, options?: CallOptions): Promise<Uint8Array | undefined>;
@@ -229,11 +229,7 @@ export function bindBucket<P>(
 		keyFor: (params) => keyOf(context, params),
 		parseKey: (key) => parseKeyOf(context, key),
 		file: (params) => client.file(keyOf(context, params)),
-		put: (
-			params: P,
-			body: PutBody | StreamBody,
-			putOptions?: PutOptions & CallOptions & StreamOptions,
-		) => putObject(context, params, body, putOptions),
+		put: (putObject<P>).bind(null, context) as BoundBucket<P>['put'],
 		bytes: (params, callOptions) => readBytes(context, params, callOptions),
 		slice: (params, range, callOptions) =>
 			sliceObject(context, params, range, callOptions),

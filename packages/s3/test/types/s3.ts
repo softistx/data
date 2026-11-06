@@ -46,12 +46,8 @@ defineBucket({
 // @ts-expect-error a write is for an object this bucket can name
 store.put({ id: 'u1' }, 'body');
 
-store.put(
-	{ userId: 'u1' },
-	'body',
-	// @ts-expect-error the write option is `type`
-	{ contentType: 'image/png' },
-);
+// @ts-expect-error the write option is `type`
+store.put({ userId: 'u1' }, 'body', { contentType: 'image/png' });
 
 // A write says what the object **is**, never where it goes: the bucket, the
 // endpoint, the region and the credentials belong to the bound bucket.
@@ -147,19 +143,28 @@ store.presignGet(
 	{ acl: 'everyone' },
 );
 
-void store.put(
-	{ userId: 'u1' },
-	'x',
-	// @ts-expect-error an `acl` is one the service accepts, not any string
-	{ acl: 'everyone' },
-);
+// @ts-expect-error an `acl` is one the service accepts, not any string
+void store.put({ userId: 'u1' }, 'x', { acl: 'everyone' });
 
-void store.put(
-	{ userId: 'u1' },
-	'x',
-	// @ts-expect-error a `storageClass` is one the service has, not any string
-	{ storageClass: 'CHEAP' },
-);
+// @ts-expect-error a `storageClass` is one the service has, not any string
+void store.put({ userId: 'u1' }, 'x', { storageClass: 'CHEAP' });
+
+// A stream is sized, and only a stream: the length goes with the body.
+declare const readable: ReadableStream<Uint8Array>;
+declare const chunks: AsyncIterable<Uint8Array>;
+void store.put({ userId: 'u1' }, readable); // legal: held in memory, as before
+void store.put({ userId: 'u1' }, readable, { size: 10 });
+void store.put({ userId: 'u1' }, chunks, { size: 10, timeoutMs: 1000 });
+// @ts-expect-error an AsyncIterable needs its size
+void store.put({ userId: 'u1' }, chunks);
+// @ts-expect-error an AsyncIterable needs its size
+void store.put({ userId: 'u1' }, chunks, { type: 'image/png' });
+// @ts-expect-error a string knows its own length
+void store.put({ userId: 'u1' }, 'x', { size: 1 });
+// @ts-expect-error bytes know their own length
+void store.put({ userId: 'u1' }, new Uint8Array(1), { size: 1 });
+// @ts-expect-error a Blob knows its own length
+void store.put({ userId: 'u1' }, new Blob(['x']), { size: 1 });
 
 // @ts-expect-error a listing pages by cursor; there is no page number
 void store.list({ page: 2 });

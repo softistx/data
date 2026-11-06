@@ -44,7 +44,7 @@ _Nothing queued._
 - **A streamed `put` with a declared size** — `put(params, stream, { size })`
   sends a `ReadableStream` or an `AsyncIterable` as it is read, never held
   whole, under a deadline or not. `size` is checked against `maxSize` before
-  sending and against the bytes actually sent (`SIZE_MISMATCH`, nothing
+  sending and against the bytes actually sent (`SIZE_MISMATCH`, `SOURCE_FAILED`, nothing
   stored on a short or long body) — next release.
 - **A public origin for presigned URLs** — `bindBucket(…, { publicEndpoint })`
   signs `presignGet`, `presignPut` and `presignPost` for the origin browsers

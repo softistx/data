@@ -1,12 +1,13 @@
 # Troubleshooting
 
 This package's error class for refusals is `S3Error`, with a `code` of
-`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `SIZE_MISMATCH` or `TIMEOUT`, and
+`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `SIZE_MISMATCH`, `SOURCE_FAILED` or `TIMEOUT`, and
 the object `key` it was about — never the body. Every one of them but
-`TIMEOUT` and `SIZE_MISMATCH` is raised **before** anything is sent, so a
-refused write stored nothing; `TIMEOUT` is raised after, when a deadline
-passes, and `SIZE_MISMATCH` after, when a streamed body is not the length it
-declared (nothing is stored then either). It throws two other
+`TIMEOUT`, `SIZE_MISMATCH` and `SOURCE_FAILED` is raised **before** anything
+is sent, so a refused write stored nothing; `TIMEOUT` is raised after, when a
+deadline passes, `SIZE_MISMATCH` after, when a streamed body is not the length
+it declared, and `SOURCE_FAILED` after, when its source threw or gave
+something that is not bytes (nothing is stored then either). It throws two other
 kinds, for what is not the caller's input: a `TypeError` from `defineBucket`
 for a definition that could never work, and from `presignPost` — or a `list`
 under a deadline — when its secret is not the one Bun signs with (changed or
@@ -45,6 +46,7 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [`"avatars" accepts 2097152 bytes at most, and this body is 5242880 (put on "avatars")`](#avatars-accepts-2097152-bytes-at-most-and-this-body-is-5242880-put-on-avatars)
   - [`"avatars" has a maxSize, and this body's size cannot be known before sending it. …`](#avatars-has-a-maxsize-and-this-bodys-size-cannot-be-known-before-sending-it-)
   - [`the stream ended after 100 bytes, short of the declared size of 150 bytes; the upload was aborted and nothing is stored (put on "avatars")`](#the-stream-ended-after-100-bytes-short-of-the-declared-size-of-150-bytes-the-upload-was-aborted-and-nothing-is-stored-put-on-avatars)
+  - [`the stream failed after 40 bytes; the upload was aborted and nothing is stored (put on "avatars")`](#the-stream-failed-after-40-bytes-the-upload-was-aborted-and-nothing-is-stored-put-on-avatars)
   - [`size is a whole number of bytes, 0 or more; got a fraction (put on "avatars")`](#size-is-a-whole-number-of-bytes-0-or-more-got-a-fraction-put-on-avatars)
   - [`storageClass must be one of STANDARD, DEEP_ARCHIVE, EXPRESS_ONEZONE, …; got another string (put on "avatars")`](#storageclass-must-be-one-of-standard-deep_archive-express_onezone--got-another-string-put-on-avatars)
   - [`acl must be one of private, public-read, public-read-write, …; got another string (put on "avatars")`](#acl-must-be-one-of-private-public-read-public-read-write--got-another-string-put-on-avatars)
@@ -277,13 +279,33 @@ size of 150 bytes; …` when it gave more.
 another length is not the object the caller meant, so the transfer is aborted,
 the source is cancelled, and S3 keeps nothing. `code: 'SIZE_MISMATCH'`, raised
 after the request went out. Typical causes: a `Content-Length` header that
-lies, a client that disconnected mid-upload (short), or a `size` computed
-before the file changed.
+lies, or a `size` computed before the file changed. A client that
+disconnects mid-upload is [`SOURCE_FAILED`](#the-stream-failed-after-40-bytes-the-upload-was-aborted-and-nothing-is-stored-put-on-avatars)
+when the source throws, and `SIZE_MISMATCH` (short) when it just ends.
 **Fix:** declare the length the stream really has — a file's `size`, the
 request's `Content-Length` — and answer the caller's mistake with a 400:
 
 ```ts
 if (error instanceof S3Error && error.code === 'SIZE_MISMATCH') return badRequest();
+```
+
+### `the stream failed after 40 bytes; the upload was aborted and nothing is stored (put on "avatars")`
+
+**When:** `put(params, stream, { size })` whose source threw part-way — a
+request body whose client disconnected, a file that vanished — or gave a chunk
+that is not bytes (`the stream gave a string, not bytes after 4 bytes; …`).
+**Why:** the transfer cannot be completed, so it is aborted, the source is
+cancelled and S3 keeps nothing. `code: 'SOURCE_FAILED'`, raised after the
+request went out, with the source's own error as `cause`. It is not a failure
+of the service: `isBucketUnavailable` is `false`.
+**Fix:** answer the caller, who went away or sent bad data, and read the
+`cause` for the reason:
+
+```ts
+if (error instanceof S3Error && error.code === 'SOURCE_FAILED') {
+	console.warn('upload interrupted', error.cause);
+	return badRequest();
+}
 ```
 
 ### `size is a whole number of bytes, 0 or more; got a fraction (put on "avatars")`

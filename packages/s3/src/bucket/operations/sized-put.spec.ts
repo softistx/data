@@ -73,6 +73,48 @@ describe('a streamed put', () => {
 		}
 	});
 
+	test('an extra chunk that arrives late is still refused, and the last chunk is never sent', async () => {
+		const bucket = bindBucket(uploads, servers.s3.options);
+		for (const timeoutMs of [undefined, 5000]) {
+			async function* late() {
+				yield chunk(100);
+				await Bun.sleep(50);
+				yield chunk(1);
+			}
+			const error = await rejection(
+				bucket.put(where, late(), { size: 100, timeoutMs }),
+			);
+			expect((error as S3Error).code).toBe('SIZE_MISMATCH');
+			expect(await bucket.exists(where)).toBe(false);
+		}
+	});
+
+	test('a source that fails part-way is SOURCE_FAILED with its error as cause, and stores nothing', async () => {
+		const bucket = bindBucket(uploads, servers.s3.options);
+		const disconnect = new Error('client went away');
+		async function* broken() {
+			yield chunk(40);
+			throw disconnect;
+		}
+		const error = await rejection(bucket.put(where, broken(), { size: 100 }));
+		expect(error).toBeInstanceOf(S3Error);
+		expect((error as S3Error).code).toBe('SOURCE_FAILED');
+		expect((error as S3Error).cause).toBe(disconnect);
+		expect((error as S3Error).message).toContain('after 40 bytes');
+		expect(await bucket.exists(where)).toBe(false);
+	});
+
+	test('a chunk that is not bytes is SOURCE_FAILED and stores nothing', async () => {
+		const bucket = bindBucket(uploads, servers.s3.options);
+		async function* words() {
+			yield chunk(4);
+			yield 'text' as unknown as Uint8Array;
+		}
+		const error = await rejection(bucket.put(where, words(), { size: 8 }));
+		expect((error as S3Error).code).toBe('SOURCE_FAILED');
+		expect(await bucket.exists(where)).toBe(false);
+	});
+
 	test('a size over maxSize is refused before the stream is read', async () => {
 		const bucket = bindBucket(avatars, servers.s3.options);
 		let pulled = 0;
@@ -124,32 +166,37 @@ describe('a streamed put', () => {
 		const bucket = bindBucket(uploads, servers.s3.options);
 		for (const size of [-1, 1.5, Number.NaN, '3']) {
 			const error = await rejection(
-				bucket.put(where, streamOf([]), { size: size as number }),
+				// @ts-expect-error `size` can arrive off a request, not a number
+				bucket.put(where, streamOf([]), { size }),
 			);
 			expect((error as S3Error).code).toBe('WRONG_OPTION');
 		}
-		const onString = await rejection(bucket.put(where, 'abc', { size: 3 }));
+		const onString = await rejection(
+			// @ts-expect-error a string knows its own length
+			bucket.put(where, 'abc', { size: 3 }),
+		);
 		expect((onString as S3Error).code).toBe('WRONG_OPTION');
 		async function* gen() {
 			yield chunk(1);
 		}
-		const bare = await rejection(
-			bucket.put(where, gen() as never, {} as never),
-		);
+		// @ts-expect-error an AsyncIterable needs its size
+		const bare = await rejection(bucket.put(where, gen()));
 		expect((bare as S3Error).code).toBe('WRONG_OPTION');
 	});
 
-	test('holds a large stream in bounded memory', async () => {
+	test('holds a large stream in bounded memory, and stores every byte', async () => {
 		const bucket = bindBucket(uploads, servers.s3.options);
-		const total = 192 * 1024 * 1024;
-		const block = chunk(1024 * 1024);
+		const blocks = 128;
+		const block = 1024 * 1024;
+		const total = blocks * block;
 		let given = 0;
 		let peak = 0;
+		// Block i is filled with i % 251, so a misplaced or lost block shows.
 		const big = new ReadableStream<Uint8Array>({
 			pull(controller) {
-				if (given >= total) return controller.close();
-				given += block.byteLength;
-				controller.enqueue(block);
+				if (given >= blocks) return controller.close();
+				controller.enqueue(chunk(block, given % 251));
+				given += 1;
 				peak = Math.max(peak, process.memoryUsage().rss);
 			},
 		});
@@ -157,6 +204,15 @@ describe('a streamed put', () => {
 		const before = process.memoryUsage().rss;
 		await bucket.put(where, big, { size: total, timeoutMs: 120_000 });
 		expect((await bucket.stat(where))?.size).toBe(total);
-		expect(peak - before).toBeLessThan(96 * 1024 * 1024);
+		expect(peak - before).toBeLessThan(64 * 1024 * 1024);
+		for (const at of [0, 1, 77, 127]) {
+			const part = await bucket.slice(where, {
+				start: at * block + 5,
+				end: at * block + 9,
+			});
+			expect([...(await new Response(part).bytes())]).toEqual(
+				Array(4).fill(at % 251),
+			);
+		}
 	}, 180_000);
 });

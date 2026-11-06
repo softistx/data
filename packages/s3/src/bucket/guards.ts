@@ -24,7 +24,7 @@ export function essenceOf(type: string): string {
  * the type `put` sends can never be two different answers.
  */
 export function effectiveType(
-	body: PutBody,
+	body: unknown,
 	named: string | undefined,
 ): string | undefined {
 	// A Blob carries its own type; anything else has to be told.
@@ -85,22 +85,16 @@ export function checkType<P>(
 	}
 }
 
-/**
- * Refuses a body the bucket does not accept, before anything is sent.
- * `declared` is the `size` of a streamed `put`, in place of a measurement.
- */
+/** Refuses a body the bucket does not accept, before anything is sent. */
 export function checkSize<P>(
 	context: BucketContext<P>,
 	key: string,
 	body: PutBody,
 	where: string,
-	declared?: number,
 ): void {
 	const { maxSize, bucket } = context.definition;
 	if (maxSize === undefined) return;
-	// A stream's `size` option is its length, declared by the caller and
-	// then held to by the transfer, so the guard can measure it.
-	const size = declared ?? sizeOf(body);
+	const size = sizeOf(body);
 	if (size === undefined) {
 		throw new S3Error(
 			'UNMEASURABLE',

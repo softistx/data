@@ -366,7 +366,7 @@ import it from `bun` where you need to name it.
 `S3Error` is this package's error class for **refusals** — a write, a
 presigned URL or a presigned POST whose input the bucket does not accept — and
 **every one of them is thrown before anything is sent**, except `TIMEOUT` and
-`SIZE_MISMATCH`, the codes raised after a request went out. It carries a `code`
+`SIZE_MISMATCH` and `SOURCE_FAILED`, the codes raised after a request went out. It carries a `code`
 and the object `key` — never the body, never a credential. The package throws
 two other kinds, both below the table: a `TypeError` from `defineBucket` for a
 definition that could never work, from `bindBucket` for a `timeoutMs` default
@@ -387,9 +387,10 @@ if (error instanceof S3Error && error.code === 'TOO_LARGE') {
 | `WRONG_TYPE` | the body's content type is not one this bucket accepts — or the write named none and the bucket names some. From `presignPost` too, and for a `{ startsWith }` on a bucket that names its types |
 | `TOO_LARGE` | the body is bigger than `maxSize` |
 | `UNMEASURABLE` | `maxSize` is set and the body's size cannot be known before sending |
+| `SOURCE_FAILED` | a streamed `put`'s source threw part-way, or gave a chunk that is not bytes; the source's error is the `cause`, and nothing is stored. Raised after the request went out |
 | `SIZE_MISMATCH` | a streamed `put` sent more or fewer bytes than its `size`; the upload is aborted and nothing is stored. Raised after the request went out |
 | `TIMEOUT` | a call with a `timeoutMs` (its own, or the bucket's) got no answer in time: `stat on "avatars": no answer in 5000ms`. The request is aborted, but it was **sent**: a `delete` may still have happened. On `put`, `stat`, `exists`, `bytes`, `slice`, `text`, `delete` and `list`: a `put` may have stored the object all the same |
-| `WRONG_OPTION` | an option's own value is not one the service accepts: a `slice` range that is not whole numbers with `0 <= start <= end`, `acl` or `storageClass` on a write, `acl` or `expiresIn` on a presigned URL, and a `contentDisposition` that is not a non-empty string of printable ASCII on a write, a `presignGet` or a `presignPost`. On `presignPost`, also a `maxSize` or `minSize` that is not a whole number of bytes, a `maxSize` above the bucket's own or missing on a bucket without one, a `minSize` above the `maxSize`, and a `type` that is neither a string nor `{ startsWith }`. A `timeoutMs` that is not a whole number of milliseconds, 1 or more, on any call that takes one (`bindBucket` throws a bare `TypeError` for its default) |
+| `WRONG_OPTION` | an option's own value is not one the service accepts: a `size` that is not whole bytes or goes with a body that knows its length (or an `AsyncIterable` without one), a `slice` range that is not whole numbers with `0 <= start <= end`, `acl` or `storageClass` on a write, `acl` or `expiresIn` on a presigned URL, and a `contentDisposition` that is not a non-empty string of printable ASCII on a write, a `presignGet` or a `presignPost`. On `presignPost`, also a `maxSize` or `minSize` that is not a whole number of bytes, a `maxSize` above the bucket's own or missing on a bucket without one, a `minSize` above the `maxSize`, and a `type` that is neither a string nor `{ startsWith }`. A `timeoutMs` that is not a whole number of milliseconds, 1 or more, on any call that takes one (`bindBucket` throws a bare `TypeError` for its default) |
 
 `defineBucket` throws a `TypeError` for a definition that could never work: an
 empty `bucket`, a `maxSize` that is not a positive number, an empty list of
@@ -422,8 +423,8 @@ used from here from one that is the caller's. It reads the `code` of an
   `NoSuchBucket`, `ExpiredToken`, `InternalError`, `ServiceUnavailable`,
   `SlowDown`).
 - **`false`**: this package's refusals of the caller's input (`WRONG_TYPE`,
-  `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`), which stay the caller's
-  (4xx); per-request codes such as `NoSuchKey`; anything else.
+  `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`), and the failures of a streamed
+  body (`SIZE_MISMATCH`, `SOURCE_FAILED`), which stay the caller's (4xx); per-request codes such as `NoSuchKey`; anything else.
 
 ```ts
 import { isBucketUnavailable } from '@softistx/s3';
@@ -522,7 +523,8 @@ Each is a `@ts-expect-error` case in `test/types/s3.ts`.
   `maxSize` set, a `Response`, a `Request` or another `S3File` throws
   `UNMEASURABLE`: nothing can check a length it has not read — an `S3File`
   reports its size as `NaN` until the service has been asked. Read it into
-  memory first, or leave `maxSize` out and let the service refuse it.
+  memory first, leave `maxSize` out and let the service refuse it, or — for a
+  stream — declare its length: `put(params, stream, { size })`.
 - **A content type is compared on its essence.** `text/csv` accepts
   `text/csv;charset=utf-8` and `TEXT/CSV`, because that is what real bodies
   carry. Measured on bun 1.4.2, `Bun.file` puts a charset on some types and

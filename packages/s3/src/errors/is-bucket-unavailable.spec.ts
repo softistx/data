@@ -26,6 +26,7 @@ describe('isBucketUnavailable', () => {
 			UNMEASURABLE: true,
 			WRONG_OPTION: true,
 			SIZE_MISMATCH: true,
+			SOURCE_FAILED: true,
 			TIMEOUT: true,
 		};
 		for (const code of Object.keys(codes) as S3ErrorCode[]) {

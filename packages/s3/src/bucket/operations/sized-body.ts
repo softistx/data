@@ -1,4 +1,5 @@
 import { S3Error } from '../../errors/s3-error';
+import type { BucketContext } from '../context';
 import { shapeOf } from '../shape';
 import type { PutBody, StreamBody } from '../types';
 
@@ -13,18 +14,23 @@ export function isStreamBody(body: unknown): body is StreamBody {
 	);
 }
 
+/** A write the caller sized: a stream, and its exact length. */
+export type SizedBody = { body: StreamBody; size: number };
+/** A write that is not sized: the body goes the way it always did. */
+export type PlainBody = { body: PutBody; size?: undefined };
+
 /**
- * Refuses a `size` that is not a whole number of bytes, 0 or more, or that
- * comes with a body which is not a stream (a string, bytes or a `Blob` know
- * their own length), and a stream that comes without one. Before anything
- * is sent.
+ * Sorts a write into sized or plain, and refuses a `size` that is not a whole
+ * number of bytes, 0 or more, or that comes with a body which is not a stream
+ * (a string, bytes or a `Blob` know their own length), and an `AsyncIterable`
+ * that comes without one. Before anything is sent.
  */
-export function checkStreamSize(
+export function classify(
 	key: string,
 	body: PutBody | StreamBody,
 	size: unknown,
 	where: string,
-): number | undefined {
+): SizedBody | PlainBody {
 	const streams = isStreamBody(body);
 	if (size === undefined) {
 		if (streams && !(body instanceof ReadableStream)) {
@@ -34,7 +40,9 @@ export function checkStreamSize(
 				`an AsyncIterable body needs \`size\`, the number of bytes it will give (${where})`,
 			);
 		}
-		return undefined;
+		// An `AsyncIterable` that is not a `ReadableStream` was refused above,
+		// and `PutBody` already holds the stream.
+		return { body: body as PutBody };
 	}
 	if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) {
 		throw new S3Error(
@@ -51,22 +59,46 @@ export function checkStreamSize(
 				`knows its own length (${where})`,
 		);
 	}
-	return size;
+	return { body, size };
 }
 
-/** The stream the transfer reads, and the mismatch it found, if any. */
+/** Refuses a declared `size` above the bucket's `maxSize`, before any read. */
+export function checkDeclaredSize<P>(
+	context: BucketContext<P>,
+	key: string,
+	size: number,
+	where: string,
+): void {
+	const { maxSize, bucket } = context.definition;
+	if (maxSize !== undefined && size > maxSize) {
+		throw new S3Error(
+			'TOO_LARGE',
+			key,
+			`"${bucket}" accepts ${maxSize} bytes at most, and this body is ` +
+				`${size} (${where})`,
+		);
+	}
+}
+
+/** The stream the transfer reads, and the failure it found, if any. */
 export interface Counted {
 	body: ReadableStream<Uint8Array>;
-	/** Set once the stream ended short or ran long; the transfer is then aborted. */
+	/** Set once the source ended short, ran long or failed; the transfer is aborted. */
 	failure(): S3Error | undefined;
 }
 
+type Read = { done: true } | { done: false; value: Uint8Array };
+
 /**
  * The source as a stream that gives exactly `size` bytes, pulled one chunk at
- * a time (so nothing is held beyond the chunk in flight), and that errors
- * with `SIZE_MISMATCH` when the source ends short or has more to give: the
- * extra chunk is never passed on. The source is cancelled then, and when the
- * transfer is.
+ * a time (nothing is held beyond the chunk in flight and the one read ahead).
+ *
+ * The last chunk is held back until the source has been read once more and
+ * has said it is done: a source with more to give raises `SIZE_MISMATCH`
+ * before that chunk is sent, so a body that is too long is never completed.
+ * A source that ends short is `SIZE_MISMATCH` too; one that throws, or gives
+ * something that is not bytes, is `SOURCE_FAILED` with its error as `cause`.
+ * The source is cancelled on any of them, and when the transfer is.
  */
 export function countedStream(
 	source: StreamBody,
@@ -76,62 +108,81 @@ export function countedStream(
 ): Counted {
 	let failure: S3Error | undefined;
 	let sent = 0;
+	let ahead: Read | undefined;
 	const reader =
 		source instanceof ReadableStream ? source.getReader() : undefined;
 	const iterator = reader
 		? undefined
 		: (source as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]();
-	const next = async () =>
-		reader ? reader.read() : (iterator as AsyncIterator<Uint8Array>).next();
-	const stop = async (reason?: unknown): Promise<void> => {
+
+	// Never awaited: a source that is stuck must not hold the transfer's end.
+	const stop = (reason?: unknown): void => {
 		try {
-			if (reader) await reader.cancel(reason);
-			else await iterator?.return?.();
+			const ended = reader ? reader.cancel(reason) : iterator?.return?.();
+			void Promise.resolve(ended).catch(() => {});
 		} catch {
 			// The source is being abandoned; its own failure changes nothing.
 		}
 	};
-	const mismatch = (what: string) => {
-		failure = new S3Error(
+	const fail = (error: S3Error) => {
+		failure = error;
+		stop();
+		return error;
+	};
+	const mismatch = (what: string) =>
+		new S3Error(
 			'SIZE_MISMATCH',
 			key,
 			`the stream ${what} the declared size of ${size} bytes; the upload ` +
 				`was aborted and nothing is stored (${where})`,
 		);
-		return failure;
+	const sourceFailed = (what: string, cause?: unknown) =>
+		new S3Error(
+			'SOURCE_FAILED',
+			key,
+			`the stream ${what} after ${sent} bytes; the upload was aborted and ` +
+				`nothing is stored (${where})`,
+			{ cause },
+		);
+
+	/** The next chunk with bytes in it, or `done`. Empty chunks are skipped. */
+	const read = async (): Promise<Read> => {
+		for (;;) {
+			const step = reader ? await reader.read() : await iterator?.next();
+			if (!step || step.done) return { done: true };
+			if (!ArrayBuffer.isView(step.value)) {
+				throw sourceFailed(`gave ${shapeOf(step.value)}, not bytes`);
+			}
+			if (step.value.byteLength > 0) return { done: false, value: step.value };
+		}
 	};
+
 	const body = new ReadableStream<Uint8Array>(
 		{
 			async pull(controller) {
-				const { done, value } = await next();
-				if (done) {
-					if (sent !== size) {
-						const error = mismatch(`ended after ${sent} bytes, short of`);
-						controller.error(error);
+				try {
+					const current = ahead ?? (await read());
+					ahead = undefined;
+					if (current.done) {
+						if (sent !== size) {
+							throw mismatch(`ended after ${sent} bytes, short of`);
+						}
+						controller.close();
 						return;
 					}
-					controller.close();
-					return;
+					sent += current.value.byteLength;
+					if (sent > size) throw mismatch('has more bytes than');
+					if (sent === size) {
+						// The last chunk waits for the source to say it is done.
+						ahead = await read();
+						if (!ahead.done) throw mismatch('has more bytes than');
+					}
+					controller.enqueue(current.value);
+				} catch (reason) {
+					const error =
+						reason instanceof S3Error ? reason : sourceFailed('failed', reason);
+					controller.error(fail(error));
 				}
-				if (!ArrayBuffer.isView(value)) {
-					await stop();
-					const error = new S3Error(
-						'WRONG_OPTION',
-						key,
-						`a streamed body gives bytes (Uint8Array chunks); got ${shapeOf(value)} (${where})`,
-					);
-					failure = error;
-					controller.error(error);
-					return;
-				}
-				if (sent + value.byteLength > size) {
-					await stop();
-					const error = mismatch('has more bytes than');
-					controller.error(error);
-					return;
-				}
-				sent += value.byteLength;
-				controller.enqueue(value);
 			},
 			cancel: (reason) => stop(reason),
 		},
