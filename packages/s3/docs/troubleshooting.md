@@ -788,7 +788,9 @@ if (error instanceof S3Error && error.code === 'TIMEOUT') retryLater();
 ### `put on "avatars": nothing moved in 300ms`
 
 **When:** a streamed `put` (with a `size`) and its own `timeoutMs`. `code:
-'TIMEOUT'`; nothing is stored.
+'TIMEOUT'`; nothing is stored, unless the timeout came after the last byte,
+while waiting for the service's answer: the object may then be stored, so check
+with `stat` before retrying.
 **Why:** `timeoutMs` is an **idle** deadline here. It fires only when nothing
 moved for that long: the connection did not come up, the source gave no chunk,
 the service took none, or it did not answer after the last byte. A slow
