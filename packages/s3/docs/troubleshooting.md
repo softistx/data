@@ -3,8 +3,10 @@
 This package's error class for refusals is `S3Error`, with a `code` of
 `WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `RANGE_NOT_SATISFIABLE` or `TIMEOUT`, and
 the object `key` it was about — never the body. Every one of them but
-`TIMEOUT` is raised **before** anything is sent, so a refused write stored
-nothing; `TIMEOUT` is raised after, when a deadline passes. It throws two other
+`TIMEOUT` and `RANGE_NOT_SATISFIABLE` is raised **before** anything is sent,
+so a refused write stored nothing; `TIMEOUT` is raised after, when a deadline
+passes, and `RANGE_NOT_SATISFIABLE` after the service's answer to a ranged
+`open`, a read that changed nothing. It throws two other
 kinds, for what is not the caller's input: a `TypeError` from `defineBucket`
 for a definition that could never work, and from `presignPost` — or a `list`
 under a deadline — when its secret is not the one Bun signs with (changed or
@@ -69,6 +71,7 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [`createBucket: "x" is not a bucket name S3 accepts: 3 to 63 characters, lowercase letters, digits, dots and hyphens, starting and ending with a letter or digit`](#createbucket-x-is-not-a-bucket-name-s3-accepts-3-to-63-characters-lowercase-letters-digits-dots-and-hyphens-starting-and-ending-with-a-letter-or-digit)
   - [`no free block of 8 consecutive ports`](#no-free-block-of-8-consecutive-ports)
 - **Deadlines**
+  - [`range is { start, end? } with 0 <= start < end, or { suffix } with suffix >= 1, as whole numbers; … (open on "media")`](#range-is--start-end-with-0--start--end-or--suffix--with-suffix--1-as-whole-numbers--open-on-media)
   - [`timeoutMs is a whole number of milliseconds, 1 or more; got a fraction (stat on "avatars")`](#timeoutms-is-a-whole-number-of-milliseconds-1-or-more-got-a-fraction-stat-on-avatars)
   - [`bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got a string`](#bindbucket-on-avatars-publicendpoint-is-an-absolute-url-such-as-httpsmediaexamplecom-got-a-string)
   - [`bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got an empty string`](#bindbucket-on-avatars-publicendpoint-is-an-absolute-url-such-as-httpsmediaexamplecom-got-an-empty-string)
@@ -671,11 +674,21 @@ and fifty random blocks between 20000 and 30000 all had one taken.
 ### `timeoutMs is a whole number of milliseconds, 1 or more; got a fraction (stat on "avatars")`
 
 **When:** a `timeoutMs` that is zero, negative, a fraction, `NaN` or not a
-number, on `stat`, `exists`, `bytes`, `slice`, `text` or `delete`. `code:
+number, on `stat`, `exists`, `bytes`, `slice`, `open`, `text` or `delete`. `code:
 'WRONG_OPTION'`, thrown before anything is sent. On `bindBucket` the same
 mistake is wiring, not a request: a bare `TypeError` reading `bindBucket on
 "avatars": timeoutMs is a whole number of milliseconds, 1 or more; got …`.
 **Fix:** pass whole milliseconds, 1 or more: `{ timeoutMs: 5000 }`.
+
+### `range is { start, end? } with 0 <= start < end, or { suffix } with suffix >= 1, as whole numbers; … (open on "media")`
+
+**When:** `open` with a `range` that is not an object, or whose numbers are not
+whole, or `end <= start`, or `suffix` below 1, or a `suffix` given with a
+`start` or an `end`. `code: 'WRONG_OPTION'`, thrown before anything is sent.
+**Why:** unlike `slice`, which allows `start === end` (an empty stream), an
+`open` range must hold at least one byte: `start < end`.
+**Fix:** pass `{ start, end }`, `{ start }` or `{ suffix }`; an HTTP
+`Range: bytes=a-b` is `{ start: a, end: b + 1 }`.
 
 ### `bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got a string`
 
@@ -722,8 +735,9 @@ if (error instanceof S3Error && error.code === 'TIMEOUT') retryLater();
 
 **When:** `open(params, { range })` with a `start` at or past the end of the
 object, or any range of an empty object. `code: 'RANGE_NOT_SATISFIABLE'`; the
-service answered 416, and `error.size` is the object's size in bytes. Nothing
-is read.
+service answered 416, and `error.objectSize` is the object's size in bytes when the service said it
+(it is absent otherwise, and on every other error). Nothing is read, and it is
+a harmless read: nothing was changed.
 **Why:** there is no byte to serve in that range. A `start` inside the object
 with an `end` past it is not this error: the range is cut at the object.
 **Fix:** answer 416 with the size, or ask for a range inside the object.
@@ -732,7 +746,11 @@ with an `end` past it is not this error: the range is cut at the object.
 if (error instanceof S3Error && error.code === 'RANGE_NOT_SATISFIABLE') {
 	return new Response(null, {
 		status: 416,
-		headers: { 'content-range': `bytes */${error.size}` },
+		headers: {
+			...(error.objectSize === undefined
+				? {}
+				: { 'content-range': `bytes */${error.objectSize}` }),
+		},
 	});
 }
 ```

@@ -15,6 +15,7 @@ describe('isBucketUnavailable', () => {
 		'TOO_LARGE',
 		'UNMEASURABLE',
 		'WRONG_OPTION',
+		'RANGE_NOT_SATISFIABLE',
 	] as const)("is false for the caller's refusal %s", (code) => {
 		expect(isBucketUnavailable(new S3Error(code, 'k', 'refused'))).toBe(false);
 	});

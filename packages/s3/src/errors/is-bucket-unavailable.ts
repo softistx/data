@@ -6,7 +6,7 @@
  * service). `NoSuchKey` and the other per-request codes are not in it.
  */
 const UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
-	// this package's only code raised after a request was sent
+	// this package's code raised when a request got no answer (RANGE_NOT_SATISFIABLE is raised after one, but is the caller's range)
 	'TIMEOUT',
 	// Bun and Node network failures
 	'ConnectionRefused',

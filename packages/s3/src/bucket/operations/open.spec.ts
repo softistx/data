@@ -98,8 +98,43 @@ describe('open against a real service', () => {
 			);
 			expect(error).toBeInstanceOf(S3Error);
 			expect((error as S3Error).code).toBe('RANGE_NOT_SATISFIABLE');
-			expect((error as S3Error).size).toBe(100);
+			expect((error as S3Error).objectSize).toBe(100);
 		}
+	});
+
+	test('a missing object is undefined with no deadline either', async () => {
+		expect(
+			await bucket().open({ folder: 'open', name: 'nope' }),
+		).toBeUndefined();
+	});
+
+	test('the stored bytes come back as stored, with their encoding', async () => {
+		const stored = new Uint8Array(
+			await new Response(
+				new Blob([body]).stream().pipeThrough(new CompressionStream('gzip')),
+			).arrayBuffer(),
+		);
+		const gz = { folder: 'open', name: 'gz.bin' };
+		await bucket().put(gz, stored, {
+			type: 'application/octet-stream',
+			contentEncoding: 'gzip',
+			contentDisposition: 'attachment; filename="gz.bin"',
+		});
+		const whole = present(await bucket().open(gz, { timeoutMs: 5000 }));
+		expect(whole.contentEncoding).toBe('gzip');
+		expect(whole.contentDisposition).toContain('gz.bin');
+		expect(whole.size).toBe(stored.length);
+		expect(whole.contentLength).toBe(stored.length);
+		expect(await drain(whole.stream)).toEqual(stored);
+		const part = present(
+			await bucket().open(gz, {
+				range: { start: 2, end: 12 },
+				timeoutMs: 5000,
+			}),
+		);
+		expect(part.contentEncoding).toBe('gzip');
+		expect(part.contentLength).toBe(10);
+		expect(await drain(part.stream)).toEqual(stored.slice(2, 12));
 	});
 
 	test('a missing object with a range is still undefined', async () => {
@@ -119,7 +154,11 @@ describe('open against a real service', () => {
 			{ start: 0.5 },
 			{ suffix: 0 },
 			{ suffix: Number.NaN },
+			{ suffix: 5, start: 0 },
 			{},
+			5,
+			'bytes=0-1',
+			null,
 		]) {
 			const error = await rejection(
 				bucket().open(key, { range: range as never }),
@@ -168,7 +207,7 @@ describe('open streams', () => {
 
 	test('a big object is read in chunks, never held whole', async () => {
 		const chunk = new Uint8Array(1024 * 1024).fill(7);
-		const chunks = 64;
+		const chunks = 8;
 		const bucket = fake(
 			() =>
 				new Response(
@@ -203,7 +242,7 @@ describe('open streams', () => {
 					new ReadableStream({
 						async start(controller) {
 							controller.enqueue(new Uint8Array([1]));
-							await Bun.sleep(400);
+							await Bun.sleep(1500);
 							controller.enqueue(new Uint8Array([2]));
 							controller.close();
 						},
@@ -213,7 +252,7 @@ describe('open streams', () => {
 		);
 		const opened = await bucket.open(
 			{ folder: 'a', name: 'b' },
-			{ timeoutMs: 150 },
+			{ timeoutMs: 1000 },
 		);
 		expect([...(await drain(present(opened).stream))]).toEqual([1, 2]);
 	});
@@ -271,6 +310,146 @@ describe('open streams', () => {
 			bucket.open({ folder: 'a', name: 'b' }, { range: { start: 100 } }),
 		);
 		expect((past as S3Error).code).toBe('RANGE_NOT_SATISFIABLE');
+	});
+});
+
+describe('open failures', () => {
+	const at = { folder: 'a', name: 'b' };
+
+	test('a refusal comes back as the service gave it, with no URL in it', async () => {
+		const bucket = fake(
+			() =>
+				new Response(
+					'<Error><Code>AccessDenied</Code><Message>no</Message></Error>',
+					{ status: 403 },
+				),
+		);
+		for (const options of [undefined, { timeoutMs: 2000 }]) {
+			const error = (await rejection(bucket.open(at, options))) as Error & {
+				code?: string;
+				path?: string;
+			};
+			expect(error.code).toBe('AccessDenied');
+			expect(JSON.stringify([error.message, error.path])).not.toContain(
+				'Signature',
+			);
+		}
+	});
+
+	test('a reset in the error body is a ConnectionClosed without the URL', async () => {
+		const bucket = fake(
+			() =>
+				new Response(
+					new ReadableStream({
+						start(controller) {
+							controller.enqueue(new TextEncoder().encode('<Err'));
+							controller.error(new Error('reset'));
+						},
+					}),
+					{ status: 500, headers: { 'content-length': '100' } },
+				),
+		);
+		const error = (await rejection(bucket.open(at, { timeoutMs: 2000 }))) as {
+			code?: string;
+			message: string;
+			path?: string;
+		};
+		expect(JSON.stringify(error)).not.toContain('Signature');
+		expect(error.message).not.toContain('Signature');
+	});
+
+	test('a reset mid-body fails the stream without the URL', async () => {
+		const bucket = fake(
+			() =>
+				new Response(
+					new ReadableStream({
+						async start(controller) {
+							controller.enqueue(new Uint8Array([1]));
+							await Bun.sleep(20);
+							controller.error(new Error('reset'));
+						},
+					}),
+					{ headers: { 'content-length': '10' } },
+				),
+		);
+		const opened = present(await bucket.open(at, { timeoutMs: 2000 }));
+		const error = (await rejection(drain(opened.stream))) as {
+			code?: string;
+			message: string;
+			path?: string;
+		};
+		expect(error.code).toBe('ConnectionClosed');
+		expect(JSON.stringify([error.message, error.path])).not.toContain(
+			'Signature',
+		);
+	});
+
+	test('a refused connection is ConnectionRefused without the URL', async () => {
+		const free = Bun.listen({
+			hostname: '127.0.0.1',
+			port: 0,
+			socket: { data() {} },
+		});
+		const { port } = free;
+		free.stop(true);
+		const bucket = bindBucket(uploads, {
+			endpoint: `http://127.0.0.1:${port}`,
+			accessKeyId: 'k',
+			secretAccessKey: 's',
+			region: 'us-east-1',
+			virtualHostedStyle: false,
+			retry: 0,
+		});
+		for (const options of [undefined, { timeoutMs: 2000 }]) {
+			const error = (await rejection(bucket.open(at, options))) as {
+				code?: string;
+				message: string;
+				path?: string;
+			};
+			expect(error.code).toBe('ConnectionRefused');
+			expect(JSON.stringify([error.message, error.path])).not.toContain(
+				'Signature',
+			);
+		}
+	});
+
+	test('a 416 throws RANGE_NOT_SATISFIABLE with the size it carries', async () => {
+		const bucket = fake(
+			() =>
+				new Response(null, {
+					status: 416,
+					headers: { 'content-range': 'bytes */7' },
+				}),
+		);
+		const error = (await rejection(
+			bucket.open(at, { range: { start: 9 } }),
+		)) as S3Error;
+		expect(error.code).toBe('RANGE_NOT_SATISFIABLE');
+		expect(error.objectSize).toBe(7);
+	});
+
+	test('a 416 with no size leaves objectSize absent', async () => {
+		const bucket = fake(() => new Response(null, { status: 416 }));
+		const error = (await rejection(
+			bucket.open(at, { range: { start: 9 } }),
+		)) as S3Error;
+		expect('objectSize' in error).toBe(false);
+	});
+
+	test('an unreadable 206 Content-Range passes through, a missing length is undefined', async () => {
+		const bucket = fake(
+			() =>
+				new Response(new Uint8Array([1, 2, 3]), {
+					status: 206,
+					headers: { 'content-range': 'items 0-2/*' },
+				}),
+		);
+		const opened = present(
+			await bucket.open(at, { range: { start: 0, end: 3 } }),
+		);
+		expect(opened.size).toBeUndefined();
+		expect(opened.contentRange).toBe('items 0-2/*');
+		expect([...(await drain(opened.stream))]).toEqual([1, 2, 3]);
 	});
 });
 

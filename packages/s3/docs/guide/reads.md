@@ -110,16 +110,33 @@ if (opened === undefined) return new Response('not found', { status: 404 });
 return new Response(opened.stream, {
 	headers: {
 		'content-type': opened.contentType ?? 'application/octet-stream',
-		'content-length': String(opened.contentLength),
+		...(opened.contentLength === undefined
+			? {}
+			: { 'content-length': String(opened.contentLength) }),
+		...(opened.contentEncoding
+			? { 'content-encoding': opened.contentEncoding }
+			: {}),
 		...(opened.eTag ? { etag: opened.eTag } : {}),
 	},
 });
 ```
 
-`OpenedObject` is `{ stream, size, contentLength, contentType, eTag,
-lastModified, contentRange }`: `size` is the whole object's size, and
-`contentLength` the bytes `stream` carries (the same, without a range).
-`eTag` is spelled as in `StoredObject` (`stat`'s field is `etag`).
+`OpenedObject` is `{ stream, size, contentLength, contentType,
+contentEncoding, contentDisposition, cacheControl, eTag, lastModified,
+contentRange }`: `size` is the whole object's size, and `contentLength` the
+bytes `stream` carries (the same, without a range). Both are `undefined` when
+the service did not send a length, never `NaN`. `eTag` is spelled as in
+`StoredObject` (`stat`'s field is `etag`) and is **quoted, as the service sent
+it**.
+
+The bytes are **the ones stored**: an object put with `contentEncoding:
+'gzip'` comes back gzipped, with `contentEncoding: 'gzip'` beside it, and a
+`Range` counts those stored bytes. Pass the header on to the client and let it
+decode; nothing here undoes it.
+
+`open` goes through `fetch` on a URL Bun signs, like every call under a
+deadline, so `bindBucket`'s `retry` does not apply to it: a failed `open` is
+not retried.
 
 ### A range
 
@@ -138,8 +155,9 @@ that ignores `Range` and sends the whole object is cut here, so this holds on
 any S3 API. Without a range, `contentRange` is `undefined`.
 
 A range that starts at or past the end of the object (any range of an empty
-one) throws an `S3Error` with code `RANGE_NOT_SATISFIABLE`, and `error.size`
-is the object's size, for a 416 with `Content-Range: bytes */<size>`:
+one) throws an `S3Error` with code `RANGE_NOT_SATISFIABLE`, and
+`error.objectSize` is the object's size when the service said it (absent
+otherwise, and on every other error), for a 416 with `Content-Range: bytes */<size>`:
 
 ```ts
 try {
@@ -148,7 +166,10 @@ try {
 	if (error instanceof S3Error && error.code === 'RANGE_NOT_SATISFIABLE') {
 		return new Response(null, {
 			status: 416,
-			headers: { 'content-range': `bytes */${error.size}` },
+			headers:
+				error.objectSize === undefined
+					? {}
+					: { 'content-range': `bytes */${error.objectSize}` },
 		});
 	}
 	throw error;
@@ -156,7 +177,7 @@ try {
 ```
 
 A range that is not whole numbers (`end <= start`, a negative, a `suffix` of
-0) is a `WRONG_OPTION` before anything is sent. A missing object is
+0) is a `WRONG_OPTION` before anything is sent (note `start < end` here, where `slice` allows `start === end`). A missing object is
 `undefined`, with or without a range.
 
 ### The deadline stops at the headers

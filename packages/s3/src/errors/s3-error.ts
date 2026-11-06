@@ -33,14 +33,17 @@ export type S3ErrorCode =
 	/**
 	 * `open` was given a byte range that starts at or past the end of the
 	 * object (or any range of an empty one): the service answers 416. The
-	 * error's `size` is the object's size in bytes when the service said it.
+	 * error's `objectSize` is the object's size in bytes when the service said
+	 * it. Raised from the service's answer, so after a request was sent; it is a
+	 * read, so nothing was changed.
 	 */
 	| 'RANGE_NOT_SATISFIABLE';
 
 /**
  * This package's error class for refusals, and every one of them is thrown
- * **before** anything is sent, except `TIMEOUT`, the one code raised after
- * a request went out. The package also throws a `TypeError` for a
+ * **before** anything is sent, except `TIMEOUT` and `RANGE_NOT_SATISFIABLE`,
+ * the two raised after a request went out (the second is the service's own
+ * answer to a read, which changed nothing). The package also throws a `TypeError` for a
  * bucket definition that could never work, a `bindBucket` `timeoutMs` default
  * that is not whole milliseconds, or a `presignPost` secret that is not Bun's, and a plain `Error` when the URL Bun signed cannot be read. S3's
  * own failures come back as they are, from Bun's client.
@@ -49,12 +52,20 @@ export class S3Error extends Error {
 	readonly code: S3ErrorCode;
 	/** The object key it was about — the bucket and the key, never the body. */
 	readonly key: string;
-	/** On `RANGE_NOT_SATISFIABLE`: the object's size in bytes, when known. */
-	readonly size: number | undefined;
+	/**
+	 * Only on `RANGE_NOT_SATISFIABLE`, and only when the service said it: the
+	 * object's size in bytes. Absent on every other error.
+	 */
+	declare readonly objectSize?: number;
 
-	constructor(code: S3ErrorCode, key: string, message: string, size?: number) {
+	constructor(
+		code: S3ErrorCode,
+		key: string,
+		message: string,
+		options?: { objectSize?: number },
+	) {
 		super(message);
-		this.size = size;
+		if (options?.objectSize !== undefined) this.objectSize = options.objectSize;
 		this.name = 'S3Error';
 		this.code = code;
 		this.key = key;
