@@ -40,6 +40,20 @@ type Request = {
 	headers?: Record<string, string>;
 };
 
+/**
+ * What a failed connection or a failed body read becomes. The runtime's
+ * errors carry the signed URL in their `path`, so nothing of them is kept:
+ * the shape Bun gives the same failure, with the key.
+ */
+export function readFailure(reason: unknown, key: string): Error {
+	const code = (reason as { code?: unknown } | null)?.code;
+	return s3Error(
+		(typeof code === 'string' && BUN_CODES[code]) || 'ConnectionClosed',
+		key,
+		'an unexpected error has occurred',
+	);
+}
+
 export type Exchange = {
 	status: number;
 	ok: boolean;
@@ -87,12 +101,7 @@ async function send<P>(
 		};
 	} catch (reason) {
 		if (signal.aborted) throw reason;
-		const code = (reason as { code?: unknown }).code;
-		throw s3Error(
-			(typeof code === 'string' && BUN_CODES[code]) || 'ConnectionClosed',
-			key,
-			'an unexpected error has occurred',
-		);
+		throw readFailure(reason, key);
 	}
 }
 
