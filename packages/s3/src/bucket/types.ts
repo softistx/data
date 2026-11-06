@@ -138,7 +138,7 @@ export interface OpenedObject {
 	/** The bytes this stream carries: `size`, or the range's length. */
 	contentLength: number;
 	contentType: string | undefined;
-	etag: string | undefined;
+	eTag: string | undefined;
 	lastModified: Date | undefined;
 	/** `bytes 0-9/100` when a range was asked, else `undefined`. */
 	contentRange: string | undefined;

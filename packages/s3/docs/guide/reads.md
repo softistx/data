@@ -111,15 +111,15 @@ return new Response(opened.stream, {
 	headers: {
 		'content-type': opened.contentType ?? 'application/octet-stream',
 		'content-length': String(opened.contentLength),
-		...(opened.etag ? { etag: opened.etag } : {}),
+		...(opened.eTag ? { etag: opened.eTag } : {}),
 	},
 });
 ```
 
-`OpenedObject` is `{ stream, size, contentLength, contentType, etag,
+`OpenedObject` is `{ stream, size, contentLength, contentType, eTag,
 lastModified, contentRange }`: `size` is the whole object's size, and
 `contentLength` the bytes `stream` carries (the same, without a range).
-`etag` is lower case, like `stat`'s.
+`eTag` is spelled as in `StoredObject` (`stat`'s field is `etag`).
 
 ### A range
 

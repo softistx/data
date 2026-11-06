@@ -161,7 +161,7 @@ async function request<P>(
 	const modified = headers.get('last-modified');
 	const common = {
 		contentType: headers.get('content-type') ?? undefined,
-		etag: headers.get('etag') ?? undefined,
+		eTag: headers.get('etag') ?? undefined,
 		lastModified: modified === null ? undefined : new Date(modified),
 	};
 	const partial =

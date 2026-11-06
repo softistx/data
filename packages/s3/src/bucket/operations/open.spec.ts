@@ -8,6 +8,11 @@ const servers = useS3();
 const key = { folder: 'open', name: 'object.bin' };
 const body = Uint8Array.from({ length: 100 }, (_, index) => index);
 
+function present<T>(value: T | undefined): T {
+	if (value === undefined) throw new Error('expected a value');
+	return value;
+}
+
 const drain = async (stream: ReadableStream<Uint8Array>) =>
 	new Uint8Array(await new Response(stream).arrayBuffer());
 
@@ -46,7 +51,7 @@ describe('open against a real service', () => {
 		expect(opened.size).toBe(100);
 		expect(opened.contentLength).toBe(100);
 		expect(opened.contentType).toBe('application/octet-stream');
-		expect(opened.etag).toBeTypeOf('string');
+		expect(opened.eTag).toBeTypeOf('string');
 		expect(opened.lastModified).toBeInstanceOf(Date);
 		expect(opened.contentRange).toBeUndefined();
 		expect(await drain(opened.stream)).toEqual(body);
@@ -54,7 +59,7 @@ describe('open against a real service', () => {
 
 	test('works with no deadline at all', async () => {
 		const opened = await bucket().open(key);
-		expect(await drain(opened!.stream)).toEqual(body);
+		expect(await drain(present(opened).stream)).toEqual(body);
 	});
 
 	test('a missing object is undefined', async () => {
@@ -153,11 +158,11 @@ describe('open streams', () => {
 			{ folder: 'a', name: 'b' },
 			{ timeoutMs: 2000 },
 		);
-		const reader = opened!.stream.getReader();
+		const reader = present(opened).stream.getReader();
 		const first = await reader.read();
-		expect([...first.value!]).toEqual([1, 2, 3]);
+		expect([...present(first.value)]).toEqual([1, 2, 3]);
 		release();
-		expect([...(await reader.read()).value!]).toEqual([4, 5]);
+		expect([...present((await reader.read()).value)]).toEqual([4, 5]);
 		expect((await reader.read()).done).toBe(true);
 	});
 
@@ -183,7 +188,7 @@ describe('open streams', () => {
 		);
 		let total = 0;
 		let biggest = 0;
-		for await (const part of opened!.stream) {
+		for await (const part of present(opened).stream) {
 			total += part.length;
 			biggest = Math.max(biggest, part.length);
 		}
@@ -210,7 +215,7 @@ describe('open streams', () => {
 			{ folder: 'a', name: 'b' },
 			{ timeoutMs: 150 },
 		);
-		expect([...(await drain(opened!.stream))]).toEqual([1, 2]);
+		expect([...(await drain(present(opened).stream))]).toEqual([1, 2]);
 	});
 
 	test('cancelling the stream aborts the request', async () => {
@@ -235,7 +240,7 @@ describe('open streams', () => {
 			{ folder: 'a', name: 'b' },
 			{ timeoutMs: 2000 },
 		);
-		const reader = opened!.stream.getReader();
+		const reader = present(opened).stream.getReader();
 		await reader.read();
 		await reader.cancel();
 		await Promise.race([
@@ -254,14 +259,14 @@ describe('open streams', () => {
 			{ folder: 'a', name: 'b' },
 			{ range: { start: 10, end: 20 } },
 		);
-		expect(await drain(opened!.stream)).toEqual(body.slice(10, 20));
-		expect(opened!.contentRange).toBe('bytes 10-19/100');
-		expect(opened!.size).toBe(100);
+		expect(await drain(present(opened).stream)).toEqual(body.slice(10, 20));
+		expect(present(opened).contentRange).toBe('bytes 10-19/100');
+		expect(present(opened).size).toBe(100);
 		const suffix = await bucket.open(
 			{ folder: 'a', name: 'b' },
 			{ range: { suffix: 5 } },
 		);
-		expect(await drain(suffix!.stream)).toEqual(body.slice(95));
+		expect(await drain(present(suffix).stream)).toEqual(body.slice(95));
 		const past = await rejection(
 			bucket.open({ folder: 'a', name: 'b' }, { range: { start: 100 } }),
 		);
