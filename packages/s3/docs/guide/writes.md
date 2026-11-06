@@ -266,9 +266,13 @@ a whole number of bytes, 0 or more. It is sent as the object's
   `cause`: a client that disconnects mid-upload, a file that vanishes, a
   chunk that is not bytes. Nothing is stored. It is not a connection error
   of the service, and `isBucketUnavailable` is `false` for it.
-- **The deadline covers the whole transfer.** `timeoutMs` (or the bucket's)
-  aborts a stalled upload with `TIMEOUT` and cancels the source. With none, the
-  stream still goes over `fetch`, with no deadline of its own.
+- **`timeoutMs` is an idle deadline here.** It bounds each wait: for the
+  source's next chunk, for the service to take it, and for the service's answer
+  after the last byte, and starts over after each. A slow upload that keeps
+  moving is never cut, however long it takes; a stall is `TIMEOUT`, the source
+  is cancelled and nothing is stored. **The bucket's default `timeoutMs` does
+  not apply** to a streamed put (it is sized for whole requests): only the
+  call's own `timeoutMs` does. With none, there is no deadline of its own.
 - **Memory stays at a chunk or two**, whatever the length.
 - `size` with a string, bytes or a `Blob` (they know their own length), a
   `size` that is not a whole number, and an `AsyncIterable` with no `size`

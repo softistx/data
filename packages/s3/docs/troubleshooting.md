@@ -761,6 +761,11 @@ may have happened, and a `put` may have stored the object, all the same. A
 `put` is also cut when the bucket's default, sized for reads, is shorter than
 the upload: the deadline covers the whole body, and a stream is first read into
 memory inside it.
+A **streamed** `put` (with a `size`) is different: its `timeoutMs` is an idle
+deadline, so it fires only when nothing moved for that long (the source gave no
+chunk, the service took none, or it did not answer after the last byte), and
+the bucket's default does not apply to it. Look at the source first: a client
+that stopped sending is the usual cause.
 **Fix:** retry if the call is safe to repeat, or raise the deadline — a large
 `put` wants its own, `store.put(params, body, { type, timeoutMs: 120_000 })`. Without a
 `timeoutMs`, Bun waits 360 s and fails with its own error, named `S3Error`

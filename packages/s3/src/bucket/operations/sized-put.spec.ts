@@ -162,6 +162,43 @@ describe('a streamed put', () => {
 		expect(await bucket.exists(where)).toBe(false);
 	});
 
+	test('timeoutMs is an idle deadline: a slow stream that keeps moving is not cut', async () => {
+		const bucket = bindBucket(uploads, servers.s3.options);
+		async function* slow() {
+			for (let i = 0; i < 8; i++) {
+				await Bun.sleep(100);
+				yield chunk(10, i);
+			}
+		}
+		const started = performance.now();
+		await bucket.put(where, slow(), { size: 80, timeoutMs: 400 });
+		expect(performance.now() - started).toBeGreaterThan(700);
+		expect((await bucket.bytes(where))?.byteLength).toBe(80);
+	});
+
+	test("the bucket's default timeoutMs does not apply to a streamed put, a call's own does", async () => {
+		const bucket = bindBucket(uploads, {
+			...servers.s3.options,
+			timeoutMs: 150,
+		});
+		async function* slow() {
+			for (let i = 0; i < 4; i++) {
+				await Bun.sleep(100);
+				yield chunk(10, i);
+			}
+		}
+		await bucket.put(where, slow(), { size: 40, timeoutMs: 1000 });
+		await bucket.put(where, slow(), { size: 40 });
+		expect((await bucket.bytes(where))?.byteLength).toBe(40);
+		const stalled = new ReadableStream<Uint8Array>({
+			pull: () => new Promise(() => {}),
+		});
+		const error = await rejection(
+			bucket.put(where, stalled, { size: 40, timeoutMs: 200 }),
+		);
+		expect((error as S3Error).code).toBe('TIMEOUT');
+	});
+
 	test('a bad size, or a size on a body that knows its length, is WRONG_OPTION', async () => {
 		const bucket = bindBucket(uploads, servers.s3.options);
 		for (const size of [-1, 1.5, Number.NaN, '3']) {

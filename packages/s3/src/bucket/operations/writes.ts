@@ -1,3 +1,4 @@
+import { S3Error } from '../../errors/s3-error';
 import { type BucketContext, callOf, keyOf } from '../context';
 import { checkOption, checkSize, checkType, effectiveType } from '../guards';
 import type {
@@ -7,7 +8,7 @@ import type {
 	StreamBody,
 	StreamOptions,
 } from '../types';
-import { deadlineOf, withDeadline } from './deadline';
+import { checkTimeout, deadlineOf, withDeadline } from './deadline';
 import { type PutRequest, removeObject, storeObject } from './fetch-object';
 import { fetchBody } from './put-body';
 import {
@@ -37,7 +38,6 @@ export async function putObject<P>(
 	// Refused here with the other two, so every guard on this call answers
 	// before anything is sent, and every one of them is an `S3Error`.
 	const forwarded = passed(key, options, where);
-	const timeoutMs = deadlineOf(context, key, 'put', options);
 	if (write.size !== undefined) {
 		await putStream(
 			context,
@@ -46,11 +46,14 @@ export async function putObject<P>(
 			write.size,
 			type,
 			forwarded,
-			timeoutMs,
+			// Only the call's own: the bucket's default is sized for whole
+			// requests, and does not apply to a transfer that is idle-bound.
+			checkTimeout(key, options.timeoutMs, where),
 			where,
 		);
 		return;
 	}
+	const timeoutMs = deadlineOf(context, key, 'put', options);
 	if (timeoutMs !== undefined) {
 		await withDeadline(context, key, 'put', timeoutMs, async (signal) =>
 			storeObject(
@@ -79,6 +82,11 @@ export async function putObject<P>(
  * is counted as it is read, so nothing is held whole and a short or long
  * stream aborts the transfer. Always over `fetch`, with or without a
  * deadline, since Bun's own `write` neither takes a length nor honours a signal.
+ *
+ * `timeoutMs` is an **idle** deadline: it bounds each wait, for the source's
+ * next chunk, for the service to take it, and for the service's answer after
+ * the last byte, and starts over after each. A slow transfer that keeps
+ * moving is never cut; a stall is `TIMEOUT`.
  */
 async function putStream<P>(
 	context: BucketContext<P>,
@@ -90,26 +98,36 @@ async function putStream<P>(
 	timeoutMs: number | undefined,
 	where: string,
 ): Promise<void> {
-	const counted: Counted = countedStream(source, size, key, where);
-	const run = async (signal: AbortSignal) => {
-		const head = headOf(type, forwarded);
-		const request = {
-			...head,
-			body: counted.body,
-			headers: { ...head.headers, 'Content-Length': String(size) },
-		};
-		try {
-			await storeObject(context, key, request, signal);
-		} catch (reason) {
-			// The mismatch is the cause; what `fetch` reports is its symptom.
-			throw counted.failure() ?? reason;
-		}
+	const controller = new AbortController();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const watch = (waiting: boolean) => {
+		clearTimeout(timer);
+		timer =
+			waiting && timeoutMs !== undefined
+				? setTimeout(() => controller.abort(), timeoutMs)
+				: undefined;
 	};
-	if (timeoutMs !== undefined) {
-		await withDeadline(context, key, 'put', timeoutMs, run);
-		return;
+	const counted: Counted = countedStream(source, size, key, where, watch);
+	const head = headOf(type, forwarded);
+	const request = {
+		...head,
+		body: counted.body,
+		headers: { ...head.headers, 'Content-Length': String(size) },
+	};
+	try {
+		await storeObject(context, key, request, controller.signal);
+	} catch (reason) {
+		// The mismatch is the cause; what `fetch` reports is its symptom.
+		if (counted.failure()) throw counted.failure();
+		if (!controller.signal.aborted) throw reason;
+		throw new S3Error(
+			'TIMEOUT',
+			key,
+			`${where}: nothing moved in ${timeoutMs}ms`,
+		);
+	} finally {
+		watch(false);
 	}
-	await run(new AbortController().signal);
 }
 
 /**

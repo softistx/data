@@ -99,12 +99,18 @@ type Read = { done: true } | { done: false; value: Uint8Array };
  * A source that ends short is `SIZE_MISMATCH` too; one that throws, or gives
  * something that is not bytes, is `SOURCE_FAILED` with its error as `cause`.
  * The source is cancelled on any of them, and when the transfer is.
+ *
+ * `watch(true)` is called whenever the transfer waits on someone else (the
+ * source's next chunk, the service taking a chunk, the service's answer after
+ * the last one) and `watch(false)` when that wait is over: the caller's idle
+ * deadline.
  */
 export function countedStream(
 	source: StreamBody,
 	size: number,
 	key: string,
 	where: string,
+	watch: (waiting: boolean) => void = () => {},
 ): Counted {
 	let failure: S3Error | undefined;
 	let sent = 0;
@@ -160,6 +166,7 @@ export function countedStream(
 	const body = new ReadableStream<Uint8Array>(
 		{
 			async pull(controller) {
+				watch(true);
 				try {
 					const current = ahead ?? (await read());
 					ahead = undefined;
@@ -168,6 +175,8 @@ export function countedStream(
 							throw mismatch(`ended after ${sent} bytes, short of`);
 						}
 						controller.close();
+						// Only the service's answer is left to wait for.
+						watch(true);
 						return;
 					}
 					sent += current.value.byteLength;
@@ -178,6 +187,8 @@ export function countedStream(
 						if (!ahead.done) throw mismatch('has more bytes than');
 					}
 					controller.enqueue(current.value);
+					// Waiting for the service to take it and ask for the next.
+					watch(true);
 				} catch (reason) {
 					const error =
 						reason instanceof S3Error ? reason : sourceFailed('failed', reason);
