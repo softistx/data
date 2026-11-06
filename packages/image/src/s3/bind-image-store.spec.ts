@@ -6,7 +6,19 @@ import {
 	expect,
 	test,
 } from 'bun:test';
-import { type BoundBucket, bindBucket, defineBucket } from '@softistx/s3';
+import {
+	type BoundBucket,
+	bindBucket,
+	defineBucket,
+	type PutBody,
+	type PutOptions,
+} from '@softistx/s3';
+
+/** `put` is overloaded, so a wrapper is typed here rather than inferred. */
+const putOf = (
+	fn: (params: Params, body: PutBody, options?: PutOptions) => Promise<void>,
+) => fn as BoundBucket<Params>['put'];
+
 import { startTestS3, type TestS3 } from '@softistx/s3/testing';
 import { writePng } from '../../test/images';
 import { rejection } from '../../test/rejection';
@@ -123,10 +135,10 @@ describe('bindImageStore', () => {
 		const calls: unknown[] = [];
 		const spied: BoundBucket<Params> = {
 			...bucket,
-			put: (params, body, options) => {
+			put: putOf((params, body, options) => {
 				calls.push(options);
 				return bucket.put(params, body, options);
-			},
+			}),
 		};
 		await bindImageStore(set, spied).replace({ imageId: 'a' }, picture);
 		expect(calls).toEqual([{ type: 'image/webp' }, { type: 'image/webp' }]);
@@ -141,10 +153,11 @@ describe('bindImageStore', () => {
 		const deleted: number[] = [];
 		const failing: BoundBucket<Params> = {
 			...bucket,
-			put: (params, body, options) =>
+			put: putOf((params, body, options) =>
 				params.size === 32
 					? Promise.reject(boom)
 					: bucket.put(params, body, options),
+			),
 			delete: (params) => {
 				deleted.push(params.size);
 				return bucket.delete(params);
@@ -161,10 +174,11 @@ describe('bindImageStore', () => {
 		const boom = new Error('put failed');
 		const failing: BoundBucket<Params> = {
 			...bucket,
-			put: (params, body, options) =>
+			put: putOf((params, body, options) =>
 				params.size === 64
 					? Promise.reject(boom)
 					: bucket.put(params, body, options),
+			),
 			delete: () => Promise.reject(new Error('delete failed')),
 		};
 		const store = bindImageStore(set, failing);
@@ -199,10 +213,10 @@ describe('bindImageStore', () => {
 		let puts = 0;
 		const counting: BoundBucket<Params> = {
 			...bucket,
-			put: (params, body, options) => {
+			put: putOf((params, body, options) => {
 				puts++;
 				return bucket.put(params, body, options);
-			},
+			}),
 		};
 		const store = bindImageStore(set, counting);
 		expect(
