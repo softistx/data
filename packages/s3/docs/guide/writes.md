@@ -39,8 +39,14 @@ type PutOptions = Pick<
 
 put(
 	params: P,
-	body: PutBody,
+	body: PutBody | ReadableStream<Uint8Array>,
 	options?: PutOptions & { timeoutMs?: number | undefined },
+): Promise<void>;
+// a stream with its length: sent as it is read, never held whole
+put(
+	params: P,
+	body: ReadableStream<Uint8Array> | AsyncIterable<Uint8Array>,
+	options: PutOptions & { size: number; timeoutMs?: number | undefined },
 ): Promise<void>;
 delete(params: P, options?: { timeoutMs?: number | undefined }): Promise<void>;
 ```
@@ -182,7 +188,9 @@ try {
 | `WRONG_TYPE` | the type is not one this bucket accepts — or the write named none and the body carries none, while the bucket names some |
 | `TOO_LARGE` | the body is bigger than `maxSize`. The limit is inclusive: with `maxSize: 1024`, 1024 bytes passes and 1025 does not |
 | `UNMEASURABLE` | `maxSize` is set and the body's size cannot be known before sending |
-| `WRONG_OPTION` | the write's `acl` or `storageClass` is not a value the service accepts, or its `contentDisposition` is not a non-empty string of printable ASCII — see [above](#an-options-value-is-checked-here-too) — or a `timeoutMs` that is not a whole number of milliseconds, 1 or more |
+| `WRONG_OPTION` | the write's `acl` or `storageClass` is not a value the service accepts, or its `size` is not a whole number of bytes, or goes with a string, bytes or a `Blob`, or an `AsyncIterable` has none, or its `contentDisposition` is not a non-empty string of printable ASCII — see [above](#an-options-value-is-checked-here-too) — or a `timeoutMs` that is not a whole number of milliseconds, 1 or more |
+| `SIZE_MISMATCH` | a streamed `put` sent a different number of bytes than its `size`, short or long. The upload was aborted and no object is stored. Raised after the request went out, like `TIMEOUT` |
+| `SOURCE_FAILED` | a streamed `put`'s source threw part-way (a client that disconnected, a file that vanished) or gave a chunk that is not bytes. The upload was aborted, no object is stored, and the source's error is the `cause`. Raised after the request went out |
 | `TIMEOUT` | `put` or `delete` with a `timeoutMs` (its own or the bucket's) got no answer in time. The request was sent and aborted, so the object may be stored or gone all the same; see [Deadlines](reads.md#deadlines) |
 
 A content type is compared on its **essence**: parameters and case are
@@ -206,8 +214,9 @@ await csv.put('q1', Bun.file('note.txt')); // S3Error WRONG_TYPE, nothing sent
 `UNMEASURABLE` is the one that surprises: with `maxSize` set, a `Response`, a
 `Request`, a stream or another `S3File` is **refused, not streamed** —
 nothing can check a length it has not read, and an `S3File` reports its size
-as `NaN` until the service has been asked. Read it into memory first, or
-leave `maxSize` out and let the service refuse an oversized body.
+as `NaN` until the service has been asked. Read it into memory first, leave
+`maxSize` out and let the service refuse an oversized body, or — for a stream —
+[declare its `size`](#streaming-a-body-with-a-declared-size).
 
 ```ts
 const answer = await fetch(url);
@@ -222,6 +231,74 @@ the type, hand out a
 [presigned POST](presigned-urls.md#a-presigned-post-the-service-holds-the-size-and-the-type)
 instead: its policy carries `maxSize` and `contentType` to the service, which
 enforces them.
+
+## Streaming a body with a declared size
+
+A request body, a file read off a disk or a generator can be stored **without
+holding it whole**: say how long it is, and it goes out as it is read.
+
+```ts
+const length = request.headers.get('content-length');
+if (length === null) return new Response('Length required', { status: 411 });
+
+await store.put({ userId: 'u1' }, request.body, {
+	type: 'image/png',
+	size: Number(length),
+	timeoutMs: 120_000,
+});
+```
+
+`body` is a `ReadableStream` or an `AsyncIterable` of `Uint8Array`, and `size`
+a whole number of bytes, 0 or more. It is sent as the object's
+`Content-Length`, so S3 gets the length it needs without a chunked PUT.
+
+- **`size` is checked against the bucket's `maxSize` before anything is
+  sent**: a bigger one is `TOO_LARGE`, and the stream is not even read. A
+  bucket with a `maxSize` therefore takes a stream that declares its size —
+  that is the way out of `UNMEASURABLE`.
+- **The bytes actually sent are counted.** A stream that ends short of `size`
+  or has more to give is `SIZE_MISMATCH`: the upload is aborted, the source is
+  cancelled, and no object is stored (S3 does not keep a body shorter than its
+  `Content-Length`). The last chunk is held back until the source has said it
+  is done, so a body that is too long, even by one late byte, is never
+  completed.
+- **A source that fails is `SOURCE_FAILED`**, with its own error as the
+  `cause`: a client that disconnects mid-upload, a file that vanishes, a
+  chunk that is not bytes. Nothing is stored. It is not a connection error
+  of the service, and `isBucketUnavailable` is `false` for it.
+- **`timeoutMs` is an idle deadline here.** It bounds each wait: for the
+  source's next chunk, for the service to take it, and for the service's answer
+  after the last byte, and starts over after each. A slow upload that keeps
+  moving is never cut, however long it takes; a stall is `TIMEOUT`, the source
+  is cancelled and nothing is stored. **The bucket's default `timeoutMs` does
+  not apply** to a streamed put (it is sized for whole requests): only the
+  call's own `timeoutMs` does. With none, there is no deadline of its own.
+- **Memory stays at a chunk or two**, whatever the length.
+- `size` with a string, bytes or a `Blob` (they know their own length), a
+  `size` that is not a whole number, and an `AsyncIterable` with no `size`
+  are `WRONG_OPTION`, and the types refuse them too. A `ReadableStream` with
+  no `size` still compiles and is read into memory under a deadline, as
+  before.
+- It is one PUT, like every `put` here: S3's 5 GiB ceiling holds.
+
+```ts
+import { S3Error } from '@softistx/s3';
+
+try {
+	await store.put({ userId }, stream, { type, size });
+} catch (error) {
+	if (error instanceof S3Error && error.code === 'SIZE_MISMATCH') {
+		return c.json({ error: 'The body is not the length it announced' }, 400);
+	}
+	if (error instanceof S3Error && error.code === 'SOURCE_FAILED') {
+		return c.json({ error: 'The upload was interrupted' }, 400);
+	}
+	if (error instanceof S3Error && error.code === 'TOO_LARGE') {
+		return c.json({ error: 'That file is too big' }, 413);
+	}
+	throw error;
+}
+```
 
 ## Deleting
 
@@ -240,7 +317,8 @@ request. The request was sent, so the object may be gone all the same. See
 `put` takes one too, in its options beside `type`: `store.put(params, body, {
 type, timeoutMs: 120_000 })`. It covers the **whole upload**, so a bucket's
 default sized for reads can cut a large `put` — give that one its own. Under a
-deadline a stream is read into memory first; see
+deadline a stream given **without** a `size` is read into memory first; give
+it a `size` to [stream it](#streaming-a-body-with-a-declared-size) instead. See
 [`list` and `put` under a deadline](reads.md#list-and-put-under-a-deadline).
 
 ## A real one: an upload route
@@ -281,7 +359,8 @@ app.put('/users/:id/avatar', async (c) => {
 });
 ```
 
-Every `S3Error` but `TIMEOUT` is thrown before the request goes out, so a
+Every `S3Error` but `TIMEOUT`, `SIZE_MISMATCH` and `SOURCE_FAILED` is thrown
+before the request goes out, so a
 413 costs no bandwidth. Bun names **its own** S3 failures `S3Error` too, with S3's codes:
 discriminate with `instanceof S3Error` on this package's class, never with
 `error.name`.

@@ -118,8 +118,7 @@ export function bindBucket<P>(
 		keyFor: (params) => keyOf(context, params),
 		parseKey: (key) => parseKeyOf(context, key),
 		file: (params) => client.file(keyOf(context, params)),
-		put: (params, body, putOptions) =>
-			putObject(context, params, body, putOptions),
+		put: (putObject<P>).bind(null, context) as BoundBucket<P>['put'],
 		bytes: (params, callOptions) => readBytes(context, params, callOptions),
 		slice: (params, range, callOptions) =>
 			sliceObject(context, params, range, callOptions),

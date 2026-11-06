@@ -26,6 +26,8 @@ describe('isBucketUnavailable', () => {
 			TOO_LARGE: true,
 			UNMEASURABLE: true,
 			WRONG_OPTION: true,
+			SIZE_MISMATCH: true,
+			SOURCE_FAILED: true,
 			RANGE_NOT_SATISFIABLE: true,
 			TIMEOUT: true,
 		};

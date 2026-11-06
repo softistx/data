@@ -5,10 +5,7 @@ shipped in is the only number on this page.
 
 ## Now
 
-- **Streamed read** — `open(params, { range?, timeoutMs })` hands back the
-  body as a stream with its size, type, ETag, modification date and
-  `Content-Range`, a deadline that covers the headers only, and a typed
-  refusal for an unsatisfiable range. Streamed writes follow separately.
+_Nothing in progress._
 
 ## Next
 
@@ -44,6 +41,15 @@ _Nothing queued._
 
 ## Shipped
 
+- **Streamed read** — `open(params, { range?, timeoutMs })` hands back the
+  body as a stream with its size, type, ETag, modification date and
+  `Content-Range`, a deadline that covers the headers only, and a typed
+  refusal for an unsatisfiable range.
+- **A streamed `put` with a declared size** — `put(params, stream, { size })`
+  sends a `ReadableStream` or an `AsyncIterable` as it is read, never held
+  whole, under a deadline or not. `size` is checked against `maxSize` before
+  sending and against the bytes actually sent (`SIZE_MISMATCH`,
+  `SOURCE_FAILED`, nothing stored on a short or long body).
 - **A public origin for presigned URLs** — `bindBucket(…, { publicEndpoint })`
   signs `presignGet`, `presignPut` and `presignPost` for the origin browsers
   reach, while every other call keeps using `endpoint`, so a server behind a

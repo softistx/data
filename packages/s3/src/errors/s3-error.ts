@@ -25,8 +25,22 @@ export type S3ErrorCode =
 	 */
 	| 'WRONG_OPTION'
 	/**
+	 * A streamed `put` sent a different number of bytes than the `size` it
+	 * declared, short or long. The upload was aborted, so no object is stored.
+	 * Raised after the request went out, like `TIMEOUT`.
+	 */
+	| 'SIZE_MISMATCH'
+	/**
+	 * The source of a streamed `put` failed or misbehaved after the upload
+	 * started: it threw (a client that disconnected, a file that vanished) or
+	 * gave a chunk that is not bytes. The upload was aborted, nothing is stored,
+	 * and the source's own error is the `cause`. Raised after the request went
+	 * out, like `TIMEOUT`.
+	 */
+	| 'SOURCE_FAILED'
+	/**
 	 * A call that names `timeoutMs` (or a bucket bound with one) got no answer
-	 * in time, and its request was aborted. The one code raised **after**
+	 * in time, and its request was aborted. One of the codes raised **after**
 	 * something was sent: the service may still have acted on it.
 	 */
 	| 'TIMEOUT'
@@ -42,9 +56,10 @@ export type S3ErrorCode =
 
 /**
  * This package's error class for refusals, and every one of them is thrown
- * **before** anything is sent, except `TIMEOUT` and `RANGE_NOT_SATISFIABLE`,
- * the two raised after a request went out (the second is the service's own
- * answer to a read, which changed nothing). The package also throws a `TypeError` for a
+ * **before** anything is sent, except `TIMEOUT`, `SIZE_MISMATCH`, `SOURCE_FAILED`
+ * and `RANGE_NOT_SATISFIABLE`, the codes raised after a request went out (the
+ * last is the service's own answer to a read, which changed nothing). The
+ * package also throws a `TypeError` for a
  * bucket definition that could never work, a `bindBucket` `timeoutMs` default
  * that is not whole milliseconds, or a `presignPost` secret that is not Bun's, and a plain `Error` when the URL Bun signed cannot be read. S3's
  * own failures come back as they are, from Bun's client.
@@ -63,9 +78,12 @@ export class S3Error extends Error {
 		code: S3ErrorCode,
 		key: string,
 		message: string,
-		options?: { objectSize?: number },
+		options?: { cause?: unknown; objectSize?: number },
 	) {
-		super(message);
+		super(
+			message,
+			options?.cause === undefined ? undefined : { cause: options.cause },
+		);
 		if (options?.objectSize !== undefined) this.objectSize = options.objectSize;
 		this.name = 'S3Error';
 		this.code = code;

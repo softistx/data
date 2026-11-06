@@ -292,13 +292,17 @@ for a PUT, with `acl` and `storageClass` signed into it and the type,
 4.47 stores them although they are not signed). Every guard (`type`, `maxSize`,
 the options) still answers before anything is sent.
 
-- **The deadline covers the whole upload.** A bucket default sized for reads
+- **The deadline covers the whole upload** (not a streamed `put` with a
+  `size`: its own `timeoutMs` is an idle deadline, and the bucket's default
+  does not apply). A bucket default sized for reads
   can cut a large `put`: give it its own `timeoutMs`. A timed-out `put` was
   sent, and the object may be stored all the same.
 - **A body that is not bytes is read into memory**, inside the deadline: a
   string, an `ArrayBuffer`, a typed array and a `Blob` of known size go as
   they are; a stream, a `Response` or an `S3File` is read whole first, since
-  S3 refuses a chunked PUT. A bucket with `maxSize` refuses those before.
+  S3 refuses a chunked PUT. A bucket with `maxSize` refuses those before. A
+  stream given a `size` is the exception: it is
+  [streamed](writes.md#streaming-a-body-with-a-declared-size), not read whole.
 - **A put under a deadline is one PUT.** The bucket's `retry` does not apply
   (the deadline path sends one `fetch`), there is no multipart, and S3's 5 GiB
   ceiling on a single PUT holds.

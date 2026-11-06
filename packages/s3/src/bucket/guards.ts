@@ -24,7 +24,7 @@ export function essenceOf(type: string): string {
  * the type `put` sends can never be two different answers.
  */
 export function effectiveType(
-	body: PutBody,
+	body: unknown,
 	named: string | undefined,
 ): string | undefined {
 	// A Blob carries its own type; anything else has to be told.

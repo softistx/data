@@ -1,12 +1,16 @@
 # Troubleshooting
 
 This package's error class for refusals is `S3Error`, with a `code` of
-`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `RANGE_NOT_SATISFIABLE` or `TIMEOUT`, and
-the object `key` it was about — never the body. Every one of them but
-`TIMEOUT` and `RANGE_NOT_SATISFIABLE` is raised **before** anything is sent,
-so a refused write stored nothing; `TIMEOUT` is raised after, when a deadline
-passes, and `RANGE_NOT_SATISFIABLE` after the service's answer to a ranged
-`open`, a read that changed nothing. It throws two other
+`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `SIZE_MISMATCH`,
+`SOURCE_FAILED`, `RANGE_NOT_SATISFIABLE` or `TIMEOUT`, and the object `key` it
+was about — never the body. Every one of them but `TIMEOUT`, `SIZE_MISMATCH`,
+`SOURCE_FAILED` and `RANGE_NOT_SATISFIABLE` is raised **before** anything is
+sent, so a refused write stored nothing; `TIMEOUT` is raised after, when a
+deadline passes, `SIZE_MISMATCH` after, when a streamed body is not the length
+it declared, `SOURCE_FAILED` after, when its source threw or gave something
+that is not bytes (nothing is stored then either), and
+`RANGE_NOT_SATISFIABLE` after the service's answer to a ranged `open`, a read
+that changed nothing. It throws two other
 kinds, for what is not the caller's input: a `TypeError` from `defineBucket`
 for a definition that could never work, and from `presignPost` — or a `list`
 under a deadline — when its secret is not the one Bun signs with (changed or
@@ -44,6 +48,9 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [``"avatars" accepts image/png, image/jpeg, and no content type was named. Pass `type` (put on "avatars")``](#avatars-accepts-imagepng-imagejpeg-and-no-content-type-was-named-pass-type-put-on-avatars)
   - [`"avatars" accepts 2097152 bytes at most, and this body is 5242880 (put on "avatars")`](#avatars-accepts-2097152-bytes-at-most-and-this-body-is-5242880-put-on-avatars)
   - [`"avatars" has a maxSize, and this body's size cannot be known before sending it. …`](#avatars-has-a-maxsize-and-this-bodys-size-cannot-be-known-before-sending-it-)
+  - [`the stream ended after 100 bytes, short of the declared size of 150 bytes; the upload was aborted and nothing is stored (put on "avatars")`](#the-stream-ended-after-100-bytes-short-of-the-declared-size-of-150-bytes-the-upload-was-aborted-and-nothing-is-stored-put-on-avatars)
+  - [`the stream failed after 40 bytes; the upload was aborted and nothing is stored (put on "avatars")`](#the-stream-failed-after-40-bytes-the-upload-was-aborted-and-nothing-is-stored-put-on-avatars)
+  - [`size is a whole number of bytes, 0 or more; got a fraction (put on "avatars")`](#size-is-a-whole-number-of-bytes-0-or-more-got-a-fraction-put-on-avatars)
   - [`storageClass must be one of STANDARD, DEEP_ARCHIVE, EXPRESS_ONEZONE, …; got another string (put on "avatars")`](#storageclass-must-be-one-of-standard-deep_archive-express_onezone--got-another-string-put-on-avatars)
   - [`acl must be one of private, public-read, public-read-write, …; got another string (put on "avatars")`](#acl-must-be-one-of-private-public-read-public-read-write--got-another-string-put-on-avatars)
   - [`contentDisposition must be a non-empty string of printable ASCII, with no line break or control character (spell a non-ASCII filename as filename*=UTF-8''...); got a string with other characters (presignGet on "avatars")`](#contentdisposition-must-be-a-non-empty-string-of-printable-ascii-with-no-line-break-or-control-character-spell-a-non-ascii-filename-as-filenameutf-8-got-a-string-with-other-characters-presignget-on-avatars)
@@ -75,6 +82,7 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [`bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got a string`](#bindbucket-on-avatars-publicendpoint-is-an-absolute-url-such-as-httpsmediaexamplecom-got-a-string)
   - [`bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got an empty string`](#bindbucket-on-avatars-publicendpoint-is-an-absolute-url-such-as-httpsmediaexamplecom-got-an-empty-string)
   - [`stat on "avatars": no answer in 5000ms`](#stat-on-avatars-no-answer-in-5000ms)
+  - [`put on "avatars": nothing moved in 300ms`](#put-on-avatars-nothing-moved-in-300ms)
 - **Reads with `open`**
   - [`range is { start, end? } with 0 <= start < end, or { suffix } with suffix >= 1, as whole numbers; … (open on "media")`](#range-is--start-end-with-0--start--end-or--suffix--with-suffix--1-as-whole-numbers--open-on-media)
   - [`open on "media": the range starts at or past the end of the object (100 bytes)`](#open-on-media-the-range-starts-at-or-past-the-end-of-the-object-100-bytes)
@@ -258,15 +266,64 @@ another `S3File`.
 size as `NaN` until the service has been asked — so the write is refused
 rather than streamed unchecked. `code: 'UNMEASURABLE'`. The message ends with
 the two ways out, ``Read it into memory first, or drop `maxSize` and let the
-service refuse it``.
+service refuse it``. For a stream there is a third.
 **Fix:**
 
 ```ts
 await avatars.put({ userId }, await response.bytes()); // read it in first
+// or, for a stream, declare its length and keep it streaming:
+await avatars.put({ userId }, stream, { type: 'image/png', size });
 ```
 
 Or drop `maxSize` from the definition and let the service refuse an oversized
 body.
+
+### `the stream ended after 100 bytes, short of the declared size of 150 bytes; the upload was aborted and nothing is stored (put on "avatars")`
+
+**When:** `put(params, stream, { size })` where the stream gave fewer bytes
+than `size`. The same error reads `the stream has more bytes than the declared
+size of 150 bytes; …` when it gave more.
+**Why:** `size` is sent as the object's `Content-Length` and held to: a body of
+another length is not the object the caller meant, so the transfer is aborted,
+the source is cancelled, and S3 keeps nothing. `code: 'SIZE_MISMATCH'`, raised
+after the request went out. Typical causes: a `Content-Length` header that
+lies, or a `size` computed before the file changed. A client that
+disconnects mid-upload is [`SOURCE_FAILED`](#the-stream-failed-after-40-bytes-the-upload-was-aborted-and-nothing-is-stored-put-on-avatars)
+when the source throws, and `SIZE_MISMATCH` (short) when it just ends.
+**Fix:** declare the length the stream really has — a file's `size`, the
+request's `Content-Length` — and answer the caller's mistake with a 400:
+
+```ts
+if (error instanceof S3Error && error.code === 'SIZE_MISMATCH') return badRequest();
+```
+
+### `the stream failed after 40 bytes; the upload was aborted and nothing is stored (put on "avatars")`
+
+**When:** `put(params, stream, { size })` whose source threw part-way — a
+request body whose client disconnected, a file that vanished — or gave a chunk
+that is not bytes (`the stream gave a string, not bytes after 4 bytes; …`).
+**Why:** the transfer cannot be completed, so it is aborted, the source is
+cancelled and S3 keeps nothing. `code: 'SOURCE_FAILED'`, raised after the
+request went out, with the source's own error as `cause`. It is not a failure
+of the service: `isBucketUnavailable` is `false`.
+**Fix:** answer the caller, who went away or sent bad data, and read the
+`cause` for the reason:
+
+```ts
+if (error instanceof S3Error && error.code === 'SOURCE_FAILED') {
+	console.warn('upload interrupted', error.cause);
+	return badRequest();
+}
+```
+
+### `size is a whole number of bytes, 0 or more; got a fraction (put on "avatars")`
+
+**When:** a `size` that is negative, a fraction, `NaN` or not a number. The
+other two refusals of the same code: `size goes with a ReadableStream or an
+AsyncIterable body; …` (a string, bytes or a `Blob` know their length) and
+`an AsyncIterable body needs `size` …`.
+**Fix:** pass `size` as whole bytes with a stream, and leave it off for a
+string, bytes or a `Blob`. `code: 'WRONG_OPTION'`, before anything is sent.
 
 ### `storageClass must be one of STANDARD, DEEP_ARCHIVE, EXPRESS_ONEZONE, …; got another string (put on "avatars")`
 
@@ -712,16 +769,35 @@ may have happened, and a `put` may have stored the object, all the same. A
 `put` is also cut when the bucket's default, sized for reads, is shorter than
 the upload: the deadline covers the whole body, and a stream is first read into
 memory inside it.
+A **streamed** `put` (with a `size`) is different: see
+[`put on "avatars": nothing moved in 300ms`](#put-on-avatars-nothing-moved-in-300ms).
+
 On `open` the deadline covers the time to the response headers only: a body
 that then streams slowly is never cut by it.
 **Fix:** retry if the call is safe to repeat, or raise the deadline — a large
 `put` wants its own, `store.put(params, body, { type, timeoutMs: 120_000 })`. Without a
-`timeoutMs`, Bun waits 360 s and fails with its own error, named `S3Error`
-too, with `code: 'Timeout'` — test `error instanceof S3Error`, then `code`.
+`timeoutMs`, a non-streamed call waits 360 s (a streamed `put` is always sent
+with `fetch` and has no such wait) and fails with Bun's own error, named
+`S3Error` too, with `code: 'Timeout'` — test `error instanceof S3Error`, then
+`code`.
 
 ```ts
 if (error instanceof S3Error && error.code === 'TIMEOUT') retryLater();
 ```
+
+### `put on "avatars": nothing moved in 300ms`
+
+**When:** a streamed `put` (with a `size`) and its own `timeoutMs`. `code:
+'TIMEOUT'`; nothing is stored, unless the timeout came after the last byte,
+while waiting for the service's answer: the object may then be stored, so check
+with `stat` before retrying.
+**Why:** `timeoutMs` is an **idle** deadline here. It fires only when nothing
+moved for that long: the connection did not come up, the source gave no chunk,
+the service took none, or it did not answer after the last byte. A slow
+transfer that keeps moving is never cut, and the bucket's default `timeoutMs`
+does not apply. The source was cancelled.
+**Fix:** look at the source first: a client that stopped sending is the usual
+cause. Raise `timeoutMs` only if one wait is legitimately longer.
 
 ## Reads with `open`
 

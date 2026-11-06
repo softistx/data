@@ -12,6 +12,7 @@ import type {
 	OpenOptions,
 	PutBody,
 	PutOptions,
+	StreamBody,
 } from './types';
 
 /** A bucket bound to credentials: the definition, with somewhere to put it. */
@@ -41,15 +42,30 @@ export interface BoundBucket<P> {
 	 *
 	 * With a deadline (`timeoutMs`, or the bucket's) it goes over `fetch` on a
 	 * URL Bun signs, so no answer in time aborts the request and rejects with
-	 * `TIMEOUT`. **The deadline covers the whole upload**, so a large `put`
-	 * wants its own `timeoutMs`; and a body that is not a string, bytes or a
-	 * `Blob` of known size (a stream) is **read into memory** first, inside
-	 * the deadline.
+	 * `TIMEOUT`. For a body that is not streamed with a `size`, **the deadline
+	 * covers the whole upload**, so a large `put` wants its own `timeoutMs`;
+	 * and a body that is not a string, bytes or a `Blob` of known size (a
+	 * stream) is **read into memory** first, inside the deadline.
 	 */
 	put(
 		params: P,
-		body: PutBody,
+		body: PutBody | ReadableStream<Uint8Array>,
 		options?: PutOptions & CallOptions,
+	): Promise<void>;
+	/**
+	 * Streams it, never held in memory; `size` is the exact length. `TOO_LARGE`,
+	 * `SIZE_MISMATCH` and `SOURCE_FAILED` leave nothing stored.
+	 *
+	 * The call's own `timeoutMs` is an **idle** deadline: it bounds each wait
+	 * (the connection, the source's next chunk, the service taking it, its
+	 * answer after the last byte) and starts over after each, so a slow transfer
+	 * that keeps moving is never cut. The bucket's default `timeoutMs` does not
+	 * apply to a streamed put.
+	 */
+	put(
+		params: P,
+		body: StreamBody,
+		options: PutOptions & CallOptions & { size: number },
 	): Promise<void>;
 	/** The bytes, or `undefined` when there is no such object. */
 	bytes(params: P, options?: CallOptions): Promise<Uint8Array | undefined>;

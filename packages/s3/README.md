@@ -120,7 +120,8 @@ The [testing guide](docs/guide/testing.md) has the details.
 
 ## What it does not do
 
-- **No multipart upload.** A body goes in one `put`. Bun's own
+- **No multipart upload.** A body goes in one `put` (a stream is read whole
+  only without a `size`; with one it is sent as it is read). Bun's own
   `file.writer()` is there for the rest, through `store.file(params)`.
 - **No bucket administration.** Creating, deleting and configuring a bucket is
   not this package's, and Bun's client has no `createBucket` either.
@@ -176,7 +177,9 @@ stateless HTTP, so there is no connection to share and nothing to close.
 `{ timeoutMs }` wins. It is not passed to the `S3Client`. A bad value is a
 `WRONG_OPTION` from `bindBucket` itself.
 
-**The deadline covers a whole `put`, the upload included.** A default sized for
+**The deadline covers a whole `put`, the upload included** (a streamed `put`
+with a `size` is the exception: the bucket's default does not apply to it, and
+its own `timeoutMs` is an idle deadline). A default sized for
 reads (5 s above) can cut a large upload, so give a large `put` its own:
 `store.put(params, body, { type, timeoutMs: 120_000 })`.
 
@@ -211,7 +214,8 @@ const store = bindBucket(avatars, {
 | `keyFor(params)` | the key it would use |
 | `parseKey(key)` | the params a stored key was built from, or `undefined` when it is not this bucket's. Needs `parseKey` on the definition |
 | `file(params)` | Bun's lazy `S3File`: `.stream()`, `.slice()`, `.writer()` |
-| `put(params, body, options?)` | writes it, once the content type and size have accepted it. See `PutOptions` below; `options` also takes `timeoutMs` |
+| `put(params, body, options?)` | writes it, once the content type and size have accepted it. See `PutOptions` below; `options` also takes `timeoutMs`, and `size` for a stream (next row) |
+| `put(params, stream, { size, … })` | a `ReadableStream` or `AsyncIterable<Uint8Array>` of exactly `size` bytes, sent as it is read and never held whole. `size` is checked against `maxSize` before sending (`TOO_LARGE`) and against the bytes sent (`SIZE_MISMATCH`, nothing stored); a call's own `timeoutMs` is an **idle** deadline (each wait for a chunk or for the service's answer; the bucket's default does not apply), `TIMEOUT` on a stall |
 | `bytes(params, { timeoutMs }?)` | the bytes, or `undefined` when there is no such object |
 | `slice(params, { start, end }, { timeoutMs }?)` | a `ReadableStream` of exactly bytes `[start, end)` — **end exclusive**, like `Blob.slice` — or `undefined` when there is no such object. An `end` past the object is cut at its end; a `start` at or past it, or `start === end`, gives an empty stream. Under a deadline it is a signed `fetch` with an HTTP `Range` header, read into memory inside the deadline; without one it is Bun's `file.slice().stream()` |
 | `open(params, { range?, timeoutMs }?)` | the object as a **stream** with what the service said about it: `{ stream, size, contentLength, contentType, contentEncoding, contentDisposition, cacheControl, eTag, lastModified, contentRange }`, or `undefined` when there is no such object. `range` is `{ start, end? }` (**end exclusive**), or `{ suffix }`; a range that starts at or past the end throws `RANGE_NOT_SATISFIABLE`. The deadline covers the time to the response **headers** only; the body streams with none, and cancelling `stream` aborts the request. See [Streaming a read](docs/guide/reads.md#streaming-a-read-with-open) |
@@ -223,6 +227,17 @@ const store = bindBucket(avatars, {
 | `presignGet(params, { expiresIn, acl, contentDisposition })` | a signed URL that reads it. `contentDisposition` makes the service serve it as that download, a filename included — see below |
 | `presignPut(params, { expiresIn, acl })` | a signed URL that writes it. It takes no `type` — see the Traps |
 | `presignPost(params, { expiresIn, maxSize, minSize, type, acl, contentDisposition })` | `{ url, fields }`, the form a browser posts to upload it. The **service** holds the upload to a size range and a content type — see below |
+
+To store an upload without holding it in memory, give the stream its `size`
+(see [Streaming a body with a declared size](docs/guide/writes.md#streaming-a-body-with-a-declared-size)):
+
+```ts
+await store.put(params, request.body, {
+	type: request.headers.get('content-type') ?? 'application/octet-stream',
+	size: Number(request.headers.get('content-length')),
+	timeoutMs: 30_000, // idle: each wait, not the whole upload
+});
+```
 
 ### What a write may say
 
@@ -345,6 +360,7 @@ it carries.
 | `BucketDefinition<P>` | what `defineBucket` takes and gives back |
 | `BoundBucket<P>` | what `bindBucket` gives back |
 | `CallOptions` | `{ timeoutMs?: number \| undefined }`, the optional second argument of `stat`, `exists`, `bytes`, `text` and `delete` (the third of `slice`), a part of `put`'s, `list`'s and `open`'s options (`OpenOptions` is `CallOptions` plus `range`) |
+| `StreamOptions`, `StreamBody` | `{ size?: number }`, and `ReadableStream<Uint8Array> \| AsyncIterable<Uint8Array>`: what a streamed `put` takes |
 | `BindOptions` | what `bindBucket` takes: Bun's `S3Options` without `bucket`, plus `timeoutMs` and `publicEndpoint` |
 | `ByteRange` | `{ start, end }`, end exclusive, the range `slice` reads |
 | `OpenOptions`, `OpenRange`, `OpenedObject` | what `open` takes (`{ range?, timeoutMs? }`, a range being `{ start, end? }` or `{ suffix }`) and gives back |
@@ -365,9 +381,10 @@ import it from `bun` where you need to name it.
 
 `S3Error` is this package's error class for **refusals** — a write, a
 presigned URL or a presigned POST whose input the bucket does not accept — and
-**every one of them is thrown before anything is sent**, except `TIMEOUT` and
-`RANGE_NOT_SATISFIABLE`, the two raised after a request went out (the second
-is the service's answer to a ranged `open`, a read that changed nothing). It carries a `code`
+**every one of them is thrown before anything is sent**, except `TIMEOUT`,
+`SIZE_MISMATCH`, `SOURCE_FAILED` and `RANGE_NOT_SATISFIABLE`, the codes raised
+after a request went out (the last is the service's answer to a ranged `open`,
+a read that changed nothing). It carries a `code`
 and the object `key` — never the body, never a credential. The package throws
 two other kinds, both below the table: a `TypeError` from `defineBucket` for a
 definition that could never work, from `bindBucket` for a `timeoutMs` default
@@ -388,9 +405,11 @@ if (error instanceof S3Error && error.code === 'TOO_LARGE') {
 | `WRONG_TYPE` | the body's content type is not one this bucket accepts — or the write named none and the bucket names some. From `presignPost` too, and for a `{ startsWith }` on a bucket that names its types |
 | `TOO_LARGE` | the body is bigger than `maxSize` |
 | `UNMEASURABLE` | `maxSize` is set and the body's size cannot be known before sending |
-| `TIMEOUT` | a call with a `timeoutMs` (its own, or the bucket's) got no answer in time: `stat on "avatars": no answer in 5000ms`. The request is aborted, but it was **sent**: a `delete` may still have happened. On `put`, `stat`, `exists`, `bytes`, `slice`, `open`, `text`, `delete` and `list`: a `put` may have stored the object all the same |
+| `SOURCE_FAILED` | a streamed `put`'s source threw part-way, or gave a chunk that is not bytes; the source's error is the `cause`, and nothing is stored. Raised after the request went out |
+| `SIZE_MISMATCH` | a streamed `put` sent more or fewer bytes than its `size`; the upload is aborted and nothing is stored. Raised after the request went out |
+| `TIMEOUT` | a call with a `timeoutMs` (its own, or the bucket's) got no answer in time: `stat on "avatars": no answer in 5000ms` (a streamed `put`: `put on "avatars": nothing moved in 300ms`). The request is aborted, but it was **sent**: a `delete` may still have happened. On `put`, `stat`, `exists`, `bytes`, `slice`, `open`, `text`, `delete` and `list`: a `put` may have stored the object all the same (a streamed `put`: its own `timeoutMs` only, as an idle deadline) |
 | `RANGE_NOT_SATISFIABLE` | `open` was given a range that starts at or past the end of the object (or any range of an empty one): the service answers 416. `error.objectSize` is the object's size when the service said it, for a `Content-Range: bytes */<size>`; also a `{ suffix }` range when the service ignored `Range` and sent no `Content-Length` (no `objectSize`) |
-| `WRONG_OPTION` | an option's own value is not one the service accepts: a `slice` range that is not whole numbers with `0 <= start <= end`, an `open` range that is neither `{ start, end? }` with `0 <= start < end` (not `<=`, unlike `slice`) nor `{ suffix }` with `suffix >= 1`, `acl` or `storageClass` on a write, `acl` or `expiresIn` on a presigned URL, and a `contentDisposition` that is not a non-empty string of printable ASCII on a write, a `presignGet` or a `presignPost`. On `presignPost`, also a `maxSize` or `minSize` that is not a whole number of bytes, a `maxSize` above the bucket's own or missing on a bucket without one, a `minSize` above the `maxSize`, and a `type` that is neither a string nor `{ startsWith }`. A `timeoutMs` that is not a whole number of milliseconds, 1 or more, on any call that takes one (`bindBucket` throws a bare `TypeError` for its default) |
+| `WRONG_OPTION` | an option's own value is not one the service accepts: a `size` that is not whole bytes or goes with a body that knows its length (or an `AsyncIterable` without one), a `slice` range that is not whole numbers with `0 <= start <= end`, an `open` range that is neither `{ start, end? }` with `0 <= start < end` (not `<=`, unlike `slice`) nor `{ suffix }` with `suffix >= 1`, `acl` or `storageClass` on a write, `acl` or `expiresIn` on a presigned URL, and a `contentDisposition` that is not a non-empty string of printable ASCII on a write, a `presignGet` or a `presignPost`. On `presignPost`, also a `maxSize` or `minSize` that is not a whole number of bytes, a `maxSize` above the bucket's own or missing on a bucket without one, a `minSize` above the `maxSize`, and a `type` that is neither a string nor `{ startsWith }`. A `timeoutMs` that is not a whole number of milliseconds, 1 or more, on any call that takes one (`bindBucket` throws a bare `TypeError` for its default) |
 
 `defineBucket` throws a `TypeError` for a definition that could never work: an
 empty `bucket`, a `maxSize` that is not a positive number, an empty list of
@@ -423,8 +442,8 @@ used from here from one that is the caller's. It reads the `code` of an
   `NoSuchBucket`, `ExpiredToken`, `InternalError`, `ServiceUnavailable`,
   `SlowDown`).
 - **`false`**: this package's refusals of the caller's input (`WRONG_TYPE`,
-  `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`), which stay the caller's
-  (4xx); per-request codes such as `NoSuchKey`; anything else.
+  `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`), and the failures of a streamed
+  body (`SIZE_MISMATCH`, `SOURCE_FAILED`), which stay the caller's (4xx); per-request codes such as `NoSuchKey`; anything else.
 
 ```ts
 import { isBucketUnavailable } from '@softistx/s3';
@@ -481,12 +500,18 @@ Each is a `@ts-expect-error` case in `test/types/s3.ts`.
   `instanceof S3Error` against this package's class, and `code === 'TIMEOUT'`
   — never the name. With a `timeoutMs`, the call is sent with `fetch` on a
   URL Bun signs, which does abort — `put` and `list` too.
+- **A streamed `put`'s `timeoutMs` is idle, so a slow transfer is never cut.**
+  It fires only when nothing moved for that long (the connection, the source's
+  next chunk, the service taking it, its answer). A client that trickles a byte
+  every few seconds holds the upload open indefinitely: bound the total with
+  the `size` and your own limit on the source, not with `timeoutMs`.
 - **Under a deadline, a body that is not bytes is read into memory.** A string,
   an `ArrayBuffer`, a typed array or a `Blob` of known size goes to `fetch` as
   it is. A stream, a `Response` or an `S3File` has no length S3 will accept
   (it refuses a chunked PUT), so it is read whole first, inside the deadline:
   its size costs memory. A bucket with a `maxSize` refuses these before
-  anything is read (`UNMEASURABLE`).
+  anything is read (`UNMEASURABLE`). Give a stream its `size` and it is
+  streamed instead, never held whole.
 - **A put under a deadline is one PUT.** The bucket's `retry` does not apply
   (the deadline path sends one `fetch` and reports what it got), there is no
   multipart, and S3's 5 GiB ceiling on a single PUT holds.
@@ -522,7 +547,8 @@ Each is a `@ts-expect-error` case in `test/types/s3.ts`.
   `maxSize` set, a `Response`, a `Request` or another `S3File` throws
   `UNMEASURABLE`: nothing can check a length it has not read — an `S3File`
   reports its size as `NaN` until the service has been asked. Read it into
-  memory first, or leave `maxSize` out and let the service refuse it.
+  memory first, leave `maxSize` out and let the service refuse it, or — for a
+  stream — declare its length: `put(params, stream, { size })`.
 - **A content type is compared on its essence.** `text/csv` accepts
   `text/csv;charset=utf-8` and `TEXT/CSV`, because that is what real bodies
   carry. Measured on bun 1.4.2, `Bun.file` puts a charset on some types and
