@@ -162,6 +162,26 @@ describe('a streamed put', () => {
 		expect(await bucket.exists(where)).toBe(false);
 	});
 
+	test('an endpoint that never connects is TIMEOUT, though the source was never pulled', async () => {
+		// Non-routable: the connection hangs, so `fetch` never asks for a chunk.
+		const bucket = bindBucket(uploads, {
+			...servers.s3.options,
+			endpoint: 'http://10.255.255.1:81',
+		});
+		let pulled = 0;
+		const started = performance.now();
+		const error = await rejection(
+			bucket.put(where, streamOf([chunk(5)], () => pulled++), {
+				size: 5,
+				timeoutMs: 500,
+			}),
+		);
+		expect((error as S3Error).code).toBe('TIMEOUT');
+		expect((error as S3Error).message).toContain('nothing moved in 500ms');
+		expect(performance.now() - started).toBeLessThan(3000);
+		expect(pulled).toBe(0);
+	});
+
 	test('timeoutMs is an idle deadline: a slow stream that keeps moving is not cut', async () => {
 		const bucket = bindBucket(uploads, servers.s3.options);
 		async function* slow() {

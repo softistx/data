@@ -115,6 +115,8 @@ async function putStream<P>(
 		headers: { ...head.headers, 'Content-Length': String(size) },
 	};
 	try {
+		// Waiting on the connection counts: `fetch` pulls nothing until it is up.
+		watch(true);
 		await storeObject(context, key, request, controller.signal);
 	} catch (reason) {
 		// The deadline first: aborting cancels the source, and a source that
