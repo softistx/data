@@ -115,3 +115,45 @@ export interface ByteRange {
 	start: number;
 	end: number;
 }
+
+/**
+ * One byte range for `open`: `{ start, end }` is bytes `[start, end)` (`end`
+ * exclusive, like `slice`), `{ start }` runs to the end of the object, and
+ * `{ suffix }` is the last `suffix` bytes.
+ */
+export type OpenRange =
+	| { start: number; end?: number | undefined; suffix?: never }
+	| { suffix: number; start?: never; end?: never };
+
+export type OpenOptions = CallOptions & {
+	range?: OpenRange | undefined;
+};
+
+/**
+ * What `open` hands back once the service has answered with its headers.
+ * The bytes are the ones stored: a `contentEncoding` of `gzip` is not undone.
+ */
+export interface OpenedObject {
+	/** The body, streamed. Cancelling it aborts the request. */
+	stream: ReadableStream<Uint8Array>;
+	/**
+	 * The whole object's size in bytes, even when a range was asked;
+	 * `undefined` when the service did not say.
+	 */
+	size: number | undefined;
+	/**
+	 * The bytes this stream carries: `size`, or the range's length;
+	 * `undefined` when the service did not say.
+	 */
+	contentLength: number | undefined;
+	contentType: string | undefined;
+	/** `Content-Encoding` as stored, such as `gzip`. */
+	contentEncoding: string | undefined;
+	contentDisposition: string | undefined;
+	cacheControl: string | undefined;
+	/** The ETag, quoted, as the service sent it. */
+	eTag: string | undefined;
+	lastModified: Date | undefined;
+	/** `bytes 0-9/100` when a range was asked, else `undefined`. */
+	contentRange: string | undefined;
+}
