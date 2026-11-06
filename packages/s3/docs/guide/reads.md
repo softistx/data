@@ -154,6 +154,13 @@ whole object. Whatever was asked, the answer has 206 semantics:
 that ignores `Range` and sends the whole object is cut here, so this holds on
 any S3 API. Without a range, `contentRange` is `undefined`.
 
+One case is cut differently: a service that ignores `Range` and also sends no
+`Content-Length` (a chunked 200). A `{ start, end? }` range is still cut while
+streaming, with `contentLength` set when `end` is given, but `size` and
+`contentRange` are `undefined`. A `{ suffix }` range cannot be cut, since the
+end of the object is not known: it throws `RANGE_NOT_SATISFIABLE` with no
+`objectSize`. Ask for `{ start: size - n }` after a `stat` instead.
+
 A range that starts at or past the end of the object (any range of an empty
 one) throws an `S3Error` with code `RANGE_NOT_SATISFIABLE`, and
 `error.objectSize` is the object's size when the service said it (absent
@@ -161,7 +168,7 @@ otherwise, and on every other error), for a 416 with `Content-Range: bytes */<si
 
 ```ts
 try {
-	opened = await store.open('big', { range: { start: 9_999_999 } });
+	const opened = await store.open('big', { range: { start: 9_999_999 } });
 } catch (error) {
 	if (error instanceof S3Error && error.code === 'RANGE_NOT_SATISFIABLE') {
 		return new Response(null, {

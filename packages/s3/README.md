@@ -344,7 +344,7 @@ it carries.
 | --- | --- |
 | `BucketDefinition<P>` | what `defineBucket` takes and gives back |
 | `BoundBucket<P>` | what `bindBucket` gives back |
-| `CallOptions` | `{ timeoutMs?: number \| undefined }`, the optional second argument of `stat`, `exists`, `bytes`, `text` and `delete` (the third of `slice`), a part of `put`'s, `list`'s and `open`'s options (`OpenOptions` is `CallOptions` plus `range`), |
+| `CallOptions` | `{ timeoutMs?: number \| undefined }`, the optional second argument of `stat`, `exists`, `bytes`, `text` and `delete` (the third of `slice`), a part of `put`'s, `list`'s and `open`'s options (`OpenOptions` is `CallOptions` plus `range`) |
 | `BindOptions` | what `bindBucket` takes: Bun's `S3Options` without `bucket`, plus `timeoutMs` and `publicEndpoint` |
 | `ByteRange` | `{ start, end }`, end exclusive, the range `slice` reads |
 | `OpenOptions`, `OpenRange`, `OpenedObject` | what `open` takes (`{ range?, timeoutMs? }`, a range being `{ start, end? }` or `{ suffix }`) and gives back |

@@ -34,7 +34,8 @@ export type S3ErrorCode =
 	 * `open` was given a byte range that starts at or past the end of the
 	 * object (or any range of an empty one): the service answers 416. The
 	 * error's `objectSize` is the object's size in bytes when the service said
-	 * it. Raised from the service's answer, so after a request was sent; it is a
+	 * it. Also raised for a `{ suffix }` range when the service ignored `Range` and
+	 * sent no `Content-Length` (no `objectSize`). Raised from the service's answer, so after a request was sent; it is a
 	 * read, so nothing was changed.
 	 */
 	| 'RANGE_NOT_SATISFIABLE';

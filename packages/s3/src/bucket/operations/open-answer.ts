@@ -83,8 +83,8 @@ function described(headers: Headers) {
 /**
  * A service that ignores `Range` and answers 200 with the whole object: the
  * range is cut here, so the caller gets 206 semantics regardless. With no
- * `Content-Length` there is nothing to cut against, and the body goes
- * through as it is.
+ * `Content-Length` a `{ start, end? }` range is cut while streaming, and a
+ * suffix, which needs the length, is refused.
  */
 async function cutLocally(
 	context: BucketContext<unknown>,
@@ -96,11 +96,24 @@ async function cutLocally(
 	const size = numberHeader(response.headers, 'content-length');
 	const common = described(response.headers);
 	if (size === undefined) {
+		const [, from = '', to = ''] = /^bytes=(\d*)-(\d*)$/.exec(range) ?? [];
+		if (from === '') {
+			await discard(response, cancel.signal);
+			throw new S3Error(
+				'RANGE_NOT_SATISFIABLE',
+				key,
+				`${callOf(context, 'open')}: the service ignored the range and gave no ` +
+					'Content-Length, so a suffix range cannot be cut: the end of the ' +
+					'object is not known',
+			);
+		}
+		const start = Number(from);
+		const length = to === '' ? undefined : Number(to) - start + 1;
 		return {
 			...common,
-			stream: relay(key, response.body, cancel),
+			stream: relay(key, response.body, cancel, start, length),
 			size: undefined,
-			contentLength: undefined,
+			contentLength: length,
 			contentRange: undefined,
 		};
 	}

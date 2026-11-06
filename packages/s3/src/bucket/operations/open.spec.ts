@@ -451,6 +451,52 @@ describe('open failures', () => {
 		expect(opened.contentRange).toBe('items 0-2/*');
 		expect([...(await drain(opened.stream))]).toEqual([1, 2, 3]);
 	});
+
+	test('a 200 with no Content-Length to a start/end range is cut while streaming', async () => {
+		const chunked = () =>
+			new Response(
+				new ReadableStream<Uint8Array>({
+					async start(controller) {
+						controller.enqueue(body.subarray(0, 30));
+						await Bun.sleep(20);
+						controller.enqueue(body.subarray(30, 100));
+						controller.close();
+					},
+				}),
+			);
+		const bucket = fake(chunked);
+		const opened = present(
+			await bucket.open(at, { range: { start: 10, end: 50 } }),
+		);
+		expect(opened.contentLength).toBe(40);
+		expect([...(await drain(opened.stream))]).toEqual([
+			...body.subarray(10, 50),
+		]);
+		const from = present(await bucket.open(at, { range: { start: 90 } }));
+		expect([...(await drain(from.stream))]).toEqual([...body.subarray(90)]);
+	});
+
+	test('a 200 with no Content-Length to a suffix range is refused, not sent whole', async () => {
+		const bucket = fake(
+			() =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						async start(controller) {
+							controller.enqueue(body.subarray(0, 30));
+							await Bun.sleep(20);
+							controller.enqueue(body.subarray(30));
+							controller.close();
+						},
+					}),
+				),
+		);
+		const error = (await rejection(
+			bucket.open(at, { range: { suffix: 10 } }),
+		)) as S3Error;
+		expect(error.code).toBe('RANGE_NOT_SATISFIABLE');
+		expect('objectSize' in error).toBe(false);
+		expect(error.message).toContain('suffix');
+	});
 });
 
 describe('open deadline', () => {

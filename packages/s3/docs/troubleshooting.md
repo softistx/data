@@ -71,11 +71,14 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [`createBucket: "x" is not a bucket name S3 accepts: 3 to 63 characters, lowercase letters, digits, dots and hyphens, starting and ending with a letter or digit`](#createbucket-x-is-not-a-bucket-name-s3-accepts-3-to-63-characters-lowercase-letters-digits-dots-and-hyphens-starting-and-ending-with-a-letter-or-digit)
   - [`no free block of 8 consecutive ports`](#no-free-block-of-8-consecutive-ports)
 - **Deadlines**
-  - [`range is { start, end? } with 0 <= start < end, or { suffix } with suffix >= 1, as whole numbers; … (open on "media")`](#range-is--start-end-with-0--start--end-or--suffix--with-suffix--1-as-whole-numbers--open-on-media)
   - [`timeoutMs is a whole number of milliseconds, 1 or more; got a fraction (stat on "avatars")`](#timeoutms-is-a-whole-number-of-milliseconds-1-or-more-got-a-fraction-stat-on-avatars)
   - [`bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got a string`](#bindbucket-on-avatars-publicendpoint-is-an-absolute-url-such-as-httpsmediaexamplecom-got-a-string)
   - [`bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got an empty string`](#bindbucket-on-avatars-publicendpoint-is-an-absolute-url-such-as-httpsmediaexamplecom-got-an-empty-string)
   - [`stat on "avatars": no answer in 5000ms`](#stat-on-avatars-no-answer-in-5000ms)
+- **Reads with `open`**
+  - [`range is { start, end? } with 0 <= start < end, or { suffix } with suffix >= 1, as whole numbers; … (open on "media")`](#range-is--start-end-with-0--start--end-or--suffix--with-suffix--1-as-whole-numbers--open-on-media)
+  - [`open on "media": the range starts at or past the end of the object (100 bytes)`](#open-on-media-the-range-starts-at-or-past-the-end-of-the-object-100-bytes)
+  - [`open on "media": the service ignored the range and gave no Content-Length, so a suffix range cannot be cut: the end of the object is not known`](#open-on-media-the-service-ignored-the-range-and-gave-no-content-length-so-a-suffix-range-cannot-be-cut-the-end-of-the-object-is-not-known)
 - **The service**
   - [`Missing S3 credentials. 'accessKeyId', 'secretAccessKey', 'bucket', and 'endpoint' are required`](#missing-s3-credentials-accesskeyid-secretaccesskey-bucket-and-endpoint-are-required)
   - [`The AWS Access Key Id you provided does not exist in our records.`](#the-aws-access-key-id-you-provided-does-not-exist-in-our-records)
@@ -83,7 +86,6 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [`Your proposed upload is smaller than the minimum allowed object size.`](#your-proposed-upload-is-smaller-than-the-minimum-allowed-object-size)
   - [`Invalid according to Policy: Policy Condition failed`](#invalid-according-to-policy-policy-condition-failed)
   - [`Invalid according to Policy: Policy expired`](#invalid-according-to-policy-policy-expired)
-  - [`open on "media": the range starts at or past the end of the object (100 bytes)`](#open-on-media-the-range-starts-at-or-past-the-end-of-the-object-100-bytes)
   - [A presigned upload stored a body the bucket would have refused](#a-presigned-upload-stored-a-body-the-bucket-would-have-refused)
   - [A listing came back short with a cursor still set](#a-listing-came-back-short-with-a-cursor-still-set)
 
@@ -680,16 +682,6 @@ mistake is wiring, not a request: a bare `TypeError` reading `bindBucket on
 "avatars": timeoutMs is a whole number of milliseconds, 1 or more; got …`.
 **Fix:** pass whole milliseconds, 1 or more: `{ timeoutMs: 5000 }`.
 
-### `range is { start, end? } with 0 <= start < end, or { suffix } with suffix >= 1, as whole numbers; … (open on "media")`
-
-**When:** `open` with a `range` that is not an object, or whose numbers are not
-whole, or `end <= start`, or `suffix` below 1, or a `suffix` given with a
-`start` or an `end`. `code: 'WRONG_OPTION'`, thrown before anything is sent.
-**Why:** unlike `slice`, which allows `start === end` (an empty stream), an
-`open` range must hold at least one byte: `start < end`.
-**Fix:** pass `{ start, end }`, `{ start }` or `{ suffix }`; an HTTP
-`Range: bytes=a-b` is `{ start: a, end: b + 1 }`.
-
 ### `bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got a string`
 
 **When:** `bindBucket` got a non-empty `publicEndpoint` that does not parse as a
@@ -731,6 +723,18 @@ too, with `code: 'Timeout'` — test `error instanceof S3Error`, then `code`.
 if (error instanceof S3Error && error.code === 'TIMEOUT') retryLater();
 ```
 
+## Reads with `open`
+
+### `range is { start, end? } with 0 <= start < end, or { suffix } with suffix >= 1, as whole numbers; … (open on "media")`
+
+**When:** `open` with a `range` that is not an object, or whose numbers are not
+whole, or `end <= start`, or `suffix` below 1, or a `suffix` given with a
+`start` or an `end`. `code: 'WRONG_OPTION'`, thrown before anything is sent.
+**Why:** unlike `slice`, which allows `start === end` (an empty stream), an
+`open` range must hold at least one byte: `start < end`.
+**Fix:** pass `{ start, end }`, `{ start }` or `{ suffix }`; an HTTP
+`Range: bytes=a-b` is `{ start: a, end: b + 1 }`.
+
 ### `open on "media": the range starts at or past the end of the object (100 bytes)`
 
 **When:** `open(params, { range })` with a `start` at or past the end of the
@@ -754,6 +758,17 @@ if (error instanceof S3Error && error.code === 'RANGE_NOT_SATISFIABLE') {
 	});
 }
 ```
+
+### `open on "media": the service ignored the range and gave no Content-Length, so a suffix range cannot be cut: the end of the object is not known`
+
+**When:** `open(params, { range: { suffix } })` against a service that ignores
+`Range`, answers 200 and sends the body chunked, with no `Content-Length`.
+`code: 'RANGE_NOT_SATISFIABLE'`, with no `error.objectSize`.
+**Why:** the last bytes of an object cannot be cut from a stream whose length
+is not known until it ends. A `{ start, end? }` range does not have this
+limit: it is cut while streaming.
+**Fix:** use a service that honours `Range` (S3 and SeaweedFS do), or call
+`stat` first and ask for `{ start: size - n }`.
 
 ## The service
 
