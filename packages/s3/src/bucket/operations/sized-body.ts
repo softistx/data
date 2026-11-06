@@ -112,92 +112,150 @@ export function countedStream(
 	where: string,
 	watch: (waiting: boolean) => void = () => {},
 ): Counted {
-	let failure: S3Error | undefined;
-	let sent = 0;
-	let ahead: Read | undefined;
 	const reader =
 		source instanceof ReadableStream ? source.getReader() : undefined;
-	const iterator = reader
-		? undefined
-		: (source as AsyncIterable<Uint8Array>)[Symbol.asyncIterator]();
-
-	// Never awaited: a source that is stuck must not hold the transfer's end.
-	const stop = (reason?: unknown): void => {
-		try {
-			const ended = reader ? reader.cancel(reason) : iterator?.return?.();
-			void Promise.resolve(ended).catch(() => {});
-		} catch {
-			// The source is being abandoned; its own failure changes nothing.
-		}
+	const state: CountState = {
+		reader,
+		iterator: reader
+			? undefined
+			: (source as AsyncIterable<Uint8Array>)[Symbol.asyncIterator](),
+		key,
+		where,
+		size,
+		sent: 0,
+		ahead: undefined,
+		failure: undefined,
+		watch,
 	};
-	const fail = (error: S3Error) => {
-		failure = error;
-		stop();
-		return error;
-	};
-	const mismatch = (what: string) =>
-		new S3Error(
-			'SIZE_MISMATCH',
-			key,
-			`the stream ${what} the declared size of ${size} bytes; the upload ` +
-				`was aborted and nothing is stored (${where})`,
-		);
-	const sourceFailed = (what: string, cause?: unknown) =>
-		new S3Error(
-			'SOURCE_FAILED',
-			key,
-			`the stream ${what} after ${sent} bytes; the upload was aborted and ` +
-				`nothing is stored (${where})`,
-			{ cause },
-		);
-
-	/** The next chunk with bytes in it, or `done`. Empty chunks are skipped. */
-	const read = async (): Promise<Read> => {
-		for (;;) {
-			const step = reader ? await reader.read() : await iterator?.next();
-			if (!step || step.done) return { done: true };
-			if (!ArrayBuffer.isView(step.value)) {
-				throw sourceFailed(`gave ${shapeOf(step.value)}, not bytes`);
-			}
-			if (step.value.byteLength > 0) return { done: false, value: step.value };
-		}
-	};
-
 	const body = new ReadableStream<Uint8Array>(
 		{
-			async pull(controller) {
-				watch(true);
-				try {
-					const current = ahead ?? (await read());
-					ahead = undefined;
-					if (current.done) {
-						if (sent !== size) {
-							throw mismatch(`ended after ${sent} bytes, short of`);
-						}
-						controller.close();
-						// Only the service's answer is left to wait for.
-						watch(true);
-						return;
-					}
-					sent += current.value.byteLength;
-					if (sent > size) throw mismatch('has more bytes than');
-					if (sent === size) {
-						// The last chunk waits for the source to say it is done.
-						ahead = await read();
-						if (!ahead.done) throw mismatch('has more bytes than');
-					}
-					controller.enqueue(current.value);
-					// Waiting for the service to take it and ask for the next.
-					watch(true);
-				} catch (reason) {
-					const error =
-						reason instanceof S3Error ? reason : sourceFailed('failed', reason);
-					controller.error(fail(error));
-				}
-			},
-			cancel: (reason) => stop(reason),
+			pull: (controller) => pullStep(state, controller),
+			cancel: (reason) => stopSource(state, reason),
 		},
 		{ highWaterMark: 0 },
 	);
-	return { body, failure: () => failure };
+	return { body, failure: () => state.failure };
+}
+
+/** What a counted transfer knows: data only, the steps below act on it. */
+interface CountState {
+	readonly reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+	readonly iterator: AsyncIterator<Uint8Array> | undefined;
+	readonly key: string;
+	readonly where: string;
+	readonly size: number;
+	readonly watch: (waiting: boolean) => void;
+	sent: number;
+	/** The read made after the last chunk, to learn whether the source is done. */
+	ahead: Read | undefined;
+	failure: S3Error | undefined;
+}
+
+function mismatch(
+	key: string,
+	where: string,
+	size: number,
+	what: string,
+): S3Error {
+	return new S3Error(
+		'SIZE_MISMATCH',
+		key,
+		`the stream ${what} the declared size of ${size} bytes; the upload ` +
+			`was aborted and nothing is stored (${where})`,
+	);
+}
+
+function sourceFailed(
+	key: string,
+	where: string,
+	sent: number,
+	what: string,
+	cause?: unknown,
+): S3Error {
+	return new S3Error(
+		'SOURCE_FAILED',
+		key,
+		`the stream ${what} after ${sent} bytes; the upload was aborted and ` +
+			`nothing is stored (${where})`,
+		{ cause },
+	);
+}
+
+/** Never awaited: a source that is stuck must not hold the transfer's end. */
+function stopSource(state: CountState, reason?: unknown): void {
+	try {
+		const ended = state.reader
+			? state.reader.cancel(reason)
+			: state.iterator?.return?.();
+		void Promise.resolve(ended).catch(() => {});
+	} catch {
+		// The source is being abandoned; its own failure changes nothing.
+	}
+}
+
+/** The next chunk with bytes in it, or `done`. Empty chunks are skipped. */
+async function readChunk(state: CountState): Promise<Read> {
+	for (;;) {
+		const step = state.reader
+			? await state.reader.read()
+			: await state.iterator?.next();
+		if (!step || step.done) return { done: true };
+		if (!ArrayBuffer.isView(step.value)) {
+			throw sourceFailed(
+				state.key,
+				state.where,
+				state.sent,
+				`gave ${shapeOf(step.value)}, not bytes`,
+			);
+		}
+		if (step.value.byteLength > 0) return { done: false, value: step.value };
+	}
+}
+
+/** One pull of the transfer: a chunk to the service, or its end, or a failure. */
+async function pullStep(
+	state: CountState,
+	controller: ReadableStreamDefaultController<Uint8Array>,
+): Promise<void> {
+	const { key, where, size, watch } = state;
+	watch(true);
+	try {
+		const current = state.ahead ?? (await readChunk(state));
+		state.ahead = undefined;
+		if (current.done) {
+			if (state.sent !== size) {
+				throw mismatch(
+					key,
+					where,
+					size,
+					`ended after ${state.sent} bytes, short of`,
+				);
+			}
+			controller.close();
+			// Only the service's answer is left to wait for.
+			watch(true);
+			return;
+		}
+		state.sent += current.value.byteLength;
+		if (state.sent > size)
+			throw mismatch(key, where, size, 'has more bytes than');
+		if (state.sent === size) {
+			// The last chunk waits for the source to say it is done.
+			state.ahead = await readChunk(state);
+			if (!state.ahead.done) {
+				throw mismatch(key, where, size, 'has more bytes than');
+			}
+		}
+		controller.enqueue(current.value);
+		// Waiting for the service to take it and ask for the next.
+		watch(true);
+	} catch (reason) {
+		const error =
+			reason instanceof S3Error
+				? reason
+				: sourceFailed(key, where, state.sent, 'failed', reason);
+		state.failure = error;
+		stopSource(state);
+		controller.error(error);
+	}
 }
