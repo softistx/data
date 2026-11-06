@@ -192,7 +192,9 @@ the options) still answers before anything is sent.
 - **A body that is not bytes is read into memory**, inside the deadline: a
   string, an `ArrayBuffer`, a typed array and a `Blob` of known size go as
   they are; a stream, a `Response` or an `S3File` is read whole first, since
-  S3 refuses a chunked PUT. A bucket with `maxSize` refuses those before.
+  S3 refuses a chunked PUT. A bucket with `maxSize` refuses those before. A
+  stream given a `size` is the exception: it is
+  [streamed](writes.md#streaming-a-body-with-a-declared-size), not read whole.
 - **A put under a deadline is one PUT.** The bucket's `retry` does not apply
   (the deadline path sends one `fetch`), there is no multipart, and S3's 5 GiB
   ceiling on a single PUT holds.

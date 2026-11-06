@@ -1,10 +1,12 @@
 # Troubleshooting
 
 This package's error class for refusals is `S3Error`, with a `code` of
-`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION` or `TIMEOUT`, and
+`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `SIZE_MISMATCH` or `TIMEOUT`, and
 the object `key` it was about — never the body. Every one of them but
-`TIMEOUT` is raised **before** anything is sent, so a refused write stored
-nothing; `TIMEOUT` is raised after, when a deadline passes. It throws two other
+`TIMEOUT` and `SIZE_MISMATCH` is raised **before** anything is sent, so a
+refused write stored nothing; `TIMEOUT` is raised after, when a deadline
+passes, and `SIZE_MISMATCH` after, when a streamed body is not the length it
+declared (nothing is stored then either). It throws two other
 kinds, for what is not the caller's input: a `TypeError` from `defineBucket`
 for a definition that could never work, and from `presignPost` — or a `list`
 under a deadline — when its secret is not the one Bun signs with (changed or
@@ -42,6 +44,8 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [``"avatars" accepts image/png, image/jpeg, and no content type was named. Pass `type` (put on "avatars")``](#avatars-accepts-imagepng-imagejpeg-and-no-content-type-was-named-pass-type-put-on-avatars)
   - [`"avatars" accepts 2097152 bytes at most, and this body is 5242880 (put on "avatars")`](#avatars-accepts-2097152-bytes-at-most-and-this-body-is-5242880-put-on-avatars)
   - [`"avatars" has a maxSize, and this body's size cannot be known before sending it. …`](#avatars-has-a-maxsize-and-this-bodys-size-cannot-be-known-before-sending-it-)
+  - [`the stream ended after 100 bytes, short of the declared size of 150 bytes; the upload was aborted and nothing is stored (put on "avatars")`](#the-stream-ended-after-100-bytes-short-of-the-declared-size-of-150-bytes-the-upload-was-aborted-and-nothing-is-stored-put-on-avatars)
+  - [`size is a whole number of bytes, 0 or more; got a fraction (put on "avatars")`](#size-is-a-whole-number-of-bytes-0-or-more-got-a-fraction-put-on-avatars)
   - [`storageClass must be one of STANDARD, DEEP_ARCHIVE, EXPRESS_ONEZONE, …; got another string (put on "avatars")`](#storageclass-must-be-one-of-standard-deep_archive-express_onezone--got-another-string-put-on-avatars)
   - [`acl must be one of private, public-read, public-read-write, …; got another string (put on "avatars")`](#acl-must-be-one-of-private-public-read-public-read-write--got-another-string-put-on-avatars)
   - [`contentDisposition must be a non-empty string of printable ASCII, with no line break or control character (spell a non-ASCII filename as filename*=UTF-8''...); got a string with other characters (presignGet on "avatars")`](#contentdisposition-must-be-a-non-empty-string-of-printable-ascii-with-no-line-break-or-control-character-spell-a-non-ascii-filename-as-filenameutf-8-got-a-string-with-other-characters-presignget-on-avatars)
@@ -252,15 +256,44 @@ another `S3File`.
 size as `NaN` until the service has been asked — so the write is refused
 rather than streamed unchecked. `code: 'UNMEASURABLE'`. The message ends with
 the two ways out, ``Read it into memory first, or drop `maxSize` and let the
-service refuse it``.
+service refuse it``. For a stream there is a third.
 **Fix:**
 
 ```ts
 await avatars.put({ userId }, await response.bytes()); // read it in first
+// or, for a stream, declare its length and keep it streaming:
+await avatars.put({ userId }, stream, { type: 'image/png', size });
 ```
 
 Or drop `maxSize` from the definition and let the service refuse an oversized
 body.
+
+### `the stream ended after 100 bytes, short of the declared size of 150 bytes; the upload was aborted and nothing is stored (put on "avatars")`
+
+**When:** `put(params, stream, { size })` where the stream gave fewer bytes
+than `size`. The same error reads `the stream has more bytes than the declared
+size of 150 bytes; …` when it gave more.
+**Why:** `size` is sent as the object's `Content-Length` and held to: a body of
+another length is not the object the caller meant, so the transfer is aborted,
+the source is cancelled, and S3 keeps nothing. `code: 'SIZE_MISMATCH'`, raised
+after the request went out. Typical causes: a `Content-Length` header that
+lies, a client that disconnected mid-upload (short), or a `size` computed
+before the file changed.
+**Fix:** declare the length the stream really has — a file's `size`, the
+request's `Content-Length` — and answer the caller's mistake with a 400:
+
+```ts
+if (error instanceof S3Error && error.code === 'SIZE_MISMATCH') return badRequest();
+```
+
+### `size is a whole number of bytes, 0 or more; got a fraction (put on "avatars")`
+
+**When:** a `size` that is negative, a fraction, `NaN` or not a number. The
+other two refusals of the same code: `size goes with a ReadableStream or an
+AsyncIterable body; …` (a string, bytes or a `Blob` know their length) and
+`an AsyncIterable body needs `size` …`.
+**Fix:** pass `size` as whole bytes with a stream, and leave it off for a
+string, bytes or a `Blob`. `code: 'WRONG_OPTION'`, before anything is sent.
 
 ### `storageClass must be one of STANDARD, DEEP_ARCHIVE, EXPRESS_ONEZONE, …; got another string (put on "avatars")`
 

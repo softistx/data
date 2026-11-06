@@ -17,6 +17,8 @@ export type {
 	PutBody,
 	PutOptions,
 	StoredObject,
+	StreamBody,
+	StreamOptions,
 } from './bucket/types';
 export { isBucketUnavailable } from './errors/is-bucket-unavailable';
 export type { S3ErrorCode } from './errors/s3-error';

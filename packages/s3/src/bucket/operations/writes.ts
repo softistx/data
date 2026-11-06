@@ -1,9 +1,21 @@
 import { type BucketContext, callOf, keyOf } from '../context';
 import { checkOption, checkSize, checkType, effectiveType } from '../guards';
-import type { CallOptions, PutBody, PutOptions } from '../types';
+import type {
+	CallOptions,
+	PutBody,
+	PutOptions,
+	StreamBody,
+	StreamOptions,
+} from '../types';
 import { deadlineOf, withDeadline } from './deadline';
 import { type PutRequest, removeObject, storeObject } from './fetch-object';
 import { fetchBody } from './put-body';
+import {
+	type Counted,
+	checkStreamSize,
+	countedStream,
+	isStreamBody,
+} from './sized-body';
 
 /**
  * Writes it, once the bucket's content type and size have accepted it. Both
@@ -12,24 +24,38 @@ import { fetchBody } from './put-body';
 export async function putObject<P>(
 	context: BucketContext<P>,
 	params: P,
-	body: PutBody,
-	options: PutOptions & CallOptions = {},
+	body: PutBody | StreamBody,
+	options: PutOptions & CallOptions & StreamOptions = {},
 ): Promise<void> {
 	const key = keyOf(context, params);
-	const type = effectiveType(body, options.type);
+	const type = effectiveType(body as PutBody, options.type);
 	const where = callOf(context, 'put');
+	const size = checkStreamSize(key, body, options.size, where);
 	checkType(context, key, type, where);
-	checkSize(context, key, body, where);
+	checkSize(context, key, body as PutBody, where, size);
 	// Refused here with the other two, so every guard on this call answers
 	// before anything is sent, and every one of them is an `S3Error`.
 	const forwarded = passed(key, options, where);
 	const timeoutMs = deadlineOf(context, key, 'put', options);
+	if (size !== undefined && isStreamBody(body)) {
+		await putStream(
+			context,
+			key,
+			body,
+			size,
+			type,
+			forwarded,
+			timeoutMs,
+			where,
+		);
+		return;
+	}
 	if (timeoutMs !== undefined) {
 		await withDeadline(context, key, 'put', timeoutMs, async (signal) =>
 			storeObject(
 				context,
 				key,
-				await requestOf(body, type, forwarded, signal),
+				await requestOf(body as PutBody, type, forwarded, signal),
 				signal,
 			),
 		);
@@ -38,10 +64,50 @@ export async function putObject<P>(
 	// The very type `checkType` approved, and nothing else: `type` is not one
 	// of the keys `passed` forwards, so no option can carry a second one in
 	// beside it.
-	await context.client.write(key, body, {
+	await context.client.write(key, body as PutBody, {
 		...forwarded,
 		...(type ? { type } : {}),
 	});
+}
+
+/**
+ * A streamed PUT: the declared `size` goes as `Content-Length` and the body
+ * is counted as it is read, so nothing is held whole and a short or long
+ * stream aborts the transfer. Always over `fetch`, with or without a
+ * deadline, since Bun's own `write` neither takes a length nor honours a signal.
+ */
+async function putStream<P>(
+	context: BucketContext<P>,
+	key: string,
+	source: StreamBody,
+	size: number,
+	type: string | undefined,
+	forwarded: PutOptions,
+	timeoutMs: number | undefined,
+	where: string,
+): Promise<void> {
+	const counted: Counted = countedStream(source, size, key, where);
+	const run = async (signal: AbortSignal) => {
+		const request = await requestOf(
+			counted.body,
+			type,
+			forwarded,
+			signal,
+			true,
+		);
+		request.headers = { ...request.headers, 'Content-Length': String(size) };
+		try {
+			await storeObject(context, key, request, signal);
+		} catch (reason) {
+			// The mismatch is the cause; what `fetch` reports is its symptom.
+			throw counted.failure() ?? reason;
+		}
+	};
+	if (timeoutMs !== undefined) {
+		await withDeadline(context, key, 'put', timeoutMs, run);
+		return;
+	}
+	await run(new AbortController().signal);
 }
 
 /**
@@ -55,10 +121,11 @@ export async function putObject<P>(
  * The body is read here, inside the deadline, when it has to be.
  */
 async function requestOf(
-	body: PutBody,
+	body: PutBody | StreamBody,
 	type: string | undefined,
 	options: PutOptions,
 	signal: AbortSignal,
+	streamed = false,
 ): Promise<PutRequest> {
 	// Bun's own rule for the type it stores, measured: the type as a `Blob`
 	// normalises it (lower case, `;charset=utf-8` on a text type).
@@ -75,7 +142,13 @@ async function requestOf(
 	const signed: PutRequest['signed'] = {};
 	if (options.acl) signed.acl = options.acl;
 	if (options.storageClass) signed.storageClass = options.storageClass;
-	return { body: await fetchBody(body, signal), headers, signed };
+	return {
+		body: streamed
+			? (body as BodyInit)
+			: await fetchBody(body as PutBody, signal),
+		headers,
+		signed,
+	};
 }
 
 /**

@@ -106,6 +106,20 @@ export interface CallOptions {
 }
 
 /**
+ * What a streamed `put` adds: the stream's length. With `size`, the body is a
+ * `ReadableStream` or an `AsyncIterable` of bytes and goes out as it is read,
+ * never held whole; `size` is checked against the bucket's `maxSize` before
+ * anything is sent, and against the bytes actually sent.
+ */
+export interface StreamOptions {
+	/** The exact number of bytes the stream will give: a whole number, 0 or more. */
+	size?: number | undefined;
+}
+
+/** A body `put` streams when it is given a `size`. */
+export type StreamBody = ReadableStream<Uint8Array> | AsyncIterable<Uint8Array>;
+
+/**
  * A byte range of an object, **end exclusive** like `Blob.slice`: `start`
  * is the first byte read and `end` the first byte not read, so
  * `{ start: 100, end: 200 }` is 100 bytes. Both are whole numbers, `start`

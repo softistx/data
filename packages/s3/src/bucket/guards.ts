@@ -85,16 +85,22 @@ export function checkType<P>(
 	}
 }
 
-/** Refuses a body the bucket does not accept, before anything is sent. */
+/**
+ * Refuses a body the bucket does not accept, before anything is sent.
+ * `declared` is the `size` of a streamed `put`, in place of a measurement.
+ */
 export function checkSize<P>(
 	context: BucketContext<P>,
 	key: string,
 	body: PutBody,
 	where: string,
+	declared?: number,
 ): void {
 	const { maxSize, bucket } = context.definition;
 	if (maxSize === undefined) return;
-	const size = sizeOf(body);
+	// A stream's `size` option is its length, declared by the caller and
+	// then held to by the transfer, so the guard can measure it.
+	const size = declared ?? sizeOf(body);
 	if (size === undefined) {
 		throw new S3Error(
 			'UNMEASURABLE',

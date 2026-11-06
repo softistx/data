@@ -25,6 +25,12 @@ export type S3ErrorCode =
 	 */
 	| 'WRONG_OPTION'
 	/**
+	 * A streamed `put` sent a different number of bytes than the `size` it
+	 * declared, short or long. The upload was aborted, so no object is stored.
+	 * Raised after the request went out, like `TIMEOUT`.
+	 */
+	| 'SIZE_MISMATCH'
+	/**
 	 * A call that names `timeoutMs` (or a bucket bound with one) got no answer
 	 * in time, and its request was aborted. The one code raised **after**
 	 * something was sent: the service may still have acted on it.
@@ -33,8 +39,8 @@ export type S3ErrorCode =
 
 /**
  * This package's error class for refusals, and every one of them is thrown
- * **before** anything is sent, except `TIMEOUT`, the one code raised after
- * a request went out. The package also throws a `TypeError` for a
+ * **before** anything is sent, except `TIMEOUT` and `SIZE_MISMATCH`, the
+ * codes raised after a request went out. The package also throws a `TypeError` for a
  * bucket definition that could never work, a `bindBucket` `timeoutMs` default
  * that is not whole milliseconds, or a `presignPost` secret that is not Bun's, and a plain `Error` when the URL Bun signed cannot be read. S3's
  * own failures come back as they are, from Bun's client.
