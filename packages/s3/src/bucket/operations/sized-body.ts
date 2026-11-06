@@ -112,13 +112,18 @@ export function countedStream(
 	where: string,
 	watch: (waiting: boolean) => void = () => {},
 ): Counted {
-	const reader =
-		source instanceof ReadableStream ? source.getReader() : undefined;
+	let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+	let iterator: AsyncIterator<Uint8Array> | undefined;
+	try {
+		if (source instanceof ReadableStream) reader = source.getReader();
+		else iterator = source[Symbol.asyncIterator]();
+	} catch (reason) {
+		// A locked stream, or an iterable that cannot start: the source's fault.
+		throw sourceFailed(key, where, 0, 'could not be read', reason);
+	}
 	const state: CountState = {
 		reader,
-		iterator: reader
-			? undefined
-			: (source as AsyncIterable<Uint8Array>)[Symbol.asyncIterator](),
+		iterator,
 		key,
 		where,
 		size,
@@ -200,7 +205,7 @@ async function readChunk(state: CountState): Promise<Read> {
 			? await state.reader.read()
 			: await state.iterator?.next();
 		if (!step || step.done) return { done: true };
-		if (!ArrayBuffer.isView(step.value)) {
+		if (!(step.value instanceof Uint8Array)) {
 			throw sourceFailed(
 				state.key,
 				state.where,

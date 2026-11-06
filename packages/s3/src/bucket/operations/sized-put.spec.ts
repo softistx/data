@@ -115,6 +115,35 @@ describe('a streamed put', () => {
 		expect(await bucket.exists(where)).toBe(false);
 	});
 
+	test('a chunk that is a view but not a Uint8Array is SOURCE_FAILED', async () => {
+		const bucket = bindBucket(uploads, servers.s3.options);
+		for (const odd of [new DataView(new ArrayBuffer(4)), new Float32Array(1)]) {
+			async function* views() {
+				yield odd as unknown as Uint8Array;
+			}
+			const error = await rejection(bucket.put(where, views(), { size: 4 }));
+			expect((error as S3Error).code).toBe('SOURCE_FAILED');
+		}
+		expect(await bucket.exists(where)).toBe(false);
+	});
+
+	test('a locked stream or an iterable that throws is SOURCE_FAILED, not a TypeError', async () => {
+		const bucket = bindBucket(uploads, servers.s3.options);
+		const locked = streamOf([chunk(4)]);
+		locked.getReader();
+		const first = await rejection(bucket.put(where, locked, { size: 4 }));
+		expect((first as S3Error).code).toBe('SOURCE_FAILED');
+		const broken = {
+			[Symbol.asyncIterator]() {
+				throw new Error('no iterator');
+			},
+		};
+		const second = await rejection(bucket.put(where, broken, { size: 4 }));
+		expect((second as S3Error).code).toBe('SOURCE_FAILED');
+		expect((second as S3Error).cause).toBeInstanceOf(Error);
+		expect(await bucket.exists(where)).toBe(false);
+	});
+
 	test('a size over maxSize is refused before the stream is read', async () => {
 		const bucket = bindBucket(avatars, servers.s3.options);
 		let pulled = 0;
@@ -171,10 +200,14 @@ describe('a streamed put', () => {
 		let pulled = 0;
 		const started = performance.now();
 		const error = await rejection(
-			bucket.put(where, streamOf([chunk(5)], () => pulled++), {
-				size: 5,
-				timeoutMs: 500,
-			}),
+			bucket.put(
+				where,
+				streamOf([chunk(5)], () => pulled++),
+				{
+					size: 5,
+					timeoutMs: 500,
+				},
+			),
 		);
 		expect((error as S3Error).code).toBe('TIMEOUT');
 		expect((error as S3Error).message).toContain('nothing moved in 500ms');
