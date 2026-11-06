@@ -80,7 +80,10 @@ export class S3Error extends Error {
 		message: string,
 		options?: { cause?: unknown; objectSize?: number },
 	) {
-		super(message, options?.cause === undefined ? undefined : { cause: options.cause });
+		super(
+			message,
+			options?.cause === undefined ? undefined : { cause: options.cause },
+		);
 		if (options?.objectSize !== undefined) this.objectSize = options.objectSize;
 		this.name = 'S3Error';
 		this.code = code;
