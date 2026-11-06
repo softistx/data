@@ -117,9 +117,9 @@ async function putStream<P>(
 	try {
 		await storeObject(context, key, request, controller.signal);
 	} catch (reason) {
-		// The mismatch is the cause; what `fetch` reports is its symptom.
-		if (counted.failure()) throw counted.failure();
-		if (!controller.signal.aborted) throw reason;
+		// The deadline first: aborting cancels the source, and a source that
+		// is cancelled looks like one that ended short.
+		if (!controller.signal.aborted) throw counted.failure() ?? reason;
 		throw new S3Error(
 			'TIMEOUT',
 			key,
