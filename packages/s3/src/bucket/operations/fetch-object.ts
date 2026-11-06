@@ -5,7 +5,7 @@ import type { PutOptions } from '../types';
 type Verb = 'HEAD' | 'GET' | 'DELETE' | 'PUT';
 
 /** What Bun names a failed connection, by what `fetch` calls it. */
-const BUN_CODES: Record<string, string> = {
+export const BUN_CODES: Record<string, string> = {
 	ECONNREFUSED: 'ConnectionRefused',
 	ConnectionRefused: 'ConnectionRefused',
 	ECONNRESET: 'ConnectionClosed',
@@ -40,7 +40,21 @@ type Request = {
 	headers?: Record<string, string>;
 };
 
-type Exchange = {
+/**
+ * What a failed connection or a failed body read becomes. The runtime's
+ * errors carry the signed URL in their `path`, so nothing of them is kept:
+ * the shape Bun gives the same failure, with the key.
+ */
+export function readFailure(reason: unknown, key: string): Error {
+	const code = (reason as { code?: unknown } | null)?.code;
+	return s3Error(
+		(typeof code === 'string' && BUN_CODES[code]) || 'ConnectionClosed',
+		key,
+		'an unexpected error has occurred',
+	);
+}
+
+export type Exchange = {
 	status: number;
 	ok: boolean;
 	headers: Headers;
@@ -87,17 +101,12 @@ async function send<P>(
 		};
 	} catch (reason) {
 		if (signal.aborted) throw reason;
-		const code = (reason as { code?: unknown }).code;
-		throw s3Error(
-			(typeof code === 'string' && BUN_CODES[code]) || 'ConnectionClosed',
-			key,
-			'an unexpected error has occurred',
-		);
+		throw readFailure(reason, key);
 	}
 }
 
 /** What Bun throws for a failed request: an `Error` named `S3Error`. */
-function failure(response: Exchange, key: string): Error {
+export function failure(response: Exchange, key: string): Error {
 	// A HEAD has no body (read as empty): Bun itself says only that it was
 	// unexpected.
 	const body = new TextDecoder().decode(response.body);

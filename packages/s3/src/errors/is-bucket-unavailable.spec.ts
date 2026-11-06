@@ -15,6 +15,7 @@ describe('isBucketUnavailable', () => {
 		'TOO_LARGE',
 		'UNMEASURABLE',
 		'WRONG_OPTION',
+		'RANGE_NOT_SATISFIABLE',
 	] as const)("is false for the caller's refusal %s", (code) => {
 		expect(isBucketUnavailable(new S3Error(code, 'k', 'refused'))).toBe(false);
 	});
@@ -27,6 +28,7 @@ describe('isBucketUnavailable', () => {
 			WRONG_OPTION: true,
 			SIZE_MISMATCH: true,
 			SOURCE_FAILED: true,
+			RANGE_NOT_SATISFIABLE: true,
 			TIMEOUT: true,
 		};
 		for (const code of Object.keys(codes) as S3ErrorCode[]) {

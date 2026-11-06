@@ -43,12 +43,23 @@ export type S3ErrorCode =
 	 * in time, and its request was aborted. The one code raised **after**
 	 * something was sent: the service may still have acted on it.
 	 */
-	| 'TIMEOUT';
+	| 'TIMEOUT'
+	/**
+	 * `open` was given a byte range that starts at or past the end of the
+	 * object (or any range of an empty one): the service answers 416. The
+	 * error's `objectSize` is the object's size in bytes when the service said
+	 * it. Also raised for a `{ suffix }` range when the service ignored `Range` and
+	 * sent no `Content-Length` (no `objectSize`). Raised from the service's answer, so after a request was sent; it is a
+	 * read, so nothing was changed.
+	 */
+	| 'RANGE_NOT_SATISFIABLE';
 
 /**
  * This package's error class for refusals, and every one of them is thrown
- * **before** anything is sent, except `TIMEOUT`, `SIZE_MISMATCH` and `SOURCE_FAILED`,
- * the codes raised after a request went out. The package also throws a `TypeError` for a
+ * **before** anything is sent, except `TIMEOUT`, `SIZE_MISMATCH`, `SOURCE_FAILED`
+ * and `RANGE_NOT_SATISFIABLE`, the codes raised after a request went out (the
+ * last is the service's own answer to a read, which changed nothing). The
+ * package also throws a `TypeError` for a
  * bucket definition that could never work, a `bindBucket` `timeoutMs` default
  * that is not whole milliseconds, or a `presignPost` secret that is not Bun's, and a plain `Error` when the URL Bun signed cannot be read. S3's
  * own failures come back as they are, from Bun's client.
@@ -57,14 +68,20 @@ export class S3Error extends Error {
 	readonly code: S3ErrorCode;
 	/** The object key it was about — the bucket and the key, never the body. */
 	readonly key: string;
+	/**
+	 * Only on `RANGE_NOT_SATISFIABLE`, and only when the service said it: the
+	 * object's size in bytes. Absent on every other error.
+	 */
+	declare readonly objectSize?: number;
 
 	constructor(
 		code: S3ErrorCode,
 		key: string,
 		message: string,
-		options?: { cause?: unknown },
+		options?: { cause?: unknown; objectSize?: number },
 	) {
-		super(message, options);
+		super(message, options?.cause === undefined ? undefined : { cause: options.cause });
+		if (options?.objectSize !== undefined) this.objectSize = options.objectSize;
 		this.name = 'S3Error';
 		this.code = code;
 		this.key = key;

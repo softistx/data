@@ -246,3 +246,20 @@ void store.list({ timeoutMs: '5000' });
 store.put({ userId: 'u1' }, 'body', { signal: new AbortController().signal });
 // @ts-expect-error nor does a listing
 void store.list({ signal: new AbortController().signal });
+
+// `open` takes the definition's params, and one of the two range shapes.
+void store.open(
+	{ userId: 'u1' },
+	{ range: { start: 0, end: 10 }, timeoutMs: 5 },
+);
+void store.open({ userId: 'u1' }, { range: { suffix: 10 } });
+// @ts-expect-error `open` takes the definition's params
+void store.open({ id: 'u1' });
+// @ts-expect-error a range has a `start` or a `suffix`: `end` alone is neither
+void store.open({ userId: 'u1' }, { range: { end: 10 } });
+// @ts-expect-error a suffix takes no start
+void store.open({ userId: 'u1' }, { range: { suffix: 5, start: 0 } });
+// @ts-expect-error nor does a start take a suffix
+void store.open({ userId: 'u1' }, { range: { start: 0, suffix: 5 } });
+// @ts-expect-error `open` takes no caller signal
+void store.open({ userId: 'u1' }, { signal: new AbortController().signal });
