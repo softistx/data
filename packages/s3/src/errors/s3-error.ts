@@ -40,7 +40,7 @@ export type S3ErrorCode =
 	| 'SOURCE_FAILED'
 	/**
 	 * A call that names `timeoutMs` (or a bucket bound with one) got no answer
-	 * in time, and its request was aborted. The one code raised **after**
+	 * in time, and its request was aborted. One of the codes raised **after**
 	 * something was sent: the service may still have acted on it.
 	 */
 	| 'TIMEOUT'

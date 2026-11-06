@@ -292,7 +292,9 @@ for a PUT, with `acl` and `storageClass` signed into it and the type,
 4.47 stores them although they are not signed). Every guard (`type`, `maxSize`,
 the options) still answers before anything is sent.
 
-- **The deadline covers the whole upload.** A bucket default sized for reads
+- **The deadline covers the whole upload** (not a streamed `put` with a
+  `size`: its own `timeoutMs` is an idle deadline, and the bucket's default
+  does not apply). A bucket default sized for reads
   can cut a large `put`: give it its own `timeoutMs`. A timed-out `put` was
   sent, and the object may be stored all the same.
 - **A body that is not bytes is read into memory**, inside the deadline: a

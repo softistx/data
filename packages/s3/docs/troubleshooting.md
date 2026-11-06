@@ -1,15 +1,16 @@
 # Troubleshooting
 
 This package's error class for refusals is `S3Error`, with a `code` of
-`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `SIZE_MISMATCH`, `SOURCE_FAILED`, `RANGE_NOT_SATISFIABLE` or `TIMEOUT`, and
-the object `key` it was about — never the body. Every one of them but
-`TIMEOUT`, `SIZE_MISMATCH`, `SOURCE_FAILED` and `RANGE_NOT_SATISFIABLE` is raised **before** anything
-is sent, so a refused write stored nothing; `TIMEOUT` is raised after, when a
+`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `SIZE_MISMATCH`,
+`SOURCE_FAILED`, `RANGE_NOT_SATISFIABLE` or `TIMEOUT`, and the object `key` it
+was about — never the body. Every one of them but `TIMEOUT`, `SIZE_MISMATCH`,
+`SOURCE_FAILED` and `RANGE_NOT_SATISFIABLE` is raised **before** anything is
+sent, so a refused write stored nothing; `TIMEOUT` is raised after, when a
 deadline passes, `SIZE_MISMATCH` after, when a streamed body is not the length
-it declared, `SOURCE_FAILED` after, when its source threw or gave
-something that is not bytes (nothing is stored then either), and
-`RANGE_NOT_SATISFIABLE` after the service's answer to a ranged
-`open`, a read that changed nothing. It throws two other
+it declared, `SOURCE_FAILED` after, when its source threw or gave something
+that is not bytes (nothing is stored then either), and
+`RANGE_NOT_SATISFIABLE` after the service's answer to a ranged `open`, a read
+that changed nothing. It throws two other
 kinds, for what is not the caller's input: a `TypeError` from `defineBucket`
 for a definition that could never work, and from `presignPost` — or a `list`
 under a deadline — when its secret is not the one Bun signs with (changed or
@@ -81,6 +82,7 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [`bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got a string`](#bindbucket-on-avatars-publicendpoint-is-an-absolute-url-such-as-httpsmediaexamplecom-got-a-string)
   - [`bindBucket on "avatars": publicEndpoint is an absolute URL such as https://media.example.com; got an empty string`](#bindbucket-on-avatars-publicendpoint-is-an-absolute-url-such-as-httpsmediaexamplecom-got-an-empty-string)
   - [`stat on "avatars": no answer in 5000ms`](#stat-on-avatars-no-answer-in-5000ms)
+  - [`put on "avatars": nothing moved in 300ms`](#put-on-avatars-nothing-moved-in-300ms)
 - **Reads with `open`**
   - [`range is { start, end? } with 0 <= start < end, or { suffix } with suffix >= 1, as whole numbers; … (open on "media")`](#range-is--start-end-with-0--start--end-or--suffix--with-suffix--1-as-whole-numbers--open-on-media)
   - [`open on "media": the range starts at or past the end of the object (100 bytes)`](#open-on-media-the-range-starts-at-or-past-the-end-of-the-object-100-bytes)
@@ -767,22 +769,33 @@ may have happened, and a `put` may have stored the object, all the same. A
 `put` is also cut when the bucket's default, sized for reads, is shorter than
 the upload: the deadline covers the whole body, and a stream is first read into
 memory inside it.
-A **streamed** `put` (with a `size`) is different: its `timeoutMs` is an idle
-deadline, so it fires only when nothing moved for that long (the source gave no
-chunk, the service took none, or it did not answer after the last byte), and
-the bucket's default does not apply to it. Look at the source first: a client
-that stopped sending is the usual cause.
+A **streamed** `put` (with a `size`) is different: see
+[`put on "avatars": nothing moved in 300ms`](#put-on-avatars-nothing-moved-in-300ms).
 
 On `open` the deadline covers the time to the response headers only: a body
 that then streams slowly is never cut by it.
 **Fix:** retry if the call is safe to repeat, or raise the deadline — a large
 `put` wants its own, `store.put(params, body, { type, timeoutMs: 120_000 })`. Without a
-`timeoutMs`, Bun waits 360 s and fails with its own error, named `S3Error`
-too, with `code: 'Timeout'` — test `error instanceof S3Error`, then `code`.
+`timeoutMs`, a non-streamed call waits 360 s (a streamed `put` is always sent
+with `fetch` and has no such wait) and fails with Bun's own error, named
+`S3Error` too, with `code: 'Timeout'` — test `error instanceof S3Error`, then
+`code`.
 
 ```ts
 if (error instanceof S3Error && error.code === 'TIMEOUT') retryLater();
 ```
+
+### `put on "avatars": nothing moved in 300ms`
+
+**When:** a streamed `put` (with a `size`) and its own `timeoutMs`. `code:
+'TIMEOUT'`; nothing is stored.
+**Why:** `timeoutMs` is an **idle** deadline here. It fires only when nothing
+moved for that long: the connection did not come up, the source gave no chunk,
+the service took none, or it did not answer after the last byte. A slow
+transfer that keeps moving is never cut, and the bucket's default `timeoutMs`
+does not apply. The source was cancelled.
+**Fix:** look at the source first: a client that stopped sending is the usual
+cause. Raise `timeoutMs` only if one wait is legitimately longer.
 
 ## Reads with `open`
 
