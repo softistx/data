@@ -42,6 +42,10 @@ slice(
 	range: ByteRange,
 	options?: CallOptions,
 ): Promise<ReadableStream<Uint8Array> | undefined>;
+open(
+	params: P,
+	options?: { range?: OpenRange; timeoutMs?: number },
+): Promise<OpenedObject | undefined>;
 text(params: P, options?: CallOptions): Promise<string | undefined>;
 stat(params: P, options?: CallOptions): Promise<S3Stats | undefined>;
 exists(params: P, options?: CallOptions): Promise<boolean>;
@@ -92,11 +96,85 @@ const bytes = new Uint8Array(await new Response(part).arrayBuffer());
   ranges modest. Without a deadline it is Bun's `file.slice(start, end)`,
   streamed as it arrives.
 
+## Streaming a read with `open`
+
+`bytes` and `text` hold the whole object in memory, and `slice` under a
+deadline holds its range. `open` holds nothing: it resolves as soon as the
+service has sent its **headers**, and the body then reaches `stream` chunk by
+chunk. It is what a route that serves an object to a browser wants.
+
+```ts
+const opened = await store.open('q1', { timeoutMs: 5000 });
+if (opened === undefined) return new Response('not found', { status: 404 });
+
+return new Response(opened.stream, {
+	headers: {
+		'content-type': opened.contentType ?? 'application/octet-stream',
+		'content-length': String(opened.contentLength),
+		...(opened.etag ? { etag: opened.etag } : {}),
+	},
+});
+```
+
+`OpenedObject` is `{ stream, size, contentLength, contentType, etag,
+lastModified, contentRange }`: `size` is the whole object's size, and
+`contentLength` the bytes `stream` carries (the same, without a range).
+`etag` is lower case, like `stat`'s.
+
+### A range
+
+```ts
+await store.open('big', { range: { start: 100, end: 200 } }); // bytes [100, 200)
+await store.open('big', { range: { start: 100 } }); // from 100 to the end
+await store.open('big', { range: { suffix: 500 } }); // the last 500 bytes
+```
+
+`end` is **exclusive**, like `slice` and `Blob.slice`: translate an HTTP
+`Range: bytes=100-199` to `{ start: 100, end: 200 }`. An `end` past the object
+is cut at its end, as HTTP does, and a `suffix` longer than the object is the
+whole object. Whatever was asked, the answer has 206 semantics:
+`contentRange` is `bytes 100-199/<size>`, and `contentLength` is 100. A service
+that ignores `Range` and sends the whole object is cut here, so this holds on
+any S3 API. Without a range, `contentRange` is `undefined`.
+
+A range that starts at or past the end of the object (any range of an empty
+one) throws an `S3Error` with code `RANGE_NOT_SATISFIABLE`, and `error.size`
+is the object's size, for a 416 with `Content-Range: bytes */<size>`:
+
+```ts
+try {
+	opened = await store.open('big', { range: { start: 9_999_999 } });
+} catch (error) {
+	if (error instanceof S3Error && error.code === 'RANGE_NOT_SATISFIABLE') {
+		return new Response(null, {
+			status: 416,
+			headers: { 'content-range': `bytes */${error.size}` },
+		});
+	}
+	throw error;
+}
+```
+
+A range that is not whole numbers (`end <= start`, a negative, a `suffix` of
+0) is a `WRONG_OPTION` before anything is sent. A missing object is
+`undefined`, with or without a range.
+
+### The deadline stops at the headers
+
+`timeoutMs` (or the bucket's) covers the request **up to the response
+headers**: a service that never answers rejects with `TIMEOUT`
+(`open on "reports": no answer in 5000ms`). Once they arrive the timer is
+gone and the body streams with none, so a slow client is never cut off.
+Cancelling the stream (`opened.stream.cancel()`, or a `Response` whose client
+went away) aborts the request. Read the stream to its end or cancel it: an
+unread body keeps its connection open.
+
 ## `undefined` means "no such object", and nothing else
 
 ```ts
 await store.bytes('nobody'); // undefined
 await store.slice('nobody', { start: 0, end: 10 }); // undefined
+await store.open('nobody'); // undefined
 await store.text('nobody');  // undefined
 await store.stat('nobody');  // undefined
 await store.exists('nobody'); // false

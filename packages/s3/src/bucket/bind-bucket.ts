@@ -2,6 +2,7 @@ import { S3Client, type S3File, type S3Options, type S3Stats } from 'bun';
 import { bucketContext, keyOf, parseKeyOf } from './context';
 import { isWholeMs } from './operations/deadline';
 import { listObjects } from './operations/list';
+import { openObject } from './operations/open';
 import {
 	type PresignGetOptions,
 	type PresignOptions,
@@ -27,6 +28,8 @@ import type {
 	ByteRange,
 	CallOptions,
 	ObjectPage,
+	OpenedObject,
+	OpenOptions,
 	PutBody,
 	PutOptions,
 } from './types';
@@ -114,6 +117,21 @@ export interface BoundBucket<P> {
 		range: ByteRange,
 		options?: CallOptions,
 	): Promise<ReadableStream<Uint8Array> | undefined>;
+	/**
+	 * The object as a **stream**, with what the service said about it, or
+	 * `undefined` when there is no such object. Nothing is buffered: the
+	 * first chunk arrives as the service sends it.
+	 *
+	 * `range` asks for one byte range (`{ start, end? }` with `end` exclusive,
+	 * or `{ suffix }`); the answer carries `contentRange` and a
+	 * `contentLength` of the range. A range that starts at or past the end is
+	 * a `RANGE_NOT_SATISFIABLE` (map it to 416; `error.size` is the size).
+	 *
+	 * The deadline (`timeoutMs`, or the bucket's) covers the time until the
+	 * response **headers** only: the body then streams with none, so a slow
+	 * reader is never cut off. Cancelling `stream` aborts the request.
+	 */
+	open(params: P, options?: OpenOptions): Promise<OpenedObject | undefined>;
 	/** The body as text, or `undefined` when there is no such object. */
 	text(params: P, options?: CallOptions): Promise<string | undefined>;
 	exists(params: P, options?: CallOptions): Promise<boolean>;
@@ -224,6 +242,7 @@ export function bindBucket<P>(
 		bytes: (params, callOptions) => readBytes(context, params, callOptions),
 		slice: (params, range, callOptions) =>
 			sliceObject(context, params, range, callOptions),
+		open: (params, openOptions) => openObject(context, params, openOptions),
 		text: (params, callOptions) => readText(context, params, callOptions),
 		exists: (params, callOptions) => objectExists(context, params, callOptions),
 		stat: (params, callOptions) => statObject(context, params, callOptions),

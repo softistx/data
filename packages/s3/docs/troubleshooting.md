@@ -1,7 +1,7 @@
 # Troubleshooting
 
 This package's error class for refusals is `S3Error`, with a `code` of
-`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION` or `TIMEOUT`, and
+`WRONG_TYPE`, `TOO_LARGE`, `UNMEASURABLE`, `WRONG_OPTION`, `RANGE_NOT_SATISFIABLE` or `TIMEOUT`, and
 the object `key` it was about — never the body. Every one of them but
 `TIMEOUT` is raised **before** anything is sent, so a refused write stored
 nothing; `TIMEOUT` is raised after, when a deadline passes. It throws two other
@@ -80,6 +80,7 @@ named `"TypeError"`.) The Bun messages were measured on Bun 1.4.2.
   - [`Your proposed upload is smaller than the minimum allowed object size.`](#your-proposed-upload-is-smaller-than-the-minimum-allowed-object-size)
   - [`Invalid according to Policy: Policy Condition failed`](#invalid-according-to-policy-policy-condition-failed)
   - [`Invalid according to Policy: Policy expired`](#invalid-according-to-policy-policy-expired)
+  - [`open on "media": the range starts at or past the end of the object (100 bytes)`](#open-on-media-the-range-starts-at-or-past-the-end-of-the-object-100-bytes)
   - [A presigned upload stored a body the bucket would have refused](#a-presigned-upload-stored-a-body-the-bucket-would-have-refused)
   - [A listing came back short with a cursor still set](#a-listing-came-back-short-with-a-cursor-still-set)
 
@@ -697,7 +698,7 @@ the entry above.
 
 **When:** a call with a `timeoutMs` — its own or the bucket's — got no answer
 in time. The message starts with the call: `put`, `stat`, `exists`, `bytes`, `slice`,
-`text`, `delete` or `list` (`put on "avatars": no answer in 5000ms`).
+`open`, `text`, `delete` or `list` (`put on "avatars": no answer in 5000ms`).
 `code: 'TIMEOUT'`; the message names the call and the bucket, and the `key` is
 on the error (empty for a `list`, which is about no one key).
 **Why:** the service is down, unreachable, or accepts the connection and never
@@ -706,6 +707,8 @@ may have happened, and a `put` may have stored the object, all the same. A
 `put` is also cut when the bucket's default, sized for reads, is shorter than
 the upload: the deadline covers the whole body, and a stream is first read into
 memory inside it.
+On `open` the deadline covers the time to the response headers only: a body
+that then streams slowly is never cut by it.
 **Fix:** retry if the call is safe to repeat, or raise the deadline — a large
 `put` wants its own, `store.put(params, body, { type, timeoutMs: 120_000 })`. Without a
 `timeoutMs`, Bun waits 360 s and fails with its own error, named `S3Error`
@@ -713,6 +716,25 @@ too, with `code: 'Timeout'` — test `error instanceof S3Error`, then `code`.
 
 ```ts
 if (error instanceof S3Error && error.code === 'TIMEOUT') retryLater();
+```
+
+### `open on "media": the range starts at or past the end of the object (100 bytes)`
+
+**When:** `open(params, { range })` with a `start` at or past the end of the
+object, or any range of an empty object. `code: 'RANGE_NOT_SATISFIABLE'`; the
+service answered 416, and `error.size` is the object's size in bytes. Nothing
+is read.
+**Why:** there is no byte to serve in that range. A `start` inside the object
+with an `end` past it is not this error: the range is cut at the object.
+**Fix:** answer 416 with the size, or ask for a range inside the object.
+
+```ts
+if (error instanceof S3Error && error.code === 'RANGE_NOT_SATISFIABLE') {
+	return new Response(null, {
+		status: 416,
+		headers: { 'content-range': `bytes */${error.size}` },
+	});
+}
 ```
 
 ## The service

@@ -5,7 +5,10 @@ shipped in is the only number on this page.
 
 ## Now
 
-_Nothing queued._
+- **Streamed read** — `open(params, { range?, timeoutMs })` hands back the
+  body as a stream with its size, type, ETag, modification date and
+  `Content-Range`, a deadline that covers the headers only, and a typed
+  refusal for an unsatisfiable range. Streamed writes follow separately.
 
 ## Next
 

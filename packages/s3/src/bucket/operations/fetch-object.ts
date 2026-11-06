@@ -5,7 +5,7 @@ import type { PutOptions } from '../types';
 type Verb = 'HEAD' | 'GET' | 'DELETE' | 'PUT';
 
 /** What Bun names a failed connection, by what `fetch` calls it. */
-const BUN_CODES: Record<string, string> = {
+export const BUN_CODES: Record<string, string> = {
 	ECONNREFUSED: 'ConnectionRefused',
 	ConnectionRefused: 'ConnectionRefused',
 	ECONNRESET: 'ConnectionClosed',
@@ -40,7 +40,7 @@ type Request = {
 	headers?: Record<string, string>;
 };
 
-type Exchange = {
+export type Exchange = {
 	status: number;
 	ok: boolean;
 	headers: Headers;
@@ -97,7 +97,7 @@ async function send<P>(
 }
 
 /** What Bun throws for a failed request: an `Error` named `S3Error`. */
-function failure(response: Exchange, key: string): Error {
+export function failure(response: Exchange, key: string): Error {
 	// A HEAD has no body (read as empty): Bun itself says only that it was
 	// unexpected.
 	const body = new TextDecoder().decode(response.body);

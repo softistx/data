@@ -115,3 +115,31 @@ export interface ByteRange {
 	start: number;
 	end: number;
 }
+
+/**
+ * One byte range for `open`: `{ start, end }` is bytes `[start, end)` (`end`
+ * exclusive, like `slice`), `{ start }` runs to the end of the object, and
+ * `{ suffix }` is the last `suffix` bytes.
+ */
+export type OpenRange =
+	| { start: number; end?: number | undefined }
+	| { suffix: number };
+
+export type OpenOptions = CallOptions & {
+	range?: OpenRange | undefined;
+};
+
+/** What `open` hands back once the service has answered with its headers. */
+export interface OpenedObject {
+	/** The body, streamed. Cancelling it aborts the request. */
+	stream: ReadableStream<Uint8Array>;
+	/** The whole object's size in bytes, even when a range was asked. */
+	size: number;
+	/** The bytes this stream carries: `size`, or the range's length. */
+	contentLength: number;
+	contentType: string | undefined;
+	etag: string | undefined;
+	lastModified: Date | undefined;
+	/** `bytes 0-9/100` when a range was asked, else `undefined`. */
+	contentRange: string | undefined;
+}

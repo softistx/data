@@ -29,7 +29,13 @@ export type S3ErrorCode =
 	 * in time, and its request was aborted. The one code raised **after**
 	 * something was sent: the service may still have acted on it.
 	 */
-	| 'TIMEOUT';
+	| 'TIMEOUT'
+	/**
+	 * `open` was given a byte range that starts at or past the end of the
+	 * object (or any range of an empty one): the service answers 416. The
+	 * error's `size` is the object's size in bytes when the service said it.
+	 */
+	| 'RANGE_NOT_SATISFIABLE';
 
 /**
  * This package's error class for refusals, and every one of them is thrown
@@ -43,9 +49,12 @@ export class S3Error extends Error {
 	readonly code: S3ErrorCode;
 	/** The object key it was about — the bucket and the key, never the body. */
 	readonly key: string;
+	/** On `RANGE_NOT_SATISFIABLE`: the object's size in bytes, when known. */
+	readonly size: number | undefined;
 
-	constructor(code: S3ErrorCode, key: string, message: string) {
+	constructor(code: S3ErrorCode, key: string, message: string, size?: number) {
 		super(message);
+		this.size = size;
 		this.name = 'S3Error';
 		this.code = code;
 		this.key = key;
