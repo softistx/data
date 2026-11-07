@@ -29,6 +29,7 @@ application can handle.
   - [`connectRedis: this URI is already connected with other options. Pass the same options everywhere, or close the first connection.`](#connectredis-this-uri-is-already-connected-with-other-options-pass-the-same-options-everywhere-or-close-the-first-connection)
   - [`connectRedis: every client was closed while this one was connecting.`](#connectredis-every-client-was-closed-while-this-one-was-connecting)
   - [A connect to a port nothing listens on takes about 31 seconds](#a-connect-to-a-port-nothing-listens-on-takes-about-31-seconds)
+  - [`RedisError` on every call after a reboot, until the process restarts](#rediserror-on-every-call-after-a-reboot-until-the-process-restarts)
   - [`ping: no answer in 2000ms`](#ping-no-answer-in-2000ms)
 - **Runtime**
   - [``The lock "jobs:nightly" is held by somebody else, and this call did not wait for it — pass `wait` ``](#the-lock-jobsnightly-is-held-by-somebody-else-and-this-call-did-not-wait-for-it--pass-wait-)
@@ -487,6 +488,29 @@ after roughly 31 seconds.
 await connectRedis(url, { autoReconnect: false }); // fails fast, for a health check
 ```
 
+### `RedisError` on every call after a reboot, until the process restarts
+
+**When:** the application started before Redis (a host reboot starts every
+container at once and ignores `depends_on`), with an unconnected client handed
+to `openRedis` and `client.connect()` called in the background. Every queue
+worker and rate-limit call then fails with `RedisError` (Bun's "Connection has
+failed") even though Redis is up.
+**Why:** Bun's client retries only `maxRetries` times (about 30 to 40 s with the defaults) and then stays closed for good (`ERR_REDIS_CONNECTION_CLOSED`); a Redis
+that comes up later is never reached.
+**Fix:** drop your own `client.connect()` and let `openRedis` connect in the
+background, retrying with a capped backoff after Bun's retries run out, for as
+long as it takes (since 0.15.0):
+
+```ts
+const client = new RedisClient(url, { enableOfflineQueue: false });
+const redis = await openRedis(
+	defineRedis({ client, limits, queues, background: { onDown: log } }),
+);
+```
+
+A client used without `openRedis` takes `connectInBackground(client, { onDown })`.
+Calls still fail at once while Redis is down; they work again with no restart.
+
 ### Nothing listens on the Redis a development run points at
 
 **When:** no Redis is configured (a development run, a spec), and a channel's
@@ -504,6 +528,18 @@ import * as channels from './channels';
 const local = localChannels({ channels });
 // use local.channels.<name>.publish / stream(key); local.close() on shutdown
 ```
+
+### `has background beside a uri`
+
+**When:** an instance has both `uri` and `background`.
+**Why:** a `uri` is awaited until Redis answers, so there is nothing to retry in the background.
+**Fix:** pass an unconnected `client` with `background`, or drop the option.
+
+### `connectInBackground: backoff.initialMs is not a pause`
+
+**When:** `backoff.initialMs` or `backoff.maxMs` is 0, negative, a fraction or `NaN`.
+**Why:** a pause of 0 would retry in a tight loop while Redis is down.
+**Fix:** use whole milliseconds, at least 1 (`maxMs` below `initialMs` is raised to `initialMs`).
 
 ### `ping: no answer in 2000ms`
 

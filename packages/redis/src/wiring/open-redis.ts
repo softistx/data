@@ -1,3 +1,4 @@
+import { connectInBackground } from '../connection/background';
 import { connectRedis, type RedisConnection } from '../connection/connect';
 import { openLife } from '../queue/binding/life';
 import { checkInstance } from './config/checks';
@@ -40,6 +41,12 @@ async function open(
 			`openRedis: instance "${name}" has neither uri nor client.`,
 		);
 	}
+	// A client handed in and not connected: the connect is ours, retried until
+	// Redis answers. Bun's own reconnect only covers a connection once made.
+	const background =
+		connection === undefined && !client.connected
+			? connectInBackground(client, instance.background)
+			: undefined;
 	return {
 		name,
 		client,
@@ -50,6 +57,7 @@ async function open(
 		idempotency: wiredOf<AnyIdempotency>(instance.idempotency, isIdempotency),
 		queues: wiredOf<AnyQueue>(instance.queues, isQueue),
 		connection,
+		background,
 	};
 }
 
@@ -91,7 +99,10 @@ export async function openRedis<C>(config: RedisConfig<C>): Promise<Redis<C>> {
 			instances.push(await open(name, instance));
 		}
 	} catch (error) {
-		for (const opened of instances) await opened.connection?.close();
+		for (const opened of instances) {
+			opened.background?.stop();
+			await opened.connection?.close();
+		}
 		throw error;
 	}
 	const ctx: WiringContext = {

@@ -42,6 +42,12 @@ export function checkInstance(
 				'with its own; pass a uri, or drop the options.',
 		);
 	}
+	if (instance.uri !== undefined && instance.background !== undefined) {
+		throw new TypeError(
+			`${where} has background beside a uri. A uri is awaited until Redis ` +
+				'answers; pass a client that is not connected yet, or drop the option.',
+		);
+	}
 	if (instance.prefix !== undefined && instance.prefix.trim() === '') {
 		throw new TypeError(
 			`${where} has an empty prefix. Leave it out, or give it a name.`,
