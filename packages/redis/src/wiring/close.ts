@@ -25,6 +25,7 @@ export async function closeAll(
 			await subscription.close();
 		}
 		for (const instance of ctx.instances) {
+			instance.background?.stop();
 			await instance.connection?.close();
 		}
 	}

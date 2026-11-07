@@ -411,8 +411,10 @@ A complete example, with a producer, a worker, groups per tenant and a nightly s
 
 - **No `multi`/`exec`.** Bun's client has none, and nothing here needs one:
   the lock is `SET NX PX`, one command, and its release is one script.
-- **It does not retry for you.** Bun's client reconnects; a command that fails
-  fails, and the error is Redis's own.
+- **It does not retry a command for you.** Bun's client reconnects a connection
+  that was once made, and a command that fails fails, with Redis's own error.
+  The first connection is another matter: see
+  [Starting while Redis is down](#starting-while-redis-is-down).
 - **Pub/sub is not a queue.** It is fire-and-forget — see Traps; for a message that must not be lost, use the [queue](#queue).
 - **It listens to no signal.** Closing on shutdown is yours, with `close()` or
   `closeRedis()`.
@@ -511,6 +513,55 @@ instances, and `{ on: 'nowhere' }` on `lock`; a cache read off an instance that
 wires only channels; a limit or an idempotency that is not wired, including a cache
 read from `redis.limits`; an option the configuration does not have.
 
+### Starting while Redis is down
+
+Hand `openRedis` an unconnected client and it connects in the background,
+retrying with a growing pause (200 ms doubling to 5 s) until Redis answers. The
+application starts at once; a call fails at once (`enableOfflineQueue: false`)
+until Redis is up, then works, and the queue workers and rate limits recover
+with no restart. Bun alone does not: once its `maxRetries` (about 30 to 40 s with the defaults) are spent, the
+client stays closed, and every command throws until the process restarts
+(measured on Bun 1.4.4, with `maxRetries` spent: seen after a host reboot, where
+every container starts at once).
+
+```ts
+import { defineRedis, openRedis } from '@softistx/redis';
+import { RedisClient } from 'bun';
+import * as limits from './limits';
+import * as queues from './queues';
+
+const client = new RedisClient(process.env.REDIS_URL!, {
+	enableOfflineQueue: false,
+	connectionTimeout: 1_000,
+});
+export const redis = await openRedis(
+	defineRedis({
+		client,
+		limits,
+		queues,
+		background: {
+			onDown: (error) => console.warn('redis unavailable', error), // once
+			onUp: () => console.info('redis is back'),                   // once
+		},
+	}),
+);
+// on shutdown: stops the retries, the queues and the wiring; closing the client is yours
+await redis.close();
+client.close();
+```
+
+No `client.connect()` call is needed, and one that stays is harmless. `onDown`
+fires once, at the first failed attempt, and `onUp` once, when Redis answers
+after it (neither if Redis was up at once). `background.backoff` is
+`{ initialMs, maxMs }`. A client that is already connected is left alone, and
+`background` is refused beside a `uri`, which waits for Redis. Without
+`openRedis`, `connectInBackground(client, options)` does the same and returns
+`{ connected, stop() }`; `backoff` values must be whole milliseconds, at least 1. Bun's own reconnect gives up after `maxRetries` (about 30 to 40 s
+with the defaults); the package's retry takes over from there, so a Redis that
+comes up minutes late is still reached at start-up. Raise `maxRetries` on the client too if
+you also want Bun to keep reconnecting a dropped connection for longer. The
+retries cover the first connection only.
+
 ### Connection
 
 ```ts
@@ -537,6 +588,7 @@ process, or of a test file.
 | Type | |
 | --- | --- |
 | `RedisConnection` | what `connectRedis` gives back; also `AsyncDisposable` |
+| `BackgroundConnectOptions`, `BackgroundConnection` | the options of `connectInBackground` and of an instance's `background`, and what it returns |
 | `PingResult` | `{ ok: true, latencyMs: number } \| { ok: false, error: unknown }` |
 
 ### Cache

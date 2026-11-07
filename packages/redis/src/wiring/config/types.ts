@@ -2,6 +2,7 @@ import type { RedisClient, RedisOptions } from 'bun';
 import type { z } from 'zod';
 import type { CacheDefinition } from '../../cache/types';
 import type { ChannelDefinition } from '../../channel/define-channel';
+import type { BackgroundConnectOptions } from '../../connection/background';
 import type { IdempotencyDefinition } from '../../idempotency/types';
 import type { RateLimitDefinition } from '../../rate-limit/types';
 import type { AnyQueue } from '../types';
@@ -72,6 +73,13 @@ export interface InstanceConfig<Ca, Ch, Li = object, Id = object, Qu = object> {
 	client?: RedisClient;
 	/** Passed to the driver with `uri`. Refused with `client`, which has its own. */
 	clientOptions?: RedisOptions;
+	/**
+	 * With a `client` that is not connected yet, `openRedis` connects it in the
+	 * background and retries with a backoff until Redis answers, so the
+	 * application starts while Redis is down. These report the transitions,
+	 * once each, and tune the backoff. Refused with `uri`, which waits for Redis.
+	 */
+	background?: BackgroundConnectOptions;
 	/**
 	 * Put in front of every key this Redis writes: cache keys, channel names,
 	 * lock keys, rate-limit keys and idempotency keys alike.
@@ -166,6 +174,7 @@ type CheckedInstance<C> = NoExtraKeys<
 	| 'uri'
 	| 'client'
 	| 'clientOptions'
+	| 'background'
 	| 'prefix'
 	| 'caches'
 	| 'channels'

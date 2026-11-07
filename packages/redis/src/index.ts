@@ -13,6 +13,11 @@ export type { LocalChannels } from './channel/local';
 export { localChannels } from './channel/local';
 export type { SubscribeOptions, Subscription } from './channel/pubsub';
 export { publish, subscribe } from './channel/pubsub';
+export type {
+	BackgroundConnection,
+	BackgroundConnectOptions,
+} from './connection/background';
+export { connectInBackground } from './connection/background';
 export type { PingResult, RedisConnection } from './connection/connect';
 export { closeRedis, connectRedis } from './connection/connect';
 export type { GuardErrorCode } from './errors/guard-error';

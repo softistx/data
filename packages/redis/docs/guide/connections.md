@@ -239,3 +239,7 @@ This package's other codes — `LOCK_HELD`, `LOCK_LOST`, `INVALID` — belong to
 - [Locks](locks.md) — `withLock(redis.client, …)`.
 - [Pub/sub](channels.md) — `publish` and `subscribe`, which duplicates the
   client rather than holding this one.
+
+## Starting while Redis is down
+
+A client handed to `openRedis` without being connected is connected in the background, and retried with a backoff until Redis answers, past Bun's own `maxRetries`. See [Starting while Redis is down](../../README.md#starting-while-redis-is-down) for `background: { onDown, onUp, backoff }` and `connectInBackground`.

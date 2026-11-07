@@ -1,5 +1,6 @@
 import type { RedisClient } from 'bun';
 import type { Subscription } from '../channel/pubsub';
+import type { BackgroundConnection } from '../connection/background';
 import type { RedisConnection } from '../connection/connect';
 import type { QueueLife } from '../queue/binding/life';
 import type {
@@ -37,6 +38,8 @@ export interface InstanceContext {
 	 * gave a client: what it did not open is not its to close.
 	 */
 	readonly connection: RedisConnection | undefined;
+	/** The retries of a handed-in client that was not connected, ended on close. */
+	readonly background?: BackgroundConnection | undefined;
 }
 
 /**
