@@ -2,7 +2,12 @@ import { processImage } from '../process/process';
 import { createLimit } from './limit';
 import { type ImageSetOptions, resolveOptions } from './options';
 import { assertBunImage } from './runtime';
-import type { ImageSet } from './types';
+import type { ImageContentType, ImageSet } from './types';
+
+const CONTENT_TYPES = {
+	webp: 'image/webp',
+	png: 'image/png',
+} as const satisfies Record<ImageSet['format'], ImageContentType>;
 
 /**
  * An image set: what to make of an upload, defined once.
@@ -21,6 +26,8 @@ export function defineImageSet(options: ImageSetOptions = {}): ImageSet {
 	const limit = createLimit(resolved.concurrency);
 	return {
 		sizes: resolved.sizes,
+		format: resolved.format,
+		contentType: CONTENT_TYPES[resolved.format],
 		process: (input, processOptions = {}) =>
 			processImage(input, processOptions, resolved, limit),
 	};

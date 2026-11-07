@@ -1,7 +1,7 @@
 # @softistx/image
 
 Avatar and photo uploads on **Bun's own `Bun.Image`**: an upload is checked by
-its first bytes, cropped to a square, resized and re-encoded to WebP, with
+its first bytes, cropped to a square, resized and re-encoded to WebP (or PNG), with
 every piece of metadata stripped. Refusals are thrown before anything is
 stored, and `@softistx/image/s3` stores the result in a `@softistx/s3` bucket.
 
@@ -92,8 +92,9 @@ app.post('/avatar', async (c) => {
 
 The result is `{ source, variants }`: `source` is the upload's format
 (`'jpeg' | 'png' | 'webp' | 'heic'`) and its size after EXIF rotation, and
-`variants` holds one `image/webp` square per size, in the order of `sizes`, each
-with `size`, `width`, `height`, `contentType` and `bytes`.
+`variants` holds one square per size, in the order of `sizes`, each
+with `size`, `width`, `height`, `contentType` (`image/webp`, or `image/png` with
+`format: 'png'`) and `bytes`.
 
 Any other input type is a `TypeError`.
 
@@ -130,7 +131,8 @@ const { version } = await avatars.replace({ imageId }, await request.blob());
 const url = avatars.presignGet({ imageId }, 64, { expiresIn: 300 });
 ```
 
-Objects are never public. The bucket must accept `image/webp` and a `maxSize` of at
+Objects are never public. The bucket must accept the set's `contentType`
+(`image/webp` by default) and a `maxSize` of at
 least the largest variant, and must be bound **without a public default `acl`**
 (Bun would send it on every put). See [storing](docs/guide/storing.md) for why the key
 carries a fresh id, how to serve images, and what a failed put leaves behind.
@@ -146,7 +148,9 @@ set is defined.
 | `maxBytes` | `number` | 5 MiB | the upload's byte limit. Most 12 MP photos fit; a 48 MP phone JPEG is about 11 MB and is refused unless you raise it |
 | `maxPixels` | `number` | `25_000_000` | the most pixels (width x height) an upload may claim; covers 24 MP phone output. Raising it raises the worst-case memory (see [Traps](#traps)) |
 | `minSide` | `number` | the largest of `sizes` | the smallest side the upload, or its crop, may have, so nothing is enlarged |
-| `quality` | `number` | `80` | the WebP quality, 1 to 100 |
+| `format` | `'webp' \| 'png'` | `'webp'` | the variants' format; the set's `format` and `contentType` say it, for the key's extension and the bucket's `contentType` |
+| `lossless` | `boolean` | `false` | lossless WebP (WebP only: a PNG is always lossless) |
+| `quality` | `number` | `80` | the WebP quality, 1 to 100 (WebP only) |
 | `concurrency` | `number` | `2` | how many uploads decode at once, 1 to 64. Not a hard memory ceiling: Bun keeps each PNG it encodes until a later collection (see [Traps](#traps)) |
 
 ```ts
@@ -182,7 +186,23 @@ Orientation is applied for a JPEG only; a PNG or WebP orientation tag is ignored
 
 ## Output and metadata
 
-Every variant is a WebP square. The ICC profile, EXIF (GPS included), XMP and
+Every variant is a WebP square by default. `format: 'png'` makes PNG squares
+instead, each encoded once from the decoded upload (never through WebP), for a
+consumer that does not read WebP, such as a PDF renderer; `lossless: true` makes
+lossless WebP. `quality` and `lossless` are WebP's: either one beside
+`format: 'png'` is a `TypeError`.
+
+```ts
+import { defineImageSet } from '@softistx/image';
+
+const forPdf = defineImageSet({ sizes: [512], format: 'png' });
+const [logo] = (await forPdf.process(bytes)).variants;
+await Bun.write(`logo-512.${forPdf.format}`, logo.bytes); // image/png
+
+const exact = defineImageSet({ lossless: true }); // image/webp, lossless
+```
+
+The ICC profile, EXIF (GPS included), XMP and
 every other metadata are removed, so a photo's location never reaches a stored
 file.
 
@@ -211,7 +231,9 @@ touches nothing and holds no connection.
 | Member | |
 | --- | --- |
 | `sizes` | `readonly number[]`, the sides it produces, in the order of the variants |
-| `process(input, { crop }?)` | `Promise<ProcessedImage>`: checks, crops, resizes and re-encodes `input` to WebP, every metadata stripped |
+| `format` | `'webp' \| 'png'`, the variants' format, also the extension to put in a key |
+| `contentType` | `'image/webp' \| 'image/png'`, the variants' content type |
+| `process(input, { crop }?)` | `Promise<ProcessedImage>`: checks, crops, resizes and re-encodes `input` to the set's format, every metadata stripped |
 
 ```ts
 type ImageInput = Uint8Array | ArrayBuffer | Blob | ReadableStream<Uint8Array>;
@@ -226,7 +248,7 @@ type ImageVariant = {
 	size: number;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	contentType: 'image/webp' | 'image/png'; // the set's
 	bytes: Uint8Array;
 };
 ```
@@ -292,7 +314,7 @@ methods take the params without it.
 
 | `ImageStore<P>` | |
 | --- | --- |
-| `replace(params, input, { crop }?)` | `Promise<StoredImage>`: processes the upload, puts every size as `image/webp`, returns `{ version, variants }`. A refused upload writes nothing; a failed put deletes only the keys whose put succeeded |
+| `replace(params, input, { crop }?)` | `Promise<StoredImage>`: processes the upload, puts every size with the set's `contentType`, returns `{ version, variants }`. A refused upload writes nothing; a failed put deletes only the keys whose put succeeded |
 | `remove(params)` | `Promise<void>`: deletes every size; a missing object is fine |
 | `presignGet(params, size, options?)` | a signed URL for one size (`options` is `@softistx/s3`'s `PresignGetOptions`). A `size` outside the set is a `RangeError` |
 | `bytes(params, size)` | `Promise<Uint8Array \| undefined>` |
@@ -305,7 +327,7 @@ type StoredVariant = {
 	key: string;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	contentType: 'image/webp' | 'image/png'; // the set's
 	byteLength: number;
 };
 ```

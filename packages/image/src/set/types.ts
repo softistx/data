@@ -1,5 +1,9 @@
 import type { ImageInput } from '../input/read-input';
 import type { SniffedFormat } from '../input/sniff';
+import type { ImageFormat } from './options';
+
+/** A variant's content type, following the set's `format`. */
+export type ImageContentType = 'image/webp' | 'image/png';
 
 /**
  * A square to keep, in pixels of the **auto-oriented** image: the picture as
@@ -16,13 +20,14 @@ export type ProcessOptions = {
 	crop?: CropBox;
 };
 
-/** One output: a square WebP. */
+/** One output: a square WebP, or PNG with `format: 'png'`. */
 export type ImageVariant = {
 	/** The side asked for in `sizes`; `width` and `height` equal it. */
 	size: number;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	/** The set's `contentType`. */
+	contentType: ImageContentType;
 	bytes: Uint8Array;
 };
 
@@ -36,8 +41,12 @@ export type ProcessedImage = {
 export type ImageSet = {
 	/** The sides this set produces, in the order of `process`'s variants. */
 	readonly sizes: readonly number[];
+	/** The variants' format, also the extension to put in a key. */
+	readonly format: ImageFormat;
+	/** The variants' content type: `image/webp` or `image/png`. */
+	readonly contentType: ImageContentType;
 	/**
-	 * Checks, crops, resizes and re-encodes an upload to WebP, with every
+	 * Checks, crops, resizes and re-encodes an upload to the set's format, with every
 	 * metadata stripped. Refusals are `ImageError`; a `crop` that is not
 	 * whole numbers or does not fit the image is an `ImageError` (`INVALID_CROP`).
 	 */

@@ -1,6 +1,6 @@
 import type { PresignGetOptions } from '@softistx/s3';
 import type { ImageInput } from '../input/read-input';
-import type { ProcessOptions } from '../set/types';
+import type { ImageContentType, ProcessOptions } from '../set/types';
 
 /** One stored size. */
 export type StoredVariant = {
@@ -9,7 +9,8 @@ export type StoredVariant = {
 	key: string;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	/** The set's `contentType`. */
+	contentType: ImageContentType;
 	byteLength: number;
 };
 

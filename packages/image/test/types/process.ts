@@ -27,9 +27,29 @@ defineImageSet({ width: 64 });
 // @ts-expect-error `process` takes no option but `crop`
 set.process(new Uint8Array(), { quality: 10 });
 
+// @ts-expect-error the format is webp or png
+defineImageSet({ format: 'avif' });
+
+// @ts-expect-error lossless is WebP's: a PNG is always lossless
+defineImageSet({ format: 'png', lossless: true });
+
+// @ts-expect-error quality is WebP's
+defineImageSet({ format: 'png', quality: 90 });
+
+// @ts-expect-error lossless is a boolean
+defineImageSet({ lossless: 'yes' });
+
+// The variant's content type follows the format.
+const png = defineImageSet({ format: 'png' });
+const pngType: 'image/png' | 'image/webp' = png.contentType;
+void pngType;
+
 // What is accepted, so a refusal above is the cause and not a broken import.
 set.process(new Uint8Array(), { crop: { x: 0, y: 0, size: 1 } });
 set.process(new Blob([]));
+defineImageSet({ format: 'png', sizes: [64] });
+defineImageSet({ format: 'webp', lossless: true, quality: 100 });
+defineImageSet({ lossless: false });
 
 // The input type is exported, and a Uint8Array and a Blob are inputs.
 const inputs: ImageInput[] = [new Uint8Array(), new Blob([])];

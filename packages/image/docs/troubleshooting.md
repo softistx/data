@@ -35,6 +35,10 @@ Any other error is not this package's: it is rethrown untouched (see
   - [`<option> must be a whole number of <range>, got <value>`](#option-must-be-a-whole-number-of-range-got-value)
   - [`sizes must be a non-empty array of whole numbers`](#sizes-must-be-a-non-empty-array-of-whole-numbers)
   - [`sizes must be unique, got [<sizes>]`](#sizes-must-be-unique-got-sizes)
+  - [`format must be 'webp' or 'png', got <value>`](#format-must-be-webp-or-png-got-value)
+  - [`lossless must be a boolean, got <value>`](#lossless-must-be-a-boolean-got-value)
+  - [`lossless applies to WebP only: a PNG is always lossless`](#lossless-applies-to-webp-only-a-png-is-always-lossless)
+  - [`quality applies to WebP only: a PNG is always lossless`](#quality-applies-to-webp-only-a-png-is-always-lossless)
 - **Crops (`INVALID_CROP`)**
   - [`a crop is { x, y, size }, three whole numbers of 0 or more`](#a-crop-is--x-y-size--three-whole-numbers-of-0-or-more)
   - [`a <size>px crop at (<x>, <y>) does not fit the <w>x<h> image`](#a-sizepx-crop-at-x-y-does-not-fit-the-wxh-image)
@@ -386,6 +390,56 @@ defineImageSet({ sizes: [256, 64] });
 defineImageSet({ sizes: [256, 64] });
 ```
 
+### `format must be 'webp' or 'png', got <value>`
+
+`TypeError`, thrown by `defineImageSet`.
+
+**When:** `format` is anything else: `'avif'`, `'jpeg'`, or `'PNG'` in capitals.
+**Why:** the variants are WebP or PNG only, and the value is compared exactly.
+**Fix:**
+
+```ts
+defineImageSet({ format: 'png' });
+```
+
+### `lossless must be a boolean, got <value>`
+
+`TypeError`, thrown by `defineImageSet`.
+
+**When:** `lossless` is a string or a number, for example read from an
+environment variable as `'true'`.
+**Why:** a truthy check would make `'false'` lossless.
+**Fix:**
+
+```ts
+defineImageSet({ lossless: process.env.LOSSLESS === 'true' });
+```
+
+### `lossless applies to WebP only: a PNG is always lossless`
+
+`TypeError`, thrown by `defineImageSet`.
+
+**When:** `lossless` is given (`true` or `false`) beside `format: 'png'`.
+**Why:** a PNG has no lossy mode, so the option would be ignored silently.
+**Fix:** drop `lossless`, or drop `format` for a lossless WebP:
+
+```ts
+defineImageSet({ format: 'png' }); // PNG
+defineImageSet({ lossless: true }); // lossless WebP
+```
+
+### `quality applies to WebP only: a PNG is always lossless`
+
+`TypeError`, thrown by `defineImageSet`.
+
+**When:** `quality` is given beside `format: 'png'`.
+**Why:** a PNG has no quality setting, so the option would be ignored silently.
+**Fix:** drop `quality`:
+
+```ts
+defineImageSet({ format: 'png', sizes: [512] });
+```
+
 ## Crops
 
 ### `a crop is { x, y, size }, three whole numbers of 0 or more`
@@ -500,7 +554,8 @@ Refusals of the upload (`TOO_LARGE`, `UNSUPPORTED_TYPE`, ...) happen in
 
 **When:** a put to the bucket fails inside `replace`: a bad credential, a
 network error, a missing bucket, a refused write (a bucket that does not accept
-`image/webp`, or whose `maxSize` is under the largest variant) — or, since
+the set's `contentType` — `image/webp`, or `image/png` for a `format: 'png'`
+set — or whose `maxSize` is under the largest variant) — or, since
 `@softistx/s3` 0.6.0, a `TIMEOUT`: the bucket's `timeoutMs` bounds each variant's
 put, so a default sized for reads can cut an upload (`replace` takes no
 per-call timeout).

@@ -1,7 +1,33 @@
 import { isWhole } from './whole';
 
+/** The variants' format. */
+export type ImageFormat = 'webp' | 'png';
+
+/** The options a WebP set takes beside the common ones. */
+type WebpOutput = {
+	/** The variants' format. Default `'webp'`. */
+	format?: 'webp';
+	/** Lossless WebP. Default `false`, lossy at `quality`. */
+	lossless?: boolean;
+	/**
+	 * The WebP quality, 1 to 100. Default 80. With `lossless`, it trades
+	 * encoding time for size instead of losing detail.
+	 */
+	quality?: number;
+};
+
+/**
+ * A PNG set: each size encoded once to PNG from the decoded upload. `quality`
+ * and `lossless` are WebP's, so they are refused here.
+ */
+type PngOutput = {
+	format: 'png';
+	lossless?: never;
+	quality?: never;
+};
+
 /** What `defineImageSet` takes; every field has a default. */
-export type ImageSetOptions = {
+export type ImageSetOptions = (WebpOutput | PngOutput) & {
 	/**
 	 * The square sides to produce, in pixels: a non-empty list of unique whole
 	 * numbers from 1 to 4096. Default `[256, 64]`.
@@ -41,8 +67,6 @@ export type ImageSetOptions = {
 	 * largest of `sizes`, so no variant is ever enlarged.
 	 */
 	minSide?: number;
-	/** The WebP quality, 1 to 100. Default 80. */
-	quality?: number;
 	/**
 	 * How many `process` calls of this set decode at once, a whole number from
 	 * 1 to 64. Default 2. The others wait their turn, in order, after their
@@ -68,6 +92,8 @@ export type ResolvedOptions = {
 	readonly minSide: number;
 	readonly quality: number;
 	readonly concurrency: number;
+	readonly format: ImageFormat;
+	readonly lossless: boolean;
 };
 
 const DEFAULT_SIZES: readonly number[] = [256, 64];
@@ -99,9 +125,38 @@ function checkSizes(sizes: unknown): readonly number[] {
 	return Object.freeze([...sizes]);
 }
 
+function checkFormat(format: unknown): ImageFormat {
+	if (format !== 'webp' && format !== 'png') {
+		throw new TypeError(
+			`format must be 'webp' or 'png', got ${String(format)}`,
+		);
+	}
+	return format;
+}
+
+function checkLossless(lossless: unknown): boolean {
+	if (typeof lossless !== 'boolean') {
+		throw new TypeError(`lossless must be a boolean, got ${String(lossless)}`);
+	}
+	return lossless;
+}
+
+/** `quality` and `lossless` are WebP's: given beside `format: 'png'`, a `TypeError`. */
+function checkPngOptions(options: Record<string, unknown>): void {
+	for (const name of ['lossless', 'quality']) {
+		if (options[name] !== undefined) {
+			throw new TypeError(
+				`${name} applies to WebP only: a PNG is always lossless`,
+			);
+		}
+	}
+}
+
 /** The options with their defaults, or a `TypeError` naming the bad one. */
 export function resolveOptions(options: ImageSetOptions = {}): ResolvedOptions {
 	const sizes = checkSizes(options.sizes ?? DEFAULT_SIZES);
+	const format = checkFormat(options.format ?? 'webp');
+	if (format === 'png') checkPngOptions(options);
 	return Object.freeze({
 		sizes,
 		maxBytes: whole('maxBytes', options.maxBytes ?? DEFAULT_MAX_BYTES, 1),
@@ -114,5 +169,7 @@ export function resolveOptions(options: ImageSetOptions = {}): ResolvedOptions {
 			1,
 			MAX_CONCURRENCY,
 		),
+		format,
+		lossless: checkLossless(options.lossless ?? false),
 	});
 }

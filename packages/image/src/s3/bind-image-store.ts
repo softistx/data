@@ -51,7 +51,7 @@ export function bindImageStore<P extends { size: number }>(
 			const results = await Promise.allSettled(
 				variants.map((v) =>
 					bucket.put(at('replace', params, v.size), v.bytes, {
-						type: 'image/webp',
+						type: v.contentType,
 					}),
 				),
 			);

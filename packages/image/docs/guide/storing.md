@@ -61,14 +61,14 @@ type StoredVariant = {
 	key: string;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	contentType: 'image/webp' | 'image/png'; // the set's
 	byteLength: number;
 };
 ```
 
 | Method | Does |
 | --- | --- |
-| `replace(params, input, { crop })` | processes the upload, then puts every size as `image/webp`; returns `{ version, variants }` |
+| `replace(params, input, { crop })` | processes the upload, then puts every size with the set's `contentType` (`image/webp` by default); returns `{ version, variants }` |
 | `remove(params)` | deletes every size; a missing object is not an error |
 | `presignGet(params, size, options)` | a signed URL for one size |
 | `bytes(params, size)` | the bytes of one size, `undefined` when missing |
@@ -81,9 +81,37 @@ so a caller can list them.
 A refused upload (an `ImageError`, a bad crop included) comes out
 **before anything is written**. S3 errors are rethrown unchanged.
 
+## PNG variants
+
+A `format: 'png'` set stores `image/png` objects. The key is the caller's, so
+put the set's `format` in it as the extension:
+
+```ts
+import { defineImageSet } from '@softistx/image';
+import { bindImageStore } from '@softistx/image/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
+
+const logoSet = defineImageSet({ sizes: [512], format: 'png' });
+const logoBucket = defineBucket({
+	bucket: 'logos',
+	contentType: logoSet.contentType, // 'image/png'
+	key: (p: { imageId: string; size: number }) =>
+		`logos/${p.imageId}/${p.size}.${logoSet.format}`, // .png
+});
+const logos = bindImageStore(
+	logoSet,
+	bindBucket(logoBucket, {
+		endpoint: 'https://s3.example.com', // your own, from the environment
+		accessKeyId: 'access-key',
+		secretAccessKey: 'secret-key',
+	}),
+);
+```
+
 ## What the bucket must accept
 
-`replace` puts `image/webp`, so the bucket's `contentType` (if the definition
+`replace` puts the set's `contentType` (`image/webp`, or `image/png` for a
+`format: 'png'` set), so the bucket's `contentType` (if the definition
 names one) must include it, and its `maxSize` must be at least the largest
 variant. Otherwise every put is refused before it is sent and `replace` throws
 that refusal; nothing is deleted, since nothing was written.
