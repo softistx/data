@@ -1,5 +1,5 @@
 // What `process` and `defineImageSet` refuse. Checked by `tsc --noEmit`, never run.
-import type { ImageInput, ImageSet } from '../../src';
+import type { ImageInput, ImageSet, ImageSetOptions } from '../../src';
 import { ImageError } from '../../src';
 import { defineImageSet } from '../../src/set/define-image-set';
 
@@ -46,6 +46,12 @@ const w: 'image/webp' = defineImageSet().contentType;
 const lossy: 'image/webp' = defineImageSet({ lossless: true }).contentType;
 // @ts-expect-error a png set's content type is not webp
 const notWebp: 'image/webp' = png.contentType;
+// @ts-expect-error a png set names its format
+defineImageSet<'png'>();
+// Options typed only as `ImageSetOptions` give a set of either format.
+const loose: ImageSetOptions = { format: 'png' };
+const either: ImageSet = defineImageSet(loose);
+void either;
 // A set of either format is an `ImageSet`.
 const any: ImageSet[] = [png, defineImageSet()];
 async function variantTypes() {

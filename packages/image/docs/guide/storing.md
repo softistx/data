@@ -38,7 +38,7 @@ and use it: two sizes under one key would overwrite each other. The store's
 params are the bucket's **minus `size`**; it adds the size itself.
 
 ```ts
-bindImageStore<P extends { size: number }, F extends ImageFormat>(
+bindImageStore<P extends { size: number }, F extends ImageFormat = ImageFormat>(
 	set: ImageSet<F>, // F, the set's format, carries to the stored content type
 	bucket: BoundBucket<P>,
 ): ImageStore<Omit<P, 'size'>, F>;

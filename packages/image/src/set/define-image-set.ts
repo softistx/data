@@ -7,7 +7,7 @@ import {
 	resolveOptions,
 } from './options';
 import { assertBunImage } from './runtime';
-import type { ImageSet, ProcessedImage } from './types';
+import type { ImageSet } from './types';
 
 /**
  * An image set: what to make of an upload, defined once.
@@ -23,22 +23,27 @@ import type { ImageSet, ProcessedImage } from './types';
  * Throws a `TypeError` on a Bun older than 1.4.1, where `Bun.Image` is missing.
  * Invalid options throw a `TypeError` here, naming the option.
  */
-export function defineImageSet<F extends ImageFormat = 'webp'>(
-	options: ImageSetOptions & { format?: F } = {},
-): ImageSet<F> {
+export function defineImageSet(
+	options?: ImageSetOptions & { format?: 'webp' },
+): ImageSet<'webp'>;
+export function defineImageSet<F extends ImageFormat>(
+	options: ImageSetOptions & { format: F },
+): ImageSet<F>;
+/** Options whose format is only known as `ImageFormat`: a set of either. */
+export function defineImageSet(options?: ImageSetOptions): ImageSet;
+export function defineImageSet(options: ImageSetOptions = {}): ImageSet {
 	assertBunImage(typeof Bun === 'undefined' ? undefined : Bun);
 	const resolved = resolveOptions(options);
 	const limit = createLimit(resolved.concurrency);
-	// `resolveOptions` checked the format at runtime, and it is `F` (or
-	// `'webp'` when absent, `F`'s default): the casts only restate that.
-	const format = resolved.format as F;
+	// The overloads tie the set's type to `options.format`, which
+	// `resolveOptions` checked: no type argument can name another format,
+	// since only the overload that takes `F` from a given `format` is generic.
+	const format = resolved.format;
 	return {
 		sizes: resolved.sizes,
 		format,
 		contentType: contentTypeOf(format),
 		process: (input, processOptions = {}) =>
-			processImage(input, processOptions, resolved, limit) as Promise<
-				ProcessedImage<F>
-			>,
+			processImage(input, processOptions, resolved, limit),
 	};
 }
