@@ -95,3 +95,14 @@ const noImageId = bindImageStore(
 
 // @ts-expect-error the store's params have no `imageId`
 uploadImage(noImageId, { ownerId: 'u' }, request);
+
+// The stored content type follows the set's format.
+const pngStore = bindImageStore(defineImageSet({ format: 'png' }), sized);
+async function storedTypes() {
+	const stored = await pngStore.replace({ imageId: 'a' }, new Uint8Array());
+	const type: 'image/png' | undefined = stored.variants[0]?.contentType;
+	const uploaded = await uploadImage(pngStore, {}, new Request('http://x'));
+	const again: 'image/png' | undefined = uploaded.variants[0]?.contentType;
+	void [type, again];
+}
+void storedTypes;

@@ -1,5 +1,6 @@
 import { cropFromQuery } from '../crop/from-query';
 import { ImageError } from '../errors/image-error';
+import type { ImageFormat } from '../set/options';
 import type { ImageStore, StoredImage } from './types';
 
 /**
@@ -17,11 +18,14 @@ import type { ImageStore, StoredImage } from './types';
  * `owner` is the store's params without `imageId`; the id is
  * `crypto.randomUUID()` and is returned, to be saved beside `version`.
  */
-export async function uploadImage<P extends { imageId: string }>(
-	store: Pick<ImageStore<P>, 'replace'>,
+export async function uploadImage<
+	P extends { imageId: string },
+	F extends ImageFormat = ImageFormat,
+>(
+	store: Pick<ImageStore<P, F>, 'replace'>,
 	owner: Omit<P, 'imageId'>,
 	request: Request,
-): Promise<{ id: string } & StoredImage> {
+): Promise<{ id: string } & StoredImage<F>> {
 	const type = request.headers.get('content-type') ?? '';
 	if (!/^\s*image\//i.test(type)) {
 		throw new ImageError(

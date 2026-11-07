@@ -1,7 +1,7 @@
 # @softistx/image
 
 Avatar and photo uploads on **Bun's own `Bun.Image`**: an upload is checked by
-its first bytes, cropped to a square, resized and re-encoded to WebP, with
+its first bytes, cropped to a square, resized and re-encoded to WebP (or PNG), with
 every piece of metadata stripped. Refusals are thrown before anything is
 stored, and `@softistx/image/s3` stores the result in a `@softistx/s3` bucket.
 
@@ -45,8 +45,8 @@ bun add @softistx/s3   # optional: only for @softistx/image/s3
 
 | Subpath | Exports |
 | --- | --- |
-| `@softistx/image` | `defineImageSet`, `ImageError`, and the types `ImageSet`, `ImageSetOptions`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
-| `@softistx/image/s3` | `bindImageStore`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
+| `@softistx/image` | `defineImageSet`, `cropFromQuery`, `ImageError`, and the types `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
+| `@softistx/image/s3` | `bindImageStore`, `uploadImage`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
 
 ## Process an upload
 
@@ -92,8 +92,9 @@ app.post('/avatar', async (c) => {
 
 The result is `{ source, variants }`: `source` is the upload's format
 (`'jpeg' | 'png' | 'webp' | 'heic'`) and its size after EXIF rotation, and
-`variants` holds one `image/webp` square per size, in the order of `sizes`, each
-with `size`, `width`, `height`, `contentType` and `bytes`.
+`variants` holds one square per size, in the order of `sizes`, each
+with `size`, `width`, `height`, `contentType` (`image/webp`, or `image/png` with
+`format: 'png'`) and `bytes`.
 
 Any other input type is a `TypeError`.
 
@@ -130,7 +131,8 @@ const { version } = await avatars.replace({ imageId }, await request.blob());
 const url = avatars.presignGet({ imageId }, 64, { expiresIn: 300 });
 ```
 
-Objects are never public. The bucket must accept `image/webp` and a `maxSize` of at
+Objects are never public. The bucket must accept the set's `contentType`
+(`image/webp` by default) and a `maxSize` of at
 least the largest variant, and must be bound **without a public default `acl`**
 (Bun would send it on every put). See [storing](docs/guide/storing.md) for why the key
 carries a fresh id, how to serve images, and what a failed put leaves behind.
@@ -146,7 +148,9 @@ set is defined.
 | `maxBytes` | `number` | 5 MiB | the upload's byte limit. Most 12 MP photos fit; a 48 MP phone JPEG is about 11 MB and is refused unless you raise it |
 | `maxPixels` | `number` | `25_000_000` | the most pixels (width x height) an upload may claim; covers 24 MP phone output. Raising it raises the worst-case memory (see [Traps](#traps)) |
 | `minSide` | `number` | the largest of `sizes` | the smallest side the upload, or its crop, may have, so nothing is enlarged |
-| `quality` | `number` | `80` | the WebP quality, 1 to 100 |
+| `format` | `'webp' \| 'png'` | `'webp'` | the variants' format; the set's `format` and `contentType` say it, for the key's extension and the bucket's `contentType`. A PNG is several times the size of a WebP: check the bucket's `maxSize` |
+| `lossless` | `boolean` | `false` | lossless WebP (WebP only: a PNG is always lossless) |
+| `quality` | `number` | `80` | the WebP quality, 1 to 100 (WebP only) |
 | `concurrency` | `number` | `2` | how many uploads decode at once, 1 to 64. Not a hard memory ceiling: Bun keeps each PNG it encodes until a later collection (see [Traps](#traps)) |
 
 ```ts
@@ -182,7 +186,23 @@ Orientation is applied for a JPEG only; a PNG or WebP orientation tag is ignored
 
 ## Output and metadata
 
-Every variant is a WebP square. The ICC profile, EXIF (GPS included), XMP and
+Every variant is a WebP square by default. `format: 'png'` makes PNG squares
+instead, each encoded once from the decoded upload (never through WebP), for a
+consumer that does not read WebP, such as a PDF renderer; `lossless: true` makes
+lossless WebP. `quality` and `lossless` are WebP's: either one beside
+`format: 'png'` is a `TypeError`.
+
+```ts
+import { defineImageSet } from '@softistx/image';
+
+const forPdf = defineImageSet({ sizes: [512], format: 'png' });
+const [logo] = (await forPdf.process(bytes)).variants;
+await Bun.write(`logo-512.${forPdf.format}`, logo.bytes); // image/png
+
+const exact = defineImageSet({ lossless: true }); // image/webp, lossless
+```
+
+The ICC profile, EXIF (GPS included), XMP and
 every other metadata are removed, so a photo's location never reaches a stored
 file.
 
@@ -211,22 +231,30 @@ touches nothing and holds no connection.
 | Member | |
 | --- | --- |
 | `sizes` | `readonly number[]`, the sides it produces, in the order of the variants |
-| `process(input, { crop }?)` | `Promise<ProcessedImage>`: checks, crops, resizes and re-encodes `input` to WebP, every metadata stripped |
+| `format` | `'webp' \| 'png'`, the variants' format, also the extension to put in a key |
+| `contentType` | `'image/webp' \| 'image/png'`, the variants' content type |
+| `process(input, { crop }?)` | `Promise<ProcessedImage>`: checks, crops, resizes and re-encodes `input` to the set's format, every metadata stripped |
 
 ```ts
 type ImageInput = Uint8Array | ArrayBuffer | Blob | ReadableStream<Uint8Array>;
 type CropBox = { x: number; y: number; size: number };
 type ProcessOptions = { crop?: CropBox };
 
-type ProcessedImage = {
+type ImageFormat = 'webp' | 'png';
+// 'image/webp' for 'webp', 'image/png' for 'png'; both without an argument
+type ImageContentType<F extends ImageFormat = ImageFormat> = /* ... */;
+
+// F is the set's format: defineImageSet() is an ImageSet<'webp'>,
+// defineImageSet({ format: 'png' }) an ImageSet<'png'>
+type ProcessedImage<F extends ImageFormat = ImageFormat> = {
 	source: { format: 'jpeg' | 'png' | 'webp' | 'heic'; width: number; height: number };
-	variants: ImageVariant[]; // one per size, in the order of `sizes`
+	variants: ImageVariant<F>[]; // one per size, in the order of `sizes`
 };
-type ImageVariant = {
+type ImageVariant<F extends ImageFormat = ImageFormat> = {
 	size: number;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	contentType: ImageContentType<F>; // the set's
 	bytes: Uint8Array;
 };
 ```
@@ -292,20 +320,20 @@ methods take the params without it.
 
 | `ImageStore<P>` | |
 | --- | --- |
-| `replace(params, input, { crop }?)` | `Promise<StoredImage>`: processes the upload, puts every size as `image/webp`, returns `{ version, variants }`. A refused upload writes nothing; a failed put deletes only the keys whose put succeeded |
+| `replace(params, input, { crop }?)` | `Promise<StoredImage>`: processes the upload, puts every size with the set's `contentType`, returns `{ version, variants }`. A refused upload writes nothing; a failed put deletes only the keys whose put succeeded |
 | `remove(params)` | `Promise<void>`: deletes every size; a missing object is fine |
 | `presignGet(params, size, options?)` | a signed URL for one size (`options` is `@softistx/s3`'s `PresignGetOptions`). A `size` outside the set is a `RangeError` |
 | `bytes(params, size)` | `Promise<Uint8Array \| undefined>` |
 | `keyFor(params, size)` | the key of one size. A `size` outside the set is a `RangeError` |
 
 ```ts
-type StoredImage = { version: string; variants: StoredVariant[] };
-type StoredVariant = {
+type StoredImage<F extends ImageFormat = ImageFormat> = { version: string; variants: StoredVariant<F>[] };
+type StoredVariant<F extends ImageFormat = ImageFormat> = {
 	size: number;
 	key: string;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	contentType: ImageContentType<F>; // the set's
 	byteLength: number;
 };
 ```
@@ -353,7 +381,7 @@ The exact messages of the other errors, each explained in
 - `ImageError` `INVALID_CROP`: [`a crop is { x, y, size }, three whole numbers of 0 or more`](docs/troubleshooting.md#a-crop-is--x-y-size--three-whole-numbers-of-0-or-more)
 - `ImageError` `INVALID_CROP`: [`a <size>px crop at (<x>, <y>) does not fit the <w>x<h> image`](docs/troubleshooting.md#a-sizepx-crop-at-x-y-does-not-fit-the-wxh-image)
 - `RangeError`: [`<call>: size <n> is not one of the set's sizes (<sizes>)`](docs/troubleshooting.md#call-size-n-is-not-one-of-the-sets-sizes-sizes)
-- `TypeError` on an old Bun: [`@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists`](docs/troubleshooting.md#nxgtimage-needs-bun-141-or-later-where-bunimage-exists)
+- `TypeError` on an old Bun: [`@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists`](docs/troubleshooting.md#softistximage-needs-bun-141-or-later-where-bunimage-exists)
 
 ## What does not compile
 
@@ -369,6 +397,10 @@ Each is a `@ts-expect-error` case in `test/types/process.ts` or
   that is passed inside the params.
 - Params missing `imageId` (or whatever the key names) on `replace`, `remove`
   or `keyFor`, a `replace` of a number, and a `remove` with a non-string id.
+- A `format` other than `'webp'` or `'png'`, `lossless` or `quality` beside
+  `format: 'png'`, and a `lossless` that is not a boolean; a png set's
+  `contentType` (and its variants') is `'image/png'`, so assigning it to
+  `'image/webp'` does not compile.
 
 ## Traps
 
@@ -382,7 +414,12 @@ Each is a `@ts-expect-error` case in `test/types/process.ts` or
   source (4 bytes per pixel) + the intermediate PNG + the crop square
   (about `4 x (2 x the largest size)^2` bytes). `concurrency` limits the calls
   in flight, **not** this retention, so it is not a hard memory ceiling; lower
-  `maxPixels` to shrink both. See [processing](docs/guide/processing.md#memory-and-concurrency).
+  `maxPixels` to shrink both. These figures were measured with the default
+  WebP output. A `format: 'png'` set also keeps one `png()` output per size,
+  on top of the shrink's; not yet measured. See [processing](docs/guide/processing.md#memory-and-concurrency).
+- **A PNG variant is several times the size of a WebP one.** A `format: 'png'`
+  set stores much larger objects for a photo, so the bucket's `maxSize` must
+  allow for the largest PNG variant, or every put is refused.
 - **The default `maxBytes` refuses large phone photos.** `maxPixels` (25 MP)
   admits a 24 MP photo, but 5 MiB refuses many JPEGs above about 12 MP, and a 48 MP one
   (about 11 MB) always. Raise `maxBytes` with `maxPixels`.

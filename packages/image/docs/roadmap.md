@@ -5,7 +5,12 @@ item shipped in is the only number on this page.
 
 ## Now
 
-_Nothing queued._
+- **PNG or lossless WebP variants** — built, released with the next minor.
+  `format: 'png'` makes `image/png` squares, each encoded once from the
+  decoded upload, for a consumer that does not read WebP (a PDF renderer);
+  `lossless: true` makes lossless WebP. The set's `format` and `contentType`
+  give the key's extension and the type `bindImageStore` puts, and the set's
+  type follows its format. The default stays lossy WebP.
 
 ## Next
 

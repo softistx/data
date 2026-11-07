@@ -38,37 +38,37 @@ and use it: two sizes under one key would overwrite each other. The store's
 params are the bucket's **minus `size`**; it adds the size itself.
 
 ```ts
-bindImageStore<P extends { size: number }>(
-	set: ImageSet,
+bindImageStore<P extends { size: number }, F extends ImageFormat = ImageFormat>(
+	set: ImageSet<F>, // F, the set's format, carries to the stored content type
 	bucket: BoundBucket<P>,
-): ImageStore<Omit<P, 'size'>>;
+): ImageStore<Omit<P, 'size'>, F>;
 ```
 
 ## The store
 
 ```ts
-type ImageStore<P> = {
-	replace(params: P, input: ImageInput, options?: ProcessOptions): Promise<StoredImage>;
+type ImageStore<P, F extends ImageFormat = ImageFormat> = {
+	replace(params: P, input: ImageInput, options?: ProcessOptions): Promise<StoredImage<F>>;
 	remove(params: P): Promise<void>;
 	presignGet(params: P, size: number, options?: PresignGetOptions): string;
 	bytes(params: P, size: number): Promise<Uint8Array | undefined>;
 	keyFor(params: P, size: number): string;
 };
 
-type StoredImage = { version: string; variants: StoredVariant[] };
-type StoredVariant = {
+type StoredImage<F extends ImageFormat = ImageFormat> = { version: string; variants: StoredVariant<F>[] };
+type StoredVariant<F extends ImageFormat = ImageFormat> = {
 	size: number;
 	key: string;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	contentType: ImageContentType<F>; // the set's
 	byteLength: number;
 };
 ```
 
 | Method | Does |
 | --- | --- |
-| `replace(params, input, { crop })` | processes the upload, then puts every size as `image/webp`; returns `{ version, variants }` |
+| `replace(params, input, { crop })` | processes the upload, then puts every size with the set's `contentType` (`image/webp` by default); returns `{ version, variants }` |
 | `remove(params)` | deletes every size; a missing object is not an error |
 | `presignGet(params, size, options)` | a signed URL for one size |
 | `bytes(params, size)` | the bytes of one size, `undefined` when missing |
@@ -81,9 +81,37 @@ so a caller can list them.
 A refused upload (an `ImageError`, a bad crop included) comes out
 **before anything is written**. S3 errors are rethrown unchanged.
 
+## PNG variants
+
+A `format: 'png'` set stores `image/png` objects. The key is the caller's, so
+put the set's `format` in it as the extension:
+
+```ts
+import { defineImageSet } from '@softistx/image';
+import { bindImageStore } from '@softistx/image/s3';
+import { bindBucket, defineBucket } from '@softistx/s3';
+
+const logoSet = defineImageSet({ sizes: [512], format: 'png' });
+const logoBucket = defineBucket({
+	bucket: 'logos',
+	contentType: logoSet.contentType, // 'image/png'
+	key: (p: { imageId: string; size: number }) =>
+		`logos/${p.imageId}/${p.size}.${logoSet.format}`, // .png
+});
+const logos = bindImageStore(
+	logoSet,
+	bindBucket(logoBucket, {
+		endpoint: 'https://s3.example.com', // your own, from the environment
+		accessKeyId: 'access-key',
+		secretAccessKey: 'secret-key',
+	}),
+);
+```
+
 ## What the bucket must accept
 
-`replace` puts `image/webp`, so the bucket's `contentType` (if the definition
+`replace` puts the set's `contentType` (`image/webp`, or `image/png` for a
+`format: 'png'` set), so the bucket's `contentType` (if the definition
 names one) must include it, and its `maxSize` must be at least the largest
 variant. Otherwise every put is refused before it is sent and `replace` throws
 that refusal; nothing is deleted, since nothing was written.
@@ -166,7 +194,7 @@ app.get('/avatars/:imageId/:size', async (c) => {
 	const bytes = await avatars.bytes({ imageId: c.req.param('imageId') }, size);
 	if (!bytes) return c.notFound();
 	return c.body(bytes, 200, {
-		'Content-Type': 'image/webp',
+		'Content-Type': avatarSet.contentType, // image/webp, or image/png for a png set
 		'Cache-Control': 'private, max-age=86400',
 	});
 });

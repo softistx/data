@@ -144,6 +144,43 @@ describe('bindImageStore', () => {
 		expect(calls).toEqual([{ type: 'image/webp' }, { type: 'image/webp' }]);
 	});
 
+	test('a png set puts image/png under a .png key, and returns it so', async () => {
+		const pngSet = defineImageSet({ sizes: [64, 32], format: 'png' });
+		const pngBucket = bindBucket(
+			defineBucket({
+				bucket: 'images',
+				contentType: 'image/png',
+				key: ({ imageId, size }: Params) =>
+					`avatars/${imageId}/${size}.${pngSet.format}`,
+			}),
+			server.options,
+		);
+		const calls: unknown[] = [];
+		const spied: BoundBucket<Params> = {
+			...pngBucket,
+			put: putOf((params, body, options) => {
+				calls.push(options);
+				return pngBucket.put(params, body, options);
+			}),
+		};
+		const store = bindImageStore(pngSet, spied);
+		const stored = await store.replace({ imageId: 'a' }, picture);
+		expect(calls).toEqual([{ type: 'image/png' }, { type: 'image/png' }]);
+		for (const variant of stored.variants) {
+			expect(variant.key).toBe(`avatars/a/${variant.size}.png`);
+			expect(variant.contentType).toBe('image/png');
+			const bytes = await store.bytes({ imageId: 'a' }, variant.size);
+			const meta = await new Bun.Image(bytes as Uint8Array).metadata();
+			expect([meta.format, meta.width, meta.height]).toEqual([
+				'png',
+				variant.size,
+				variant.size,
+			]);
+		}
+		const response = await fetch(store.presignGet({ imageId: 'a' }, 32));
+		expect(response.headers.get('content-type')).toBe('image/png');
+	});
+
 	test('a failed put deletes only what it wrote, never the refused key', async () => {
 		// An earlier object sits under the refused key (fixed params).
 		await bucket.put({ imageId: 'a', size: 32 }, picture, {

@@ -3,7 +3,7 @@ import { encodePng } from '../crop/png';
 import { ImageError } from '../errors/image-error';
 import { type ImageInput, readInput } from '../input/read-input';
 import { type SniffedFormat, sniffFormat } from '../input/sniff';
-import type { ResolvedOptions } from '../set/options';
+import { contentTypeOf, type ResolvedOptions } from '../set/options';
 import type {
 	CropBox,
 	ImageVariant,
@@ -72,21 +72,25 @@ function shrink(
 	});
 }
 
+/**
+ * One size, encoded once from the decoded square: WebP at `quality` (with
+ * `lossless` only when asked, so the default call is the one it always was),
+ * or PNG at Bun's default level.
+ */
 function variantOf(
 	square: Uint8Array,
 	size: number,
-	quality: number,
+	{ format, quality, lossless }: ResolvedOptions,
 ): Promise<ImageVariant> {
-	return guarded('png', () =>
-		new Bun.Image(square)
-			.resize(size, size, { fit: 'fill' })
-			.webp({ quality })
-			.bytes(),
-	).then((bytes) => ({
+	return guarded('png', () => {
+		const resized = new Bun.Image(square).resize(size, size, { fit: 'fill' });
+		if (format === 'png') return resized.png().bytes();
+		return resized.webp(lossless ? { quality, lossless } : { quality }).bytes();
+	}).then((bytes) => ({
 		size,
 		width: size,
 		height: size,
-		contentType: 'image/webp' as const,
+		contentType: contentTypeOf(format),
 		bytes,
 	}));
 }
@@ -152,7 +156,7 @@ export async function processImage(
 
 		const squarePng = await cropToPng(bytes, format, image, box, options);
 		const variants = await Promise.all(
-			options.sizes.map((size) => variantOf(squarePng, size, options.quality)),
+			options.sizes.map((size) => variantOf(squarePng, size, options)),
 		);
 		return { source: { format, ...image }, variants };
 	});

@@ -11,6 +11,19 @@ describe('image set options', () => {
 			minSide: 256,
 			quality: 80,
 			concurrency: 2,
+			format: 'webp',
+			lossless: false,
+		});
+	});
+
+	test('format and lossless are kept', () => {
+		expect(resolveOptions({ format: 'png' })).toMatchObject({
+			format: 'png',
+			lossless: false,
+		});
+		expect(resolveOptions({ format: 'webp', lossless: true })).toMatchObject({
+			format: 'webp',
+			lossless: true,
 		});
 	});
 
@@ -35,7 +48,28 @@ describe('image set options', () => {
 			minSide: 4096,
 			quality: 100,
 			concurrency: 64,
+			format: 'webp',
+			lossless: false,
 		});
+	});
+
+	// At runtime only: with `exactOptionalPropertyTypes` the types refuse an
+	// explicit `undefined`, but a value built in plain JS may carry one.
+	test('lossless and quality left undefined beside png are accepted', () => {
+		expect(
+			resolveOptions({
+				format: 'png',
+				lossless: undefined as never,
+				quality: undefined as never,
+			}),
+		).toMatchObject({ format: 'png', lossless: false });
+		expect(() =>
+			defineImageSet({
+				format: 'png',
+				lossless: undefined as never,
+				quality: undefined as never,
+			}),
+		).not.toThrow();
 	});
 
 	const invalid: [string, Parameters<typeof defineImageSet>[0], RegExp][] = [
@@ -63,6 +97,24 @@ describe('image set options', () => {
 		['concurrency 65', { concurrency: 65 }, /concurrency/],
 		['concurrency fractional', { concurrency: 1.5 }, /concurrency/],
 		['quality fractional', { quality: 80.5 }, /quality/],
+		['an unknown format', { format: 'avif' as never }, /format.*webp.*png/],
+		['a format in capitals', { format: 'PNG' as never }, /format/],
+		['lossless not a boolean', { lossless: 1 as never }, /lossless/],
+		[
+			'lossless with png',
+			{ format: 'png', lossless: true as never },
+			/lossless.*WebP/,
+		],
+		[
+			'lossless false with png',
+			{ format: 'png', lossless: false as never },
+			/lossless.*WebP/,
+		],
+		[
+			'quality with png',
+			{ format: 'png', quality: 90 as never },
+			/quality.*WebP/,
+		],
 	];
 	for (const [name, options, message] of invalid) {
 		test(`${name} is a TypeError naming the option`, () => {

@@ -66,7 +66,9 @@ harmless: nothing but the pixels leaves the pipeline.
 | `maxBytes` | `number` | `5 * 1024 * 1024` | byte limit; over it is `TOO_LARGE` (`bytes`). Admits most 12 MP photos; a 48 MP phone JPEG (about 11 MB) is refused until you raise it |
 | `maxPixels` | `number` | `25_000_000` | width x height limit, which covers a 24 MP phone; over it is `TOO_LARGE` (`pixels`). It sets the worst-case memory (see below) |
 | `minSide` | `number` | the largest of `sizes` | the smallest side of the image, or of the crop; under it is `TOO_SMALL` |
-| `quality` | `number` | `80` | WebP quality, 1 to 100 |
+| `format` | `'webp' \| 'png'` | `'webp'` | the variants' format (see [Output format](#output-format)) |
+| `lossless` | `boolean` | `false` | lossless WebP; WebP only |
+| `quality` | `number` | `80` | WebP quality, 1 to 100; WebP only |
 | `concurrency` | `number` | `2` | uploads that decode at once, 1 to 64; not a hard memory ceiling (see below) |
 
 To accept 48 MP phones, raise both limits, and plan the memory below:
@@ -84,6 +86,10 @@ A bad option throws a `TypeError` when the set is defined:
 | `sizes must be unique, got [<sizes>]` |
 | `<option> must be a whole number of <min> or more, got <value>` (`maxBytes`, `maxPixels`, `minSide`) |
 | `<option> must be a whole number of <min> to <max>, got <value>` (`quality`, `concurrency`) |
+| `format must be 'webp' or 'png', got <value>` |
+| `lossless must be a boolean, got <value>` |
+| `lossless applies to WebP only: a PNG is always lossless` |
+| `quality applies to WebP only: a PNG is always lossless` |
 
 ```ts
 defineImageSet({ quality: 0 }); // TypeError: quality must be a whole number of 1 to 100, got 0
@@ -193,7 +199,8 @@ convert, or answer that refusal with a message that says so.
    checks `maxPixels` again (second check, on what the PNG **holds**), keeps
    two rows at a time and copies only the square's columns, then stops after
    the square's last row;
-6. resize the square to each size and encode it to WebP.
+6. resize the square to each size and encode it to the set's format: WebP
+   (`quality`, or `lossless`) or PNG, once per size.
 
 The second check exists because the reader in step 5 is ours, not Bun's: it
 does not trust a header that step 4 produced. It also refuses inflated data
@@ -239,6 +246,9 @@ photos climbed to 716 MB (falling back to about 140 MB several times); 70 calls
 on 36 MP photos climbed past 1.6 GB. JPEG encoding does not do this, and the
 default centred crop stays flat. That is why the default `maxPixels` is
 25 million, and why the default PNG level is kept: it makes the smallest PNG.
+These figures were measured with the default WebP output. A `format: 'png'`
+set also keeps one `png()` output per size, on top of the shrink's; that has
+not been measured yet.
 
 **`concurrency` is not a hard ceiling** for the same reason. It limits how many
 calls decode at once, and four 36 MP calls with a 256 px crop (Bun 1.4.3, photo-like JPEG) grew the process by
@@ -263,9 +273,38 @@ event loop: with `sizes: [4096]` on 36 MP the longest stall fell from 1.1 s to
 deflate input and output are held together; the figures above, measured on the
 async build, include it. The spread is run to run.
 
+## Output format
+
+A set makes WebP by default: lossy at `quality` 80, the smallest file for a
+photo. Two other outputs exist, chosen per set:
+
+- **`format: 'png'`** for a consumer that does not read WebP (a PDF renderer,
+  an older mail client). Each size is encoded to PNG **once**, from the decoded
+  upload: it is never a WebP decoded again, so it carries no WebP artefact and
+  costs one encode per size. A PNG is several times the size of a lossy WebP
+  of a photo, so the bucket's `maxSize` must allow for the largest PNG variant.
+- **`lossless: true`** for a WebP that keeps every pixel of the resized square
+  (a logo, a drawing, a screenshot). `quality` is passed along and, in
+  lossless mode, trades encoding time for size instead of losing detail.
+
+```ts
+import { defineImageSet } from '@softistx/image';
+
+const forPdf = defineImageSet({ sizes: [512, 128], format: 'png' });
+forPdf.format; // 'png': the extension to put in a key
+forPdf.contentType; // 'image/png'
+const { variants } = await forPdf.process(await request.blob());
+// variants[0].contentType === 'image/png'
+
+const logos = defineImageSet({ sizes: [256], lossless: true }); // image/webp
+```
+
+`quality` and `lossless` are WebP options: either beside `format: 'png'` is a
+`TypeError` (and a type error), rather than a setting silently ignored.
+
 ## Metadata and colour
 
-Every variant is a fresh WebP: ICC profile, EXIF (GPS included), XMP and every
+Every variant is a fresh WebP or PNG: ICC profile, EXIF (GPS included), XMP and every
 other metadata are gone.
 
 **The pixels are not converted to sRGB.** The ICC profile is dropped and this

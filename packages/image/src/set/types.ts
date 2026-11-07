@@ -1,5 +1,8 @@
 import type { ImageInput } from '../input/read-input';
 import type { SniffedFormat } from '../input/sniff';
+import type { ImageContentType, ImageFormat } from './options';
+
+export type { ImageContentType } from './options';
 
 /**
  * A square to keep, in pixels of the **auto-oriented** image: the picture as
@@ -16,30 +19,42 @@ export type ProcessOptions = {
 	crop?: CropBox;
 };
 
-/** One output: a square WebP. */
-export type ImageVariant = {
+/** One output: a square WebP, or PNG with `format: 'png'`. */
+export type ImageVariant<F extends ImageFormat = ImageFormat> = {
 	/** The side asked for in `sizes`; `width` and `height` equal it. */
 	size: number;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	/** The set's `contentType`. */
+	contentType: ImageContentType<F>;
 	bytes: Uint8Array;
 };
 
-export type ProcessedImage = {
+export type ProcessedImage<F extends ImageFormat = ImageFormat> = {
 	/** The upload as read: its format and its oriented size. */
 	source: { format: SniffedFormat; width: number; height: number };
 	/** One per size, in the order of `sizes`. */
-	variants: ImageVariant[];
+	variants: ImageVariant<F>[];
 };
 
-export type ImageSet = {
+/**
+ * An image set; `F` is its format, inferred by `defineImageSet` from
+ * `options.format` (`'webp'` when absent). `ImageSet` alone takes any set.
+ */
+export type ImageSet<F extends ImageFormat = ImageFormat> = {
 	/** The sides this set produces, in the order of `process`'s variants. */
 	readonly sizes: readonly number[];
+	/** The variants' format, also the extension to put in a key. */
+	readonly format: F;
+	/** The variants' content type: `image/webp` or `image/png`. */
+	readonly contentType: ImageContentType<F>;
 	/**
-	 * Checks, crops, resizes and re-encodes an upload to WebP, with every
+	 * Checks, crops, resizes and re-encodes an upload to the set's format, with every
 	 * metadata stripped. Refusals are `ImageError`; a `crop` that is not
 	 * whole numbers or does not fit the image is an `ImageError` (`INVALID_CROP`).
 	 */
-	process(input: ImageInput, options?: ProcessOptions): Promise<ProcessedImage>;
+	process(
+		input: ImageInput,
+		options?: ProcessOptions,
+	): Promise<ProcessedImage<F>>;
 };

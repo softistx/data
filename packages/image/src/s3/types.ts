@@ -1,31 +1,36 @@
 import type { PresignGetOptions } from '@softistx/s3';
 import type { ImageInput } from '../input/read-input';
+import type { ImageContentType, ImageFormat } from '../set/options';
 import type { ProcessOptions } from '../set/types';
 
 /** One stored size. */
-export type StoredVariant = {
+export type StoredVariant<F extends ImageFormat = ImageFormat> = {
 	size: number;
 	/** The object's key in the bucket. */
 	key: string;
 	width: number;
 	height: number;
-	contentType: 'image/webp';
+	/** The set's `contentType`. */
+	contentType: ImageContentType<F>;
 	byteLength: number;
 };
 
 /** What `replace` stored. */
-export type StoredImage = {
+export type StoredImage<F extends ImageFormat = ImageFormat> = {
 	/**
 	 * 16 hex characters of the SHA-256 over the variants' bytes, in the order
 	 * of the set's `sizes`: the same picture processed again gives the same
 	 * version, so it can be a cache-busting query or an ETag.
 	 */
 	version: string;
-	variants: StoredVariant[];
+	variants: StoredVariant<F>[];
 };
 
-/** An image set bound to a bucket; `P` is the bucket's key parameters minus `size`. */
-export type ImageStore<P> = {
+/**
+ * An image set bound to a bucket; `P` is the bucket's key parameters minus
+ * `size`, and `F` the set's format.
+ */
+export type ImageStore<P, F extends ImageFormat = ImageFormat> = {
 	/**
 	 * Processes the upload, then stores every size at `{ ...params, size }`.
 	 *
@@ -47,7 +52,7 @@ export type ImageStore<P> = {
 		params: P,
 		input: ImageInput,
 		options?: ProcessOptions,
-	): Promise<StoredImage>;
+	): Promise<StoredImage<F>>;
 	/**
 	 * Deletes every size of the set at `params`. A missing object is not an
 	 * error.
