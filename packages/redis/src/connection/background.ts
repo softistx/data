@@ -1,4 +1,5 @@
 import type { RedisClient } from 'bun';
+import { watchClose } from './background-watch';
 
 /** What `connectInBackground` takes, and what an instance's `background` is. */
 export interface BackgroundConnectOptions {
@@ -54,6 +55,54 @@ function safely(call: (() => void) | undefined): void {
 	}
 }
 
+/** The pause bounds are whole milliseconds: anything else would spin or never wait. */
+function checkBackoff(backoff: BackgroundConnectOptions['backoff']): void {
+	for (const [name, value] of [
+		['initialMs', backoff?.initialMs],
+		['maxMs', backoff?.maxMs],
+	] as const) {
+		if (value !== undefined && !(Number.isInteger(value) && value >= 1)) {
+			throw new TypeError(
+				`connectInBackground: backoff.${name} is not a pause; it is a whole number of milliseconds, at least 1`,
+			);
+		}
+	}
+}
+
+/**
+ * Connects the client, trying again with a growing pause until it answers or
+ * `signal` aborts. `down` is whether an outage was already reported; the
+ * result says whether the client is connected, and whether an outage was
+ * reported on the way.
+ */
+async function connectUntilUp(
+	client: RedisClient,
+	signal: AbortSignal,
+	options: BackgroundConnectOptions,
+	bounds: { initial: number; max: number },
+	reported: boolean,
+): Promise<{ connected: boolean }> {
+	let wait = bounds.initial;
+	let down = reported;
+	while (!signal.aborted) {
+		try {
+			if (!client.connected) await client.connect();
+			if (signal.aborted) break;
+			if (down) safely(options.onUp);
+			return { connected: true };
+		} catch (error) {
+			if (signal.aborted) break;
+			if (!down) {
+				down = true;
+				safely(() => options.onDown?.(error));
+			}
+			await pause(wait, signal);
+			wait = Math.min(wait * 2, bounds.max);
+		}
+	}
+	return { connected: false };
+}
+
 /**
  * Connects an unconnected Bun client without waiting for it, and tries again
  * with a growing pause until Redis answers.
@@ -84,96 +133,44 @@ export function connectInBackground(
 	client: RedisClient,
 	options: BackgroundConnectOptions = {},
 ): BackgroundConnection {
-	for (const [name, value] of [
-		['initialMs', options.backoff?.initialMs],
-		['maxMs', options.backoff?.maxMs],
-	] as const) {
-		if (value !== undefined && !(Number.isInteger(value) && value >= 1)) {
-			throw new TypeError(
-				`connectInBackground: backoff.${name} is not a pause; it is a whole number of milliseconds, at least 1`,
-			);
-		}
-	}
+	checkBackoff(options.backoff);
 	const abort = new AbortController();
 	const { signal } = abort;
 	const initial = options.backoff?.initialMs ?? INITIAL_MS;
-	const max = Math.max(initial, options.backoff?.maxMs ?? MAX_MS);
+	const bounds = {
+		initial,
+		max: Math.max(initial, options.backoff?.maxMs ?? MAX_MS),
+	};
+	const watch = watchClose(client, signal, () => abort.abort());
 
-	// Bun runs `onclose` when it has given up on a connection (its `maxRetries`
-	// spent), not at each drop it still retries. That is the moment this takes
-	// over. The handler already on the client keeps being called. It also runs
-	// at each failed `connect()` and at `close()`, so it counts only while a
-	// connection that was made is being watched.
-	const previous = client.onclose;
-	let watching = false;
-	let closed: ((error: unknown) => void) | undefined;
-	const onclose: NonNullable<RedisClient['onclose']> = function (
-		this: RedisClient,
-		error: Error,
-	) {
-		try {
-			previous?.call(this, error);
-		} finally {
-			if (watching) {
-				watching = false;
-				closed?.(error);
-			}
-		}
-	};
-	client.onclose = onclose;
-	// `client.close()` is the owner ending the client: it ends the retries too,
-	// as `stop()` does, so a close without `stop()` does not bring it back.
-	const originalClose = client.close;
-	const ownClose: RedisClient['close'] = function (this: RedisClient) {
-		abort.abort();
-		return originalClose.call(this);
-	};
-	client.close = ownClose;
-	signal.addEventListener('abort', () => {
-		if (client.onclose === onclose) client.onclose = previous;
-		if (client.close === ownClose) client.close = originalClose;
-		closed?.(undefined);
+	let resolveConnected: () => void = () => undefined;
+	const connected = new Promise<void>((resolve) => {
+		resolveConnected = resolve;
 	});
 
 	const run = async (): Promise<void> => {
 		let first = true;
 		let outage: { error: unknown } | undefined;
 		while (!signal.aborted) {
-			let wait = initial;
-			let down = false;
 			if (outage !== undefined) {
-				down = true;
 				const { error } = outage;
 				safely(() => options.onDown?.(error));
 			}
-			while (!signal.aborted) {
-				try {
-					if (!client.connected) await client.connect();
-					if (signal.aborted) return;
-					if (down) safely(options.onUp);
-					break;
-				} catch (error) {
-					if (signal.aborted) return;
-					if (!down) {
-						down = true;
-						safely(() => options.onDown?.(error));
-					}
-					await pause(wait, signal);
-					wait = Math.min(wait * 2, max);
-				}
-			}
-			if (signal.aborted) return;
+			const up = await connectUntilUp(
+				client,
+				signal,
+				options,
+				bounds,
+				outage !== undefined,
+			);
+			if (!up.connected) return;
 			if (first) {
 				first = false;
 				resolveConnected();
 			}
 			// Connected: wait for Bun to give the connection up, then start over.
-			const closing = new Promise<unknown>((resolve) => {
-				closed = resolve;
-			});
-			watching = true;
-			if (!client.connected) {
-				watching = false;
+			const closing = watch.next();
+			if (closing === undefined) {
 				outage = { error: new Error('the connection closed') };
 				continue;
 			}
@@ -183,10 +180,6 @@ export function connectInBackground(
 		}
 	};
 
-	let resolveConnected: () => void = () => undefined;
-	const connected = new Promise<void>((resolve) => {
-		resolveConnected = resolve;
-	});
 	void run();
 	return { connected, stop: () => abort.abort() };
 }
