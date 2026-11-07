@@ -1,4 +1,5 @@
 import type { BoundBucket } from '@softistx/s3';
+import type { ImageFormat } from '../set/options';
 import type { ImageSet } from '../set/types';
 import type { ImageStore, StoredImage } from './types';
 
@@ -28,10 +29,10 @@ function versionOf(parts: readonly Uint8Array[]): string {
  * without a public default `acl` (Bun would send it on every put). Serve them
  * with `presignGet`. Use a fresh id per upload (see `ImageStore.replace`).
  */
-export function bindImageStore<P extends { size: number }>(
-	set: ImageSet,
-	bucket: BoundBucket<P>,
-): ImageStore<Omit<P, 'size'>> {
+export function bindImageStore<
+	P extends { size: number },
+	F extends ImageFormat = ImageFormat,
+>(set: ImageSet<F>, bucket: BoundBucket<P>): ImageStore<Omit<P, 'size'>, F> {
 	const at = (call: string, params: Omit<P, 'size'>, size: number) => {
 		if (!set.sizes.includes(size)) {
 			throw new RangeError(
@@ -81,7 +82,7 @@ export function bindImageStore<P extends { size: number }>(
 					contentType: v.contentType,
 					byteLength: v.bytes.byteLength,
 				})),
-			} satisfies StoredImage;
+			} satisfies StoredImage<F>;
 		},
 		async remove(params) {
 			await removeAll(params);

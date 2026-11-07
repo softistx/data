@@ -3,6 +3,23 @@ import { isWhole } from './whole';
 /** The variants' format. */
 export type ImageFormat = 'webp' | 'png';
 
+/** The content type of each format: the one place the two are paired. */
+export const CONTENT_TYPES = Object.freeze({
+	webp: 'image/webp',
+	png: 'image/png',
+} as const);
+
+/** A variant's content type, following its set's format `F`. */
+export type ImageContentType<F extends ImageFormat = ImageFormat> =
+	(typeof CONTENT_TYPES)[F];
+
+/** The content type of a format: `image/webp` or `image/png`. */
+export function contentTypeOf<F extends ImageFormat>(
+	format: F,
+): ImageContentType<F> {
+	return CONTENT_TYPES[format];
+}
+
 /** The options a WebP set takes beside the common ones. */
 type WebpOutput = {
 	/** The variants' format. Default `'webp'`. */

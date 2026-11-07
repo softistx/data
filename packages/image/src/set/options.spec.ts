@@ -53,6 +53,25 @@ describe('image set options', () => {
 		});
 	});
 
+	// At runtime only: with `exactOptionalPropertyTypes` the types refuse an
+	// explicit `undefined`, but a value built in plain JS may carry one.
+	test('lossless and quality left undefined beside png are accepted', () => {
+		expect(
+			resolveOptions({
+				format: 'png',
+				lossless: undefined as never,
+				quality: undefined as never,
+			}),
+		).toMatchObject({ format: 'png', lossless: false });
+		expect(() =>
+			defineImageSet({
+				format: 'png',
+				lossless: undefined as never,
+				quality: undefined as never,
+			}),
+		).not.toThrow();
+	});
+
 	const invalid: [string, Parameters<typeof defineImageSet>[0], RegExp][] = [
 		['empty sizes', { sizes: [] }, /sizes/],
 		['sizes not an array', { sizes: 64 as never }, /sizes/],

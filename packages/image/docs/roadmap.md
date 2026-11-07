@@ -5,7 +5,12 @@ item shipped in is the only number on this page.
 
 ## Now
 
-_Nothing queued._
+- **PNG or lossless WebP variants** — built, released with the next minor.
+  `format: 'png'` makes `image/png` squares, each encoded once from the
+  decoded upload, for a consumer that does not read WebP (a PDF renderer);
+  `lossless: true` makes lossless WebP. The set's `format` and `contentType`
+  give the key's extension and the type `bindImageStore` puts, and the set's
+  type follows its format. The default stays lossy WebP.
 
 ## Next
 
@@ -49,11 +54,6 @@ _Nothing queued._
   gives `replace`, `remove`, `presignGet` and `bytes` over a `@softistx/s3`
   bucket. `replace` returns a `version` that changes with the content, a
   refused upload writes nothing, and objects are never public — 0.1.0.
-- **PNG or lossless WebP variants** — `format: 'png'` makes `image/png`
-  squares, each encoded once from the decoded upload, for a consumer that does
-  not read WebP (a PDF renderer); `lossless: true` makes lossless WebP. The
-  set's `format` and `contentType` give the key's extension and the type
-  `bindImageStore` puts. The default stays lossy WebP — 0.4.0.
 - **Upload route helpers** — `cropFromQuery` reads an optional crop from
   `?x=&y=&size=`, and `@softistx/image/s3` `uploadImage` turns an `image/*` request
   into a stored image under a fresh id, returning `{ id, version, variants }`.

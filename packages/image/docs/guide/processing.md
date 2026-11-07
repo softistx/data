@@ -246,6 +246,9 @@ photos climbed to 716 MB (falling back to about 140 MB several times); 70 calls
 on 36 MP photos climbed past 1.6 GB. JPEG encoding does not do this, and the
 default centred crop stays flat. That is why the default `maxPixels` is
 25 million, and why the default PNG level is kept: it makes the smallest PNG.
+These figures were measured with the default WebP output. A `format: 'png'`
+set also keeps one `png()` output per size, on top of the shrink's; that has
+not been measured yet.
 
 **`concurrency` is not a hard ceiling** for the same reason. It limits how many
 calls decode at once, and four 36 MP calls with a 256 px crop (Bun 1.4.3, photo-like JPEG) grew the process by
@@ -279,7 +282,7 @@ photo. Two other outputs exist, chosen per set:
   an older mail client). Each size is encoded to PNG **once**, from the decoded
   upload: it is never a WebP decoded again, so it carries no WebP artefact and
   costs one encode per size. A PNG is several times the size of a lossy WebP
-  of a photo; check the bucket's `maxSize`.
+  of a photo, so the bucket's `maxSize` must allow for the largest PNG variant.
 - **`lossless: true`** for a WebP that keeps every pixel of the resized square
   (a logo, a drawing, a screenshot). `quality` is passed along and, in
   lossless mode, trades encoding time for size instead of losing detail.

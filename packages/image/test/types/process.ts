@@ -1,5 +1,5 @@
 // What `process` and `defineImageSet` refuse. Checked by `tsc --noEmit`, never run.
-import type { ImageInput } from '../../src';
+import type { ImageInput, ImageSet } from '../../src';
 import { ImageError } from '../../src';
 import { defineImageSet } from '../../src/set/define-image-set';
 
@@ -39,10 +39,21 @@ defineImageSet({ format: 'png', quality: 90 });
 // @ts-expect-error lossless is a boolean
 defineImageSet({ lossless: 'yes' });
 
-// The variant's content type follows the format.
+// The content type follows the format, in the set's type.
 const png = defineImageSet({ format: 'png' });
-const pngType: 'image/png' | 'image/webp' = png.contentType;
-void pngType;
+const t: 'image/png' = png.contentType;
+const w: 'image/webp' = defineImageSet().contentType;
+const lossy: 'image/webp' = defineImageSet({ lossless: true }).contentType;
+// @ts-expect-error a png set's content type is not webp
+const notWebp: 'image/webp' = png.contentType;
+// A set of either format is an `ImageSet`.
+const any: ImageSet[] = [png, defineImageSet()];
+async function variantTypes() {
+	const [variant] = (await png.process(new Uint8Array())).variants;
+	const v: 'image/png' | undefined = variant?.contentType;
+	void v;
+}
+void [t, w, lossy, notWebp, any, variantTypes];
 
 // What is accepted, so a refusal above is the cause and not a broken import.
 set.process(new Uint8Array(), { crop: { x: 0, y: 0, size: 1 } });

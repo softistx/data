@@ -38,30 +38,30 @@ and use it: two sizes under one key would overwrite each other. The store's
 params are the bucket's **minus `size`**; it adds the size itself.
 
 ```ts
-bindImageStore<P extends { size: number }>(
-	set: ImageSet,
+bindImageStore<P extends { size: number }, F extends ImageFormat>(
+	set: ImageSet<F>, // F, the set's format, carries to the stored content type
 	bucket: BoundBucket<P>,
-): ImageStore<Omit<P, 'size'>>;
+): ImageStore<Omit<P, 'size'>, F>;
 ```
 
 ## The store
 
 ```ts
-type ImageStore<P> = {
-	replace(params: P, input: ImageInput, options?: ProcessOptions): Promise<StoredImage>;
+type ImageStore<P, F extends ImageFormat = ImageFormat> = {
+	replace(params: P, input: ImageInput, options?: ProcessOptions): Promise<StoredImage<F>>;
 	remove(params: P): Promise<void>;
 	presignGet(params: P, size: number, options?: PresignGetOptions): string;
 	bytes(params: P, size: number): Promise<Uint8Array | undefined>;
 	keyFor(params: P, size: number): string;
 };
 
-type StoredImage = { version: string; variants: StoredVariant[] };
-type StoredVariant = {
+type StoredImage<F extends ImageFormat = ImageFormat> = { version: string; variants: StoredVariant<F>[] };
+type StoredVariant<F extends ImageFormat = ImageFormat> = {
 	size: number;
 	key: string;
 	width: number;
 	height: number;
-	contentType: 'image/webp' | 'image/png'; // the set's
+	contentType: ImageContentType<F>; // the set's
 	byteLength: number;
 };
 ```
@@ -194,7 +194,7 @@ app.get('/avatars/:imageId/:size', async (c) => {
 	const bytes = await avatars.bytes({ imageId: c.req.param('imageId') }, size);
 	if (!bytes) return c.notFound();
 	return c.body(bytes, 200, {
-		'Content-Type': 'image/webp',
+		'Content-Type': avatarSet.contentType, // image/webp, or image/png for a png set
 		'Cache-Control': 'private, max-age=86400',
 	});
 });

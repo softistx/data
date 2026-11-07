@@ -16,7 +16,7 @@ Any other error is not this package's: it is rethrown untouched (see
 [Errors that are not an `ImageError`](#errors-that-are-not-an-imageerror)).
 
 - **Install and runtime**
-  - [`@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists`](#nxgtimage-needs-bun-141-or-later-where-bunimage-exists)
+  - [`@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists`](#softistximage-needs-bun-141-or-later-where-bunimage-exists)
   - [`this machine cannot decode HEIC (Linux cannot)`](#this-machine-cannot-decode-heic-linux-cannot)
   - [`this machine cannot decode <format>`](#this-machine-cannot-decode-format)
   - [Memory grows under large images](#memory-grows-under-large-images)

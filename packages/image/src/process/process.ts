@@ -3,7 +3,7 @@ import { encodePng } from '../crop/png';
 import { ImageError } from '../errors/image-error';
 import { type ImageInput, readInput } from '../input/read-input';
 import { type SniffedFormat, sniffFormat } from '../input/sniff';
-import type { ResolvedOptions } from '../set/options';
+import { contentTypeOf, type ResolvedOptions } from '../set/options';
 import type {
 	CropBox,
 	ImageVariant,
@@ -90,7 +90,7 @@ function variantOf(
 		size,
 		width: size,
 		height: size,
-		contentType: format === 'png' ? 'image/png' : 'image/webp',
+		contentType: contentTypeOf(format),
 		bytes,
 	}));
 }
