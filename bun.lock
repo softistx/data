@@ -191,7 +191,7 @@
     },
     "packages/redis": {
       "name": "@softistx/redis",
-      "version": "0.15.0",
+      "version": "0.16.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
         "redis-memory-server": "0.17.1",
