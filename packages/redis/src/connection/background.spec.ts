@@ -33,21 +33,21 @@ afterEach(() => {
 	for (const child of spawned.splice(0)) child.kill();
 });
 
-async function startAt(port: number): Promise<void> {
-	spawned.push(
-		Bun.spawn(
-			[
-				await redisBinary(),
-				'--port',
-				String(port),
-				'--save',
-				'',
-				'--bind',
-				'127.0.0.1',
-			],
-			{ stdout: 'ignore', stderr: 'ignore' },
-		),
+async function startAt(port: number): Promise<Bun.Subprocess> {
+	const child = Bun.spawn(
+		[
+			await redisBinary(),
+			'--port',
+			String(port),
+			'--save',
+			'',
+			'--bind',
+			'127.0.0.1',
+		],
+		{ stdout: 'ignore', stderr: 'ignore' },
 	);
+	spawned.push(child);
+	return child;
 }
 
 /** Bun's client, as the consumers open it: unconnected, nothing queued while down. */
@@ -240,6 +240,172 @@ describe('connectInBackground', () => {
 		await client.set('k', 'v');
 		expect(await client.get('k')).toBe('v');
 	}, 30_000);
+});
+
+describe('a connection that drops after it was established', () => {
+	/** Bun's client with few retries, so it gives up fast, as it does after 30 to 40 s by default. */
+	function fragile(port: number): RedisClient {
+		const client = new RedisClient(`redis://127.0.0.1:${port}`, {
+			enableOfflineQueue: false,
+			connectionTimeout: 200,
+			maxRetries: 1,
+		});
+		clients.push(client);
+		return client;
+	}
+
+	async function connectedAt(port: number) {
+		const redis = await startAt(port);
+		await answering(port);
+		return redis;
+	}
+
+	test('keeps retrying past maxRetries, reports down and up once per outage', async () => {
+		const port = await freePort();
+		const first = await connectedAt(port);
+		const client = fragile(port);
+		await client.connect();
+		const events: string[] = [];
+		const background = connectInBackground(client, {
+			...fast,
+			onDown: () => events.push('down'),
+			onUp: () => events.push('up'),
+		});
+		await background.connected;
+		expect(events).toEqual([]);
+
+		first.kill();
+		await until(() => events.includes('down'));
+		// Down for longer than Bun's retries: the client has given up.
+		await until(() => !client.connected);
+		await Bun.sleep(QUIET_MS);
+		expect(events).toEqual(['down']);
+		await startAt(port);
+		await until(() => events.includes('up'));
+		// No new connect() of ours: the package reconnected.
+		await client.set('k', 'v');
+		expect(await client.get('k')).toBe('v');
+		expect(events).toEqual(['down', 'up']);
+
+		// A second outage is reported once more, and recovered the same way.
+		const second = spawned[spawned.length - 1];
+		second?.kill();
+		await until(() => events.length === 3);
+		await startAt(port);
+		await until(() => events.length === 4);
+		expect(events).toEqual(['down', 'up', 'down', 'up']);
+		expect(await client.get('k')).toBeNull();
+		background.stop();
+	}, 60_000);
+
+	test('stop() after the connection was made ends the retries of a later drop', async () => {
+		const port = await freePort();
+		const first = await connectedAt(port);
+		const client = fragile(port);
+		await client.connect();
+		const events: string[] = [];
+		const attempts = countConnects(client);
+		const background = connectInBackground(client, {
+			...fast,
+			onDown: () => events.push('down'),
+		});
+		await background.connected;
+		background.stop();
+		first.kill();
+		await until(() => !client.connected);
+		await Bun.sleep(QUIET_MS);
+		await startAt(port);
+		await answering(port);
+		await Bun.sleep(QUIET_MS);
+		expect(attempts.count).toBe(0);
+		expect(events).toEqual([]);
+		expect(client.connected).toBe(false);
+	}, 30_000);
+
+	test('stop() during an outage ends the retries', async () => {
+		const port = await freePort();
+		const first = await connectedAt(port);
+		const client = fragile(port);
+		await client.connect();
+		const events: string[] = [];
+		const attempts = countConnects(client);
+		const background = connectInBackground(client, {
+			...fast,
+			onDown: () => events.push('down'),
+			onUp: () => events.push('up'),
+		});
+		first.kill();
+		await until(() => events.includes('down'));
+		await until(() => attempts.count >= 2);
+		background.stop();
+		await Bun.sleep(QUIET_MS);
+		const after = attempts.count;
+		await startAt(port);
+		await answering(port);
+		await Bun.sleep(QUIET_MS);
+		expect(attempts.count).toBe(after);
+		expect(events).toEqual(['down']);
+	}, 30_000);
+
+	test("a handler on the client's onclose is still called", async () => {
+		const port = await freePort();
+		const first = await connectedAt(port);
+		const client = fragile(port);
+		await client.connect();
+		let closed = 0;
+		client.onclose = () => {
+			closed += 1;
+		};
+		const background = connectInBackground(client, fast);
+		first.kill();
+		await until(() => closed >= 1);
+		background.stop();
+	}, 30_000);
+
+	test('client.close() by its owner ends the retries too', async () => {
+		const port = await freePort();
+		await connectedAt(port);
+		const client = fragile(port);
+		await client.connect();
+		const attempts = countConnects(client);
+		const events: string[] = [];
+		connectInBackground(client, { ...fast, onDown: () => events.push('down') });
+		client.close();
+		await Bun.sleep(QUIET_MS);
+		expect(attempts.count).toBe(0);
+		expect(events).toEqual([]);
+	}, 30_000);
+
+	test('openRedis: close() ends the retries of a later drop, and the connection recovers meanwhile', async () => {
+		const port = await freePort();
+		const first = await connectedAt(port);
+		const client = fragile(port);
+		const events: string[] = [];
+		const redis = await openRedis(
+			defineRedis({
+				client,
+				prefix: 'app',
+				limits,
+				background: {
+					...fast,
+					onDown: () => events.push('down'),
+					onUp: () => events.push('up'),
+				},
+			}),
+		);
+		try {
+			await until(() => client.connected);
+			first.kill();
+			await until(() => events.includes('down'));
+			await startAt(port);
+			await until(() => events.includes('up'));
+			expect(
+				(await redis.limits.login.consume({ ip: '4.4.4.4' })).allowed,
+			).toBe(true);
+		} finally {
+			await redis.close();
+		}
+	}, 45_000);
 });
 
 describe('openRedis with a client that is not connected', () => {
