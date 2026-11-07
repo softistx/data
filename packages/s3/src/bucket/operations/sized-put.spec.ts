@@ -191,8 +191,11 @@ describe('a streamed put', () => {
 		expect(await bucket.exists(where)).toBe(false);
 	});
 
-	test('an endpoint that never connects is TIMEOUT, though the source was never pulled', async () => {
-		// Non-routable: the connection hangs, so `fetch` never asks for a chunk.
+	test('an endpoint that never connects ends inside the deadline, though the source was never pulled', async () => {
+		// Non-routable: where the connection hangs, `fetch` never asks for a
+		// chunk and only the deadline ends the call. A network that refuses the
+		// address at once (some CI runners) gives ConnectionClosed instead: the
+		// call must still end inside the deadline, never hang.
 		const bucket = bindBucket(uploads, {
 			...servers.s3.options,
 			endpoint: 'http://10.255.255.1:81',
@@ -209,8 +212,9 @@ describe('a streamed put', () => {
 				},
 			),
 		);
-		expect((error as S3Error).code).toBe('TIMEOUT');
-		expect((error as S3Error).message).toContain('nothing moved in 500ms');
+		const { code, message } = error as S3Error;
+		expect(['TIMEOUT', 'ConnectionClosed']).toContain(code);
+		if (code === 'TIMEOUT') expect(message).toContain('nothing moved in 500ms');
 		expect(performance.now() - started).toBeLessThan(3000);
 		expect(pulled).toBe(0);
 	});
