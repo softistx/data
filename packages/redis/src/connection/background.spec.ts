@@ -362,6 +362,57 @@ describe('a connection that drops after it was established', () => {
 		background.stop();
 	}, 30_000);
 
+	test('the client reports itself closed when its onclose runs, and only then is the outage taken', async () => {
+		const port = await freePort();
+		const first = await connectedAt(port);
+		const client = fragile(port);
+		await client.connect();
+		const seen: boolean[] = [];
+		client.onclose = () => {
+			seen.push(client.connected);
+		};
+		const events: string[] = [];
+		const background = connectInBackground(client, {
+			...fast,
+			onDown: () => events.push('down'),
+		});
+		await background.connected;
+		first.kill();
+		await until(() => events.includes('down'));
+		expect(seen.length).toBeGreaterThanOrEqual(1);
+		expect(seen.every((connected) => !connected)).toBe(true);
+		background.stop();
+	}, 30_000);
+
+	test('a close notice while the client still says it is connected is not an outage', async () => {
+		let connected = true;
+		const stub = {
+			get connected() {
+				return connected;
+			},
+			onclose: undefined as ((error: Error) => void) | undefined,
+			close() {},
+			connect: async () => {
+				connected = true;
+			},
+		};
+		const events: string[] = [];
+		const background = connectInBackground(stub as unknown as RedisClient, {
+			...fast,
+			onDown: () => events.push('down'),
+			onUp: () => events.push('up'),
+		});
+		await background.connected;
+		stub.onclose?.(new Error('spurious'));
+		await Bun.sleep(QUIET_MS);
+		expect(events).toEqual([]);
+		connected = false;
+		stub.onclose?.(new Error('closed'));
+		await until(() => events.includes('up'));
+		expect(events).toEqual(['down', 'up']);
+		background.stop();
+	});
+
 	test('client.close() by its owner ends the retries too', async () => {
 		const port = await freePort();
 		await connectedAt(port);

@@ -110,6 +110,22 @@ item shipped in is the only number on this page.
 
 ## Shipped
 
+- **A connection that drops is retried too** (0.16.0) — the background connect keeps
+  going after Redis was reached: each time Bun's client gives a connection up,
+  past its `maxRetries`, the retries start over with the same backoff, so a
+  Redis that was down for longer is reached again with no new `connect()` and
+  no huge `maxRetries`. `onDown` and `onUp` still fire once per outage.
+  `stop()`, `redis.close()` and `client.close()` end the retries, and a handler
+  already set on the client's `onclose` keeps being called.
+- **Connecting in the background until Redis answers** (0.15.0) — Bun's client never
+  retries a first `connect()` that failed, so an application started before
+  Redis saw errors on every call until it restarted. `openRedis` now connects a
+  handed-in client that is not connected yet in the background, retrying with
+  a backoff (200 ms doubling to 5 s), and an instance's
+  `background: { onDown, onUp, backoff }` reports the down and up transitions
+  once each. `connectInBackground(client, options)` does the same for a client
+  used without `openRedis`, and `stop()` ends it.
+
 - **A queue** (0.9.0) — jobs typed by a schema, run by workers at least once:
   - **Core** — delays and priorities; workers that run jobs at least once, with
     a lease per job, retries with backoff, and retention of what completed or
