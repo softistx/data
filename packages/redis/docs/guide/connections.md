@@ -76,7 +76,7 @@ ones that change how a connect behaves, with Bun 1.4's defaults:
 | --- | --- | --- | --- |
 | `connectionTimeout` | `number` | `10_000` | milliseconds allowed for one connection attempt |
 | `autoReconnect` | `boolean` | `true` | reconnects after a drop — and retries a first connect, which is why a connect to a dead port takes far longer than `connectionTimeout` |
-| `maxRetries` | `number` | `20` | reconnection attempts before the client gives up (about 30 to 40 s of waiting; `openRedis` then keeps retrying a client it was handed unconnected) |
+| `maxRetries` | `number` | `20` | reconnection attempts before the client gives up (about 30 to 40 s of waiting; `openRedis` then keeps retrying a client it was handed unconnected, at start-up and after a later drop) |
 | `idleTimeout` | `number` | `0` (none) | milliseconds of silence from the server before Bun closes the connection |
 | `enableOfflineQueue` | `boolean` | `true` | queues commands issued while disconnected instead of failing them |
 | `enableAutoPipelining` | `boolean` | `true` | sends commands issued in the same tick together |
@@ -235,7 +235,7 @@ This package's other codes — `LOCK_HELD`, `LOCK_LOST`, `INVALID` — belong to
 
 ## Starting while Redis is down
 
-A client handed to `openRedis` without being connected is connected in the background, and retried with a backoff until Redis answers, past Bun's own `maxRetries`. See [Starting while Redis is down](../../README.md#starting-while-redis-is-down) for `background: { onDown, onUp, backoff }` and `connectInBackground`.
+A client handed to `openRedis` without being connected is connected in the background, and retried with a backoff until Redis answers, past Bun's own `maxRetries`. A connection that drops after it was established is retried the same way once Bun gives up, with `onDown` and `onUp` once per outage; `redis.close()` or `client.close()` ends it. See [Starting while Redis is down](../../README.md#starting-while-redis-is-down) for `background: { onDown, onUp, backoff }` and `connectInBackground`.
 
 ## Next
 

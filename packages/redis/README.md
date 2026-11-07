@@ -519,10 +519,12 @@ Hand `openRedis` an unconnected client and it connects in the background,
 retrying with a growing pause (200 ms doubling to 5 s) until Redis answers. The
 application starts at once; a call fails at once (`enableOfflineQueue: false`)
 until Redis is up, then works, and the queue workers and rate limits recover
-with no restart. Bun alone does not: once its `maxRetries` (about 30 to 40 s with the defaults) are spent, the
-client stays closed, and every command throws until the process restarts
-(measured on Bun 1.4.4, with `maxRetries` spent: seen after a host reboot, where
-every container starts at once).
+with no restart. The same holds for a connection that drops later: Redis
+restarted, a network blip, an outage longer than Bun's `maxRetries`. Bun alone
+does not recover: once its `maxRetries` (about 30 to 40 s with the defaults)
+are spent, the client stays closed, and every command throws until the process
+restarts (measured on Bun 1.4.4, with `maxRetries` spent: seen after a host
+reboot, where every container starts at once).
 
 ```ts
 import { defineRedis, openRedis } from '@softistx/redis';
@@ -551,16 +553,19 @@ client.close();
 ```
 
 No `client.connect()` call is needed, and one that stays is harmless. `onDown`
-fires once, at the first failed attempt, and `onUp` once, when Redis answers
-after it (neither if Redis was up at once). `background.backoff` is
-`{ initialMs, maxMs }`. A client that is already connected is left alone, and
-`background` is refused beside a `uri`, which waits for Redis. Without
+fires once per outage (at the first failed attempt, or when Bun gives up on a
+connection that dropped), and `onUp` once, when Redis answers after it
+(neither if Redis was up at once, nor for a drop Bun's own retries cured). `background.backoff` is
+`{ initialMs, maxMs }`. A client that is already connected is not reconnected by
+`openRedis`, and `background` is refused beside a `uri`, which waits for Redis. Without
 `openRedis`, `connectInBackground(client, options)` does the same and returns
 `{ connected, stop() }`; `backoff` values must be whole milliseconds, at least 1. Bun's own reconnect gives up after `maxRetries` (about 30 to 40 s
-with the defaults); the package's retry takes over from there, so a Redis that
-comes up minutes late is still reached at start-up. Raise `maxRetries` on the client too if
-you also want Bun to keep reconnecting a dropped connection for longer. The
-retries cover the first connection only.
+with the defaults); the package's retry takes over from there, at start-up and
+after a drop alike, with the same backoff, so a Redis that comes up minutes late
+is still reached with no `maxRetries: 1_000_000` on the client. It hooks the
+client's `onclose` (a handler you set before stays called, and `client.close()`
+or `stop()` ends the retries; `connectInBackground` wraps `client.close`); do not
+replace `onclose` afterwards, or the retries after a drop silently stop.
 
 ### Connection
 
