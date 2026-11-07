@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.16.1
+
+### Patch Changes
+
+- [#370](https://github.com/softistx/nxgt-data/pull/370) [`5c94719`](https://github.com/softistx/nxgt-data/commit/5c94719def1089175d1a48b18f5aae15e9cd265d) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Split the background connect into a close watch and a connect retry, and take a close notice as an outage only when the client reports itself closed. No change for consumers.
+
 ## 0.16.0
 
 ### Minor Changes
