@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { RedisClient } from 'bun';
+import { rejection } from '../../test/rejection';
 import { redisBinary } from '../../test/server';
 import * as limits from '../../test/wiring/limits';
 import * as queues from '../../test/wiring/queues';
@@ -69,6 +70,38 @@ async function until(check: () => boolean | Promise<boolean>, ms = 15_000) {
 	throw new Error(`not true after ${ms}ms`);
 }
 
+/** Redis answers on the port: polled, so a slow spawn is waited for, not guessed. */
+async function answering(port: number): Promise<void> {
+	await until(async () => {
+		const probe = new RedisClient(`redis://127.0.0.1:${port}`, {
+			autoReconnect: false,
+			connectionTimeout: 300,
+		});
+		try {
+			await probe.connect();
+			return true;
+		} catch {
+			return false;
+		} finally {
+			probe.close();
+		}
+	});
+}
+
+/** Counts the connect() calls the package makes, so "retrying" is observed. */
+function countConnects(client: RedisClient): { count: number } {
+	const seen = { count: 0 };
+	const original = client.connect.bind(client);
+	client.connect = () => {
+		seen.count += 1;
+		return original();
+	};
+	return seen;
+}
+
+/** Absence cannot be polled for; this only bounds a check that passes when nothing happens. */
+const QUIET_MS = 500;
+
 const fast = { backoff: { initialMs: 50, maxMs: 200 } };
 
 describe('the bug: a first connect() that fails is never retried by Bun', () => {
@@ -77,8 +110,9 @@ describe('the bug: a first connect() that fails is never retried by Bun', () => 
 		const client = unconnected(port);
 		await client.connect().catch(() => undefined);
 		await startAt(port);
-		await Bun.sleep(1_000);
-		await expect(client.get('k')).rejects.toThrow();
+		await answering(port);
+		const error = await rejection(client.get('k'));
+		expect(error).toBeInstanceOf(Error);
 		expect(client.connected).toBe(false);
 	}, 30_000);
 });
@@ -102,7 +136,6 @@ describe("Redis later than Bun's own retries", () => {
 		});
 		// Bun\'s own attempts are spent: connect() has rejected at least once.
 		await until(() => events.includes('down'), 60_000);
-		await Bun.sleep(1_000);
 		expect(client.connected).toBe(false);
 		await startAt(port);
 		await background.connected;
@@ -129,7 +162,7 @@ describe('connectInBackground', () => {
 			onDown: () => events.push('down'),
 			onUp: () => events.push('up'),
 		});
-		await Bun.sleep(600);
+		await until(() => events.includes('down'));
 		expect(events).toEqual(['down']);
 		await startAt(port);
 		await background.connected;
@@ -163,13 +196,17 @@ describe('connectInBackground', () => {
 	test('stop() ends the retries: a Redis that comes later is not joined', async () => {
 		const port = await freePort();
 		const client = unconnected(port);
+		const attempts = countConnects(client);
 		const background = connectInBackground(client, fast);
-		await Bun.sleep(300);
+		await until(() => attempts.count >= 2);
 		background.stop();
 		background.stop();
-		await Bun.sleep(300);
+		await Bun.sleep(QUIET_MS);
+		const after = attempts.count;
 		await startAt(port);
-		await Bun.sleep(1_000);
+		await answering(port);
+		await Bun.sleep(QUIET_MS);
+		expect(attempts.count).toBe(after);
 		expect(client.connected).toBe(false);
 	}, 30_000);
 
@@ -182,7 +219,6 @@ describe('connectInBackground', () => {
 				throw new Error('log failed');
 			},
 		});
-		await Bun.sleep(300);
 		await startAt(port);
 		await background.connected;
 		expect(client.connected).toBe(true);
@@ -193,7 +229,6 @@ describe('connectInBackground', () => {
 		const client = unconnected(port);
 		const background = connectInBackground(client, fast);
 		client.connect().catch(() => undefined);
-		await Bun.sleep(300);
 		await startAt(port);
 		await background.connected;
 		await client.set('k', 'v');
@@ -224,15 +259,15 @@ describe('openRedis with a client that is not connected', () => {
 		});
 		try {
 			// Down: a call fails at once, it does not hang.
-			await expect(
-				redis.limits.login.consume({ ip: '1.1.1.1' }),
-			).rejects.toThrow();
+			expect(
+				await rejection(redis.limits.login.consume({ ip: '1.1.1.1' })),
+			).toBeInstanceOf(Error);
 			const seen: string[] = [];
 			const worker = redis.queues.mails.work((job) => {
 				seen.push(job.data.to);
 				return { messageId: 'm1' };
 			});
-			await Bun.sleep(300);
+			await until(() => events.includes('down'));
 			await startAt(port);
 			await until(() => client.connected);
 			expect(events).toEqual(['down', 'up']);
@@ -254,11 +289,16 @@ describe('openRedis with a client that is not connected', () => {
 	test('close() stops the retries, and leaves the client to its owner', async () => {
 		const port = await freePort();
 		const client = unconnected(port);
+		const attempts = countConnects(client);
 		const redis = await open(client, fast);
-		await Bun.sleep(300);
+		await until(() => attempts.count >= 2);
 		await redis.close();
+		await Bun.sleep(QUIET_MS);
+		const after = attempts.count;
 		await startAt(port);
-		await Bun.sleep(1_000);
+		await answering(port);
+		await Bun.sleep(QUIET_MS);
+		expect(attempts.count).toBe(after);
 		expect(client.connected).toBe(false);
 	}, 30_000);
 
@@ -290,7 +330,6 @@ describe('openRedis with a client that is not connected', () => {
 		const client = unconnected(port);
 		const redis = await open(client, fast);
 		client.connect().catch(() => undefined);
-		await Bun.sleep(300);
 		await startAt(port);
 		await until(() => client.connected);
 		expect((await redis.limits.login.consume({ ip: '3.3.3.3' })).allowed).toBe(
