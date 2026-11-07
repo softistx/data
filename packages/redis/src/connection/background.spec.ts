@@ -146,11 +146,17 @@ describe("Redis later than Bun's own retries", () => {
 });
 
 describe('connectInBackground', () => {
-	test('a backoff that is not a pause is refused', () => {
+	test.each([
+		{ initialMs: 0 },
+		{ initialMs: 1.5 },
+		{ initialMs: -1 },
+		{ maxMs: 0 },
+		{ maxMs: Number.NaN },
+	])('a backoff that is not a pause is refused: %p', (backoff) => {
 		const client = unconnected(1);
-		expect(() =>
-			connectInBackground(client, { backoff: { initialMs: 0 } }),
-		).toThrow(/backoff.initialMs/);
+		expect(() => connectInBackground(client, { backoff })).toThrow(
+			/backoff\.(initialMs|maxMs)/,
+		);
 	});
 
 	test('retries until Redis answers, and reports down and up once each', async () => {

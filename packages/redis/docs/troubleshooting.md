@@ -535,6 +535,12 @@ const local = localChannels({ channels });
 **Why:** a `uri` is awaited until Redis answers, so there is nothing to retry in the background.
 **Fix:** pass an unconnected `client` with `background`, or drop the option.
 
+### `connectInBackground: backoff.initialMs is not a pause`
+
+**When:** `backoff.initialMs` or `backoff.maxMs` is 0, negative, a fraction or `NaN`.
+**Why:** a pause of 0 would retry in a tight loop while Redis is down.
+**Fix:** use whole milliseconds, at least 1 (`maxMs` below `initialMs` is raised to `initialMs`).
+
 ### `ping: no answer in 2000ms`
 
 **When:** `connection.ping()`, when `PING` did not come back within the

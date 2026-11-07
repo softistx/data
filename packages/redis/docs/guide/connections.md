@@ -76,7 +76,7 @@ ones that change how a connect behaves, with Bun 1.4's defaults:
 | --- | --- | --- | --- |
 | `connectionTimeout` | `number` | `10_000` | milliseconds allowed for one connection attempt |
 | `autoReconnect` | `boolean` | `true` | reconnects after a drop — and retries a first connect, which is why a connect to a dead port takes far longer than `connectionTimeout` |
-| `maxRetries` | `number` | `20` | reconnection attempts before the client gives up |
+| `maxRetries` | `number` | `20` | reconnection attempts before the client gives up (about 30 to 40 s of waiting; `openRedis` then keeps retrying a client it was handed unconnected) |
 | `idleTimeout` | `number` | `0` (none) | milliseconds of silence from the server before Bun closes the connection |
 | `enableOfflineQueue` | `boolean` | `true` | queues commands issued while disconnected instead of failing them |
 | `enableAutoPipelining` | `boolean` | `true` | sends commands issued in the same tick together |
@@ -233,13 +233,13 @@ you unchanged. `CONNECTION` is only what this package decides.
 This package's other codes — `LOCK_HELD`, `LOCK_LOST`, `INVALID` — belong to
 [caches](cache.md), [locks](locks.md) and [pub/sub](channels.md).
 
+## Starting while Redis is down
+
+A client handed to `openRedis` without being connected is connected in the background, and retried with a backoff until Redis answers, past Bun's own `maxRetries`. See [Starting while Redis is down](../../README.md#starting-while-redis-is-down) for `background: { onDown, onUp, backoff }` and `connectInBackground`.
+
 ## Next
 
 - [Caches](cache.md) — `bindCache(redis.client, …)`.
 - [Locks](locks.md) — `withLock(redis.client, …)`.
 - [Pub/sub](channels.md) — `publish` and `subscribe`, which duplicates the
   client rather than holding this one.
-
-## Starting while Redis is down
-
-A client handed to `openRedis` without being connected is connected in the background, and retried with a backoff until Redis answers, past Bun's own `maxRetries`. See [Starting while Redis is down](../../README.md#starting-while-redis-is-down) for `background: { onDown, onUp, backoff }` and `connectInBackground`.
