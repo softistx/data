@@ -494,7 +494,8 @@ await connectRedis(url, { autoReconnect: false }); // fails fast, for a health c
 container at once and ignores `depends_on`), with an unconnected client handed
 to `openRedis` and `client.connect()` called in the background. Every queue
 worker and rate-limit call then fails with `RedisError` (Bun's "Connection has
-failed") even though Redis is up.
+failed") even though Redis is up. The same happens when Redis restarts, or
+the network drops, for longer than `maxRetries` allows while the application runs.
 **Why:** Bun's client retries only `maxRetries` times (about 30 to 40 s with the defaults) and then stays closed for good (`ERR_REDIS_CONNECTION_CLOSED`); a Redis
 that comes up later is never reached.
 **Fix:** drop your own `client.connect()` and let `openRedis` connect in the

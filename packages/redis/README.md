@@ -564,7 +564,8 @@ with the defaults); the package's retry takes over from there, at start-up and
 after a drop alike, with the same backoff, so a Redis that comes up minutes late
 is still reached with no `maxRetries: 1_000_000` on the client. It hooks the
 client's `onclose` (a handler you set before stays called, and `client.close()`
-or `stop()` ends the retries); do not replace `onclose` afterwards.
+or `stop()` ends the retries; `connectInBackground` wraps `client.close`); do not
+replace `onclose` afterwards, or the retries after a drop silently stop.
 
 ### Connection
 
