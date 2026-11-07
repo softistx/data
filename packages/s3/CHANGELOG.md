@@ -1,5 +1,13 @@
 # @softistx/s3
 
+## 0.13.0
+
+### Minor Changes
+
+- [#353](https://github.com/softistx/nxgt-data/pull/353) [`8426eee`](https://github.com/softistx/nxgt-data/commit/8426eeebafb574b0b5c718cd6fabe45468ea1597) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `open(params, { range?, timeoutMs })`, a streamed read: the body arrives chunk by chunk with `size`, `contentLength` (both `number | undefined`), `contentType`, `contentEncoding`, `contentDisposition`, `cacheControl`, `eTag`, `lastModified` and `contentRange`, or `undefined` for a missing object. `range` takes `{ start, end? }` (end exclusive) or `{ suffix }` with 206 semantics; a range starting at or past the end throws the new `S3Error` code `RANGE_NOT_SATISFIABLE` (with `error.objectSize`, set only when the service gave the size). The bytes come back as stored (no gzip decoding). The deadline covers the time to the response headers only, and cancelling the stream aborts the request.
+
+- [#354](https://github.com/softistx/nxgt-data/pull/354) [`8145328`](https://github.com/softistx/nxgt-data/commit/814532894f292bde8c4030e5e6e0cdafc3d47eeb) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add a streamed `put`: `put(params, stream, { size })` takes a `ReadableStream` or an `AsyncIterable` of bytes and sends it as it is read, never held in memory, and a call's own `timeoutMs` is an idle deadline for it (each wait for a chunk or for the service's answer; a slow transfer that keeps moving is never cut, a stall is `TIMEOUT`); the bucket's default `timeoutMs` does not apply to a streamed put. `size` is checked against the bucket's `maxSize` before anything is sent (`TOO_LARGE`), so a bucket with a `maxSize` now takes a stream; the bytes actually sent are counted, and a stream that ends short or runs long aborts the upload with the new `S3Error` code `SIZE_MISMATCH`, storing nothing; a source that throws or gives non-bytes is the new code `SOURCE_FAILED`, with its error as `cause`. A `size` on a body that knows its own length, or an `AsyncIterable` without a `size`, is `WRONG_OPTION`. New types `StreamOptions` and `StreamBody`.
+
 ## 0.12.0
 
 ### Minor Changes
