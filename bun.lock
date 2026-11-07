@@ -108,7 +108,7 @@
     },
     "packages/image": {
       "name": "@softistx/image",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "devDependencies": {
         "@softistx/s3": "workspace:^",
         "@types/bun": "^1.4.4",
@@ -208,7 +208,7 @@
     },
     "packages/s3": {
       "name": "@softistx/s3",
-      "version": "0.12.0",
+      "version": "0.13.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
       },
