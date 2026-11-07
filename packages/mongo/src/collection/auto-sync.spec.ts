@@ -25,7 +25,7 @@ beforeEach(async () => {
 	// case would think the collection it can no longer see is already synced.
 	resetAutoSync(t.db);
 });
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 const invoices = defineCollection({
 	name: 'invoices',

@@ -24,7 +24,7 @@ beforeEach(async () => {
 	await getCollection(t.db, users).sync();
 	await getCollection(t.db, posts).sync();
 });
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 const stored = (name: string) => t.db.collection(name).find().toArray();
 

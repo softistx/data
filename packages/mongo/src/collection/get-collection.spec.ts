@@ -23,7 +23,7 @@ beforeAll(async () => {
 	t = await startMongo();
 }, 120_000);
 beforeEach(() => t.reset());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 /** The three repositories, on collections that exist. */
 async function collections() {

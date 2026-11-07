@@ -27,7 +27,7 @@ beforeEach(async () => {
 	await getCollection(t.db, users).sync();
 });
 afterEach(() => t.clearFailures());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 const collection = () => getCollection(t.db, users);
 const emails = async () =>

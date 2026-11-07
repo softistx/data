@@ -20,7 +20,7 @@ beforeAll(async () => {
 	t = await startMongo();
 }, 120_000);
 beforeEach(() => t.reset());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 /** The collection's options, as `listCollections` reports them. */
 const optionsOf = async (name: string) => {

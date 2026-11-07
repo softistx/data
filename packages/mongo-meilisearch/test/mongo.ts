@@ -65,7 +65,11 @@ export async function startMongo(
 	});
 
 	const uri = replSet.getUri(dbName);
-	const client = await MongoClient.connect(uri);
+	// A start that fails after mongod is up must not leave it running.
+	const client = await MongoClient.connect(uri).catch(async (error) => {
+		await replSet.stop({ doCleanup: true }).catch(() => undefined);
+		throw error;
+	});
 	const db = client.db(dbName);
 
 	return {

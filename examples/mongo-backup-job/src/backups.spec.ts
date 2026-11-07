@@ -11,10 +11,10 @@ let folder: string;
 beforeAll(async () => {
 	server = await startMongo();
 	folder = await mkdtemp(join(tmpdir(), 'mongo-backup-job-'));
-});
+}, 120_000);
 afterAll(async () => {
-	await server.stop();
-	await rm(folder, { recursive: true, force: true });
+	await server?.stop();
+	if (folder) await rm(folder, { recursive: true, force: true });
 });
 
 test('names what the environment misses, and quotes no value', () => {

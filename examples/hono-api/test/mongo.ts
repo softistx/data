@@ -42,7 +42,7 @@ export function useMongo(database: string) {
 				options: { maxPageSize: 50 },
 			}),
 		);
-	});
+	}, 120_000);
 
 	beforeEach(async () => {
 		await state.mongo.db.dropDatabase();
@@ -53,9 +53,9 @@ export function useMongo(database: string) {
 	});
 
 	afterAll(async () => {
-		await state.mongo.close();
+		await state.mongo?.close();
 		await closeMongo();
-		await replSet.stop({ doCleanup: true });
+		await replSet?.stop({ doCleanup: true });
 	});
 
 	return state;
