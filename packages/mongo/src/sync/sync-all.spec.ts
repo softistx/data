@@ -19,7 +19,7 @@ beforeAll(async () => {
 	t = await startMongo('nxgt-sync-all');
 }, 120_000);
 beforeEach(() => t.reset());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 describe('the registry', () => {
 	test('defining a collection is what registers it', () => {

@@ -35,7 +35,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
 	await Promise.all(open.splice(0).map((s) => s.close()));
-	await t.stop();
+	await t?.stop();
 });
 
 function track<S extends ChangeSubscription>(subscription: S): S {

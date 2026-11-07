@@ -21,7 +21,7 @@ beforeAll(async () => {
 	t = await startMongo('nxgt-migrations');
 }, 120_000);
 beforeEach(() => t.reset());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 interface Post {
 	_id: number;

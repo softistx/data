@@ -35,7 +35,7 @@ beforeEach(async () => {
 	await t.db.collection('users').deleteMany({});
 	await t.db.collection('tickets').deleteMany({});
 });
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 const stored = (name: string) => t.db.collection(name).find().toArray();
 const loose = (values: object) => values as never;

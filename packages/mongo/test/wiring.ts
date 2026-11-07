@@ -68,14 +68,17 @@ export function useMongo(name: string) {
 	const Mongos: { close(): Promise<void> }[] = [];
 	beforeAll(async () => {
 		Object.assign(server, await startMongo(name));
-	});
+		// A cold mongod on a loaded runner outlasts Bun's 5 s hook default; the
+		// server's own `launchTimeout` is 60 s, so the hook allows more.
+	}, 120_000);
 	beforeEach(async () => {
 		await server.reset();
 	});
 	afterAll(async () => {
 		for (const mongo of Mongos) await mongo.close().catch(() => undefined);
 		await closeMongo();
-		await server.stop();
+		// Absent when the start failed or timed out: `server` is still empty.
+		await server.stop?.();
 	});
 	return {
 		server,

@@ -21,7 +21,7 @@ afterEach(async () => {
 	await closeMongo();
 });
 afterAll(async () => {
-	await t.stop();
+	await t?.stop();
 });
 
 /** Nothing listens there: a connect fails fast, with a short selection timeout. */

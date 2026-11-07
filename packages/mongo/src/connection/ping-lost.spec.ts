@@ -10,7 +10,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => {
 	await closeMongo();
-	if (!stopped) await t.stop();
+	if (!stopped) await t?.stop();
 });
 
 const TIMEOUT_MS = 500;
@@ -22,7 +22,7 @@ test('a ping right after the server is lost answers within its deadline, each ti
 	expect((await mongo.ping()).ok).toBe(true);
 
 	stopped = true;
-	await t.stop();
+	await t?.stop();
 
 	// Measured on mongodb 7.6.0: one ping fails fast on the dead socket, and
 	// one of the next may wait serverSelectionTimeoutMS (30 s) with timeoutMS

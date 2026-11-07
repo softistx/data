@@ -24,8 +24,8 @@ let keyFile: string;
 
 beforeAll(async () => {
 	server = await startMongo();
-});
-afterAll(() => server.stop());
+}, 120_000);
+afterAll(() => server?.stop());
 beforeEach(async () => {
 	await server.reset();
 	await server.client.db('restored').dropDatabase();

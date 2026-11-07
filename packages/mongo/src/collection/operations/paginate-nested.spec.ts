@@ -33,7 +33,7 @@ beforeAll(async () => {
 	t = await startMongo();
 }, 120_000);
 beforeEach(() => t.reset());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 /** 12 items: baseQuantity 0…3 with ties, names i01…i12. */
 async function seed() {

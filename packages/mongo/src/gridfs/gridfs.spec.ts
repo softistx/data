@@ -37,7 +37,7 @@ beforeEach(async () => {
 	resetBucketSync();
 	await t.reset();
 });
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 const bytes = (n: number, fill = 7) => new Uint8Array(n).fill(fill);
 

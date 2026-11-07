@@ -20,7 +20,7 @@ beforeAll(async () => {
 	t = await startMongo('nxgt-migration-lock');
 }, 120_000);
 beforeEach(() => t.reset());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 interface Lock {
 	_id: string;

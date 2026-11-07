@@ -19,7 +19,7 @@ beforeAll(async () => {
 	t = await startMongo();
 }, 120_000);
 beforeEach(() => t.reset());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 /** 25 posts: titles p01…p25, ranks 0…4 with ties. */
 async function seedPosts() {

@@ -24,7 +24,7 @@ beforeAll(async () => {
 	t = await startMongo();
 }, 120_000);
 beforeEach(() => t.reset());
-afterAll(() => t.stop());
+afterAll(() => t?.stop());
 
 async function synced() {
 	const collection = getCollection(t.db, users);

@@ -21,7 +21,10 @@ export async function startMongo() {
 		instanceOpts: [{ launchTimeout: 60_000 }],
 	});
 	const uri = replSet.getUri();
-	const client = await MongoClient.connect(uri);
+	const client = await MongoClient.connect(uri).catch(async (error) => {
+		await replSet.stop({ doCleanup: true }).catch(() => undefined);
+		throw error;
+	});
 	return {
 		uri,
 		client,
