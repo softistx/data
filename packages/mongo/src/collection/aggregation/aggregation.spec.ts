@@ -32,7 +32,7 @@ beforeEach(async () => {
 	await getCollection(t.db, bookings).sync();
 });
 afterAll(async () => {
-	await t.stop();
+	await t?.stop();
 });
 
 async function seed() {

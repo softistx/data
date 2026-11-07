@@ -37,7 +37,7 @@ afterEach(async () => {
 	await Promise.all(open.splice(0).map((s) => s.close()));
 });
 afterAll(async () => {
-	await t.stop();
+	await t?.stop();
 });
 
 /**
