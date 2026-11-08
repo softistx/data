@@ -106,7 +106,7 @@ await withLock(redis.client, 'invoices:nightly', sendInvoices, {
 
 ## Rate limits and idempotency
 
-Two guards, **wired, or bound by hand**. Wired, they are `redis.limits.<name>`
+Guards, **wired, or bound by hand** (quotas, below, only by hand). Wired, they are `redis.limits.<name>`
 and `redis.idempotency.<name>`, bound by `openRedis` under the instance's
 prefix (see Wiring); by hand, `bindRateLimit` and `bindIdempotency` take any
 Bun `RedisClient` — the `redis.instances.default.client` of a wiring, or one
@@ -153,6 +153,38 @@ It is **GCRA**, one Lua script over one key, in exact integers; a denial and a
 `peek` write nothing, and an idle limit leaves no key. The
 [rate limits guide](docs/guide/guard/rate-limits.md) has the algorithm, choosing
 `burst`, costs, and the `RateLimit-*` headers.
+
+**A quota** — a cap per calendar window (a day, an hour), with refunds. Unlike a
+rate limit, whose bucket refills continuously, the count starts again at 0 when
+the window ends. Quotas are bound by hand for now, not wired by `openRedis`:
+
+```ts
+import { bindQuota, defineQuota } from '@softistx/redis';
+
+export const aiDaily = defineQuota({
+	name: 'ai.cap',          // put the prefix here: no instance prefix is added
+	key: (p: { workspaceId: string }) => p.workspaceId,
+	cap: 200,
+	window: 'utc-day',       // or a length in MILLISECONDS, aligned on the epoch
+});
+
+const ai = bindQuota(client, aiDaily);   // `client`: a Bun RedisClient
+
+const held = await ai.reserve({ workspaceId: 'w1' });   // counts 1 if it fits
+if (!held.allowed) {
+	// 402: held.resetAfter is the milliseconds until the window ends
+}
+try {
+	await callProvider();
+} catch (error) {
+	await ai.release({ workspaceId: 'w1' }, { period: held.period });   // refund into the same window
+	throw error;
+}
+```
+
+`enforce` throws `QUOTA_EXCEEDED` instead, and `peek(params, 0)` reads the
+count. The [quotas guide](docs/guide/guard/quotas.md) has the options, the
+results and a Hono route.
 
 **An idempotent operation** — run once per key, and replay the result to every
 repeat:
@@ -239,6 +271,8 @@ still store it — see Traps.
 | --- | --- |
 | `defineRateLimit({ name, key, limit, per, burst? })` | describes a rate limit; talks to nothing. Frozen. A definition that could never work is a bare `TypeError`, normally at import |
 | `bindRateLimit(client, definition)` | binds it to a `RedisClient`: `definition` (read-only: `limit`, `per`; bound by hand it is the given definition, wired it is a frozen copy with the prefixed name), `keyFor`, `consume(params, cost = 1, { timeoutMs? })`, `enforce` (throws `RATE_LIMITED`), `peek` (counts nothing; `cost` may be `0`) — all three take the same `{ timeoutMs? }` — and `reset`. Every duration is a delay in milliseconds, rounded up — never a date |
+| `defineQuota({ name, key, cap, window })` | describes a quota: `cap` units per `window`, `'utc-day'` or a length in **milliseconds** aligned on the epoch. Talks to nothing. Frozen. A definition that could never work is a bare `TypeError` |
+| `bindQuota(client, definition)` | binds it to a `RedisClient`, with no instance prefix: `definition`, `keyFor`, `reserve(params, cost = 1, { timeoutMs? })` (atomic; a refusal counts nothing), `enforce` (throws `QUOTA_EXCEEDED`), `peek` (`cost` may be `0`), `release(params, { cost?, period?, timeoutMs? })` (refunds into the window `period` names; never below 0) and `reset`. Results carry `allowed`, `cap`, `used`, `remaining`, `resetAfter` (a delay in milliseconds) and `period` |
 | `defineIdempotency({ name, key, ttl, lease?, schema })` | describes an idempotent operation; talks to nothing. Frozen. `ttl` in **seconds**, `lease` in **milliseconds** (default `10_000`) |
 | `bindIdempotency(client, definition)` | binds it to a `RedisClient`: `definition` (read-only: `ttl`, `lease`), `keyFor`, `run(params, work, { fingerprint?, wait?, timeoutMs? })` resolving to `{ value, replayed }`, and `forget(params)` |
 
@@ -812,19 +846,20 @@ number above zero, and `defineChannel` refuses an empty `name`.
 `connectRedis` throws a `TypeError` when a URI is already connected with other
 options. Redis's own failures come back as they are, from Bun's client.
 
-`GuardError` is what the rate limits and idempotency throw, with a `code` and
+`GuardError` is what the rate limits, quotas and idempotency throw, with a `code` and
 the `definition` it happened on — its `name`, never the key it built nor the
 params, which came from a request. It is its own class, not a `RedisError`.
 
 | `GuardErrorCode` | |
 | --- | --- |
 | `RATE_LIMITED` | `enforce` found the limit spent. Carries `retryAfter`, in milliseconds |
-| `COST` | a cost that is not a whole number from 1 (0 for `peek`) to the burst |
+| `QUOTA_EXCEEDED` | a quota's `enforce` found the window's cap spent. Carries `retryAfter`, in milliseconds until the window ends |
+| `COST` | a cost that is not a whole number from 1 (0 for `peek`) to the burst, or to a quota's cap |
 | `IN_PROGRESS` | `run` found the key still running — at once, or when its `wait` ran out. Carries `retryAfter`: milliseconds until that run's lease lapses **unless renewed**, which a live run does |
 | `MISMATCH` | `run` found the key first used with a different fingerprint — or with one where this call has none, or the reverse |
 | `INVALID` | what `work` returned does not match the schema — not stored, key given back; or what was stored no longer does — kept, and `work` **not** run again; or the record at the key is not one `run` wrote |
 | `LEASE_LOST` | the key was taken from the run before it finished — `forget`, or its lease lapsed because no renewal reached Redis for a whole lease — so a repeat may have run `work` too. Its result was not stored |
-| `TIMEOUT` | Redis did not answer within the call's `timeoutMs`. The script was sent and may still run: a `consume` or `enforce` may still count its cost, a `run` may still take its key or store its result |
+| `TIMEOUT` | Redis did not answer within the call's `timeoutMs`. The script was sent and may still run: a `consume`, `enforce` or quota `reserve` may still count its cost, a quota `release` may still refund, a `run` may still take its key or store its result |
 
 An `INVALID` message lists zod's issue **codes** only — never zod's messages
 nor the paths, which can quote what the value held. `defineRateLimit` and
@@ -1025,7 +1060,8 @@ Presence (`definePresence`, `localPresence`): [docs/guide/presence.md](docs/guid
   `redis.idempotency`](docs/guide/wiring/guards.md), `redis.lock` and `redis.ping`,
   several Redis instances, and who closes what.
 - [Rate limit and idempotency guides](docs/guide/guard/rate-limits.md) — GCRA,
-  choosing a rate and the HTTP recipe; [idempotency](docs/guide/guard/idempotency.md),
+  choosing a rate and the HTTP recipe; [quotas](docs/guide/guard/quotas.md),
+  calendar-window caps with refunds; [idempotency](docs/guide/guard/idempotency.md),
   the storage, the fingerprint, `ttl` and `lease`;
   [testing](docs/guide/guard/testing.md) against a real Redis, started by
   `@softistx/redis/testing`.

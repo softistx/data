@@ -1,6 +1,6 @@
 # Troubleshooting
 
-This package throws three errors of its own. `QueueError` is the queue's, in [its own part](#queues) of this page. `GuardError` is the rate limits' and idempotency's (`TIMEOUT` among its codes, for a call given `timeoutMs`), in
+This package throws three errors of its own. `QueueError` is the queue's, in [its own part](#queues) of this page. `GuardError` is the rate limits', quotas' and idempotency's (`TIMEOUT` among its codes, for a call given `timeoutMs`), in
 [its own part](#rate-limits-and-idempotency) of this page. `RedisError`, for everything else, has a `code` of
 `LOCK_HELD`, `LOCK_LOST`, `INVALID`, `CONNECTION` or `PING_TIMEOUT`, and the
 key or channel it happened on as `key` — never the value. `CONNECTION` and
@@ -197,6 +197,11 @@ application can handle.
     - [A limit barely limits anything](#a-limit-barely-limits-anything)
     - [Every limited caller has to wait much longer than `per`](#every-limited-caller-has-to-wait-much-longer-than-per)
     - [`WRONGTYPE Operation against a key holding the wrong kind of value`](#wrongtype-operation-against-a-key-holding-the-wrong-kind-of-value)
+  - *Runtime: quotas*
+    - [`enforce on "ai.cap": the cap of 200 is spent for this window; retryAfter says when it ends`](#enforce-on-aicap-the-cap-of-200-is-spent-for-this-window-retryafter-says-when-it-ends)
+    - [`reserve on "ai.cap": a cost must be a whole number from 1 to the cap of 200`](#reserve-on-aicap-a-cost-must-be-a-whole-number-from-1-to-the-cap-of-200)
+    - [`defineQuota: "ai.cap" has a cap of 0; it is a whole number of units, and must be at least 1`](#definequota-aicap-has-a-cap-of-0-it-is-a-whole-number-of-units-and-must-be-at-least-1) (also `window`, `name`, `key`)
+    - [`reserve on "ai.cap": Redis did not answer within 200ms; the script may still run, and count this cost`](#reserve-on-aicap-redis-did-not-answer-within-200ms-the-script-may-still-run-and-count-this-cost) (and `release`)
   - *Runtime: idempotency*
     - [`run on "orders.create": the same key is still running; retryAfter is when its lease lapses unless renewed`](#run-on-orderscreate-the-same-key-is-still-running-retryafter-is-when-its-lease-lapses-unless-renewed)
     - [`run on "orders.create": this key was first used with a different fingerprint; a repeat must send the same request`](#run-on-orderscreate-this-key-was-first-used-with-a-different-fingerprint-a-repeat-must-send-the-same-request)
@@ -2971,6 +2976,69 @@ await orders.run(who, async () => {
 	return { orderId: charge.id };
 });
 ```
+
+## Quotas
+
+`defineQuota` and `bindQuota` throw `GuardError` from the calls and a bare `TypeError` from the definition. The guide is [Quotas](guide/guard/quotas.md).
+
+### `enforce on "ai.cap": the cap of 200 is spent for this window; retryAfter says when it ends`
+
+**When:** a quota's `enforce` found the window's cap spent. A `GuardError` with code `QUOTA_EXCEEDED`; `definition` is the quota's name, and the message never holds the key.
+**Why:** that is what `enforce` is for. Nothing was counted, and `retryAfter` is the milliseconds until the window ends and the count starts again at 0 (00:00 UTC for `'utc-day'`).
+**Fix:** answer it, or use `reserve`, which returns the refusal instead of throwing it:
+
+```ts
+if (error instanceof GuardError && error.code === 'QUOTA_EXCEEDED') {
+	return new Response('Daily quota spent', {
+		status: 402,
+		headers: { 'Retry-After': String(Math.ceil((error.retryAfter ?? 0) / 1000)) },
+	});
+}
+```
+
+### `reserve on "ai.cap": a cost must be a whole number from 1 to the cap of 200`
+
+**When:** `reserve`, `enforce` or `release` (the message names which) got a cost of 0, a fraction, `NaN`, or more than the cap; `peek` accepts 0 and names "from 0". A `GuardError` with code `COST`. The promise rejects and nothing is sent to Redis.
+**Why:** a cost above the cap could never fit, and a cost of 0 counts nothing, which is what `peek(params, 0)` is for. The message quotes the bounds, never the cost.
+**Fix:** check the cost where it comes from, or clamp it and answer 400:
+
+```ts
+const cost = Math.ceil(tokens / 1000);
+if (cost > aiDaily.cap) return new Response('Too large', { status: 400 });
+await ai.reserve({ workspaceId }, cost);
+```
+
+### `defineQuota: "ai.cap" has a cap of 0; it is a whole number of units, and must be at least 1`
+
+**When:** `defineQuota` (or `bindQuota`, for a definition written by hand, naming that call) was given a definition that could never work. A bare `TypeError`, normally at import. The four messages are:
+
+- `a quota needs a name, for its keys`: `name` is empty or not a string.
+- `"ai.cap" has no key function; it builds the rest of the key from the params`.
+- `"ai.cap" has a cap of 0; …`: `cap` is not a whole number of at least 1.
+- `"ai.cap" has a window of 0; it is 'utc-day' or a whole number of milliseconds, at least 1`: the window is a fraction, 0, a string other than `'utc-day'` (`'day'`), or longer than ten years. A common cause is giving seconds: `window: 86_400` is 86 seconds.
+
+**Fix:**
+
+```ts
+defineQuota({ name: 'ai.cap', key: (p: { workspaceId: string }) => p.workspaceId, cap: 200, window: 'utc-day' });
+```
+
+### `reserve on "ai.cap": Redis did not answer within 200ms; the script may still run, and count this cost`
+
+**When:** `reserve` or `enforce` was given `{ timeoutMs: 200 }` and Redis had not answered by then. A `GuardError` with code `TIMEOUT`. For `release` the message ends `… and give the units back`; for `peek`, `… nothing was counted`.
+**Why:** the timeout stops the wait, not the script, which Bun's client cannot withdraw. A timed-out `reserve` **may have counted**, so the unit may be spent with no work done; a timed-out `release` **may still refund**. You do not have the `period` of a reservation that timed out.
+**Fix:** decide per route what an unchecked quota means. Failing open and logging is usual; if the work then fails, a `release` without `period` refunds the current window:
+
+```ts
+try {
+	await ai.reserve(params, 1, { timeoutMs: 200 });
+} catch (error) {
+	if (!(error instanceof GuardError) || error.code !== 'TIMEOUT') throw error;
+	console.warn(error.message);   // fail open; the unit may or may not be counted
+}
+```
+
+A `timeoutMs` that is not a whole number of 1 or more is a bare `TypeError`, as for the rate limits.
 
 ## Rate limits and idempotency: Redis itself
 

@@ -2,6 +2,11 @@
 export type GuardErrorCode =
 	/** `enforce` found the limit spent. `retryAfter` says when to try again. */
 	| 'RATE_LIMITED'
+	/**
+	 * `enforce` on a quota found the window's cap spent. `retryAfter` is the
+	 * milliseconds until the window ends and the count starts again.
+	 */
+	| 'QUOTA_EXCEEDED'
 	/** A cost that is not a whole number within the definition's burst. */
 	| 'COST'
 	/**

@@ -5,6 +5,10 @@ item shipped in is the only number on this page.
 
 ## Now
 
+- **Quotas** — `defineQuota` and `bindQuota`: a cap per key per calendar window
+  (`'utc-day'` or a length in milliseconds), with `reserve`, `enforce`
+  (`QUOTA_EXCEEDED`), `peek`, `release` into the window a unit was reserved in,
+  and `reset`. Bound by hand for now.
 - **Presence** — `definePresence` and `redis.presence.<name>`: the members of a
   key, each with its own ttl and data (`join`, `refresh`, `leave`, `list`), and
   `localPresence` for development and specs, in the next minor.
@@ -16,6 +20,9 @@ item shipped in is the only number on this page.
 
 ## Next
 
+- **Wire quotas through `defineRedis` and `openRedis`** — `quotas` in the
+  configuration and `redis.quotas.<name>`, bound under the instance's prefix
+  like `redis.limits`.
 - **The refusal of an unknown option, in the message it was written for** —
   an option the configuration does not have is a compile error today, but
   TypeScript usually reports it as `is not assignable to type 'never'` on
