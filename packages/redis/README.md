@@ -259,8 +259,8 @@ redis.idempotency.orders.definition.lease; // 30_000 (milliseconds)
 
 The types are `RateLimitDefinition`, `BoundRateLimit`, `LimitResult`,
 `LimitCallOptions`, `IdempotencyDefinition`, `BoundIdempotency`, `Idempotent`
-and `RunOptions`; `@softistx/redis/testing` exports `TestRedis` and
-`TestRedisOptions`.
+and `RunOptions`; `@softistx/redis/testing` exports `TestRedis`, `TestRedisOptions`
+and `BusyPortOptions`.
 
 ## Testing
 
@@ -318,7 +318,11 @@ test('five logins a minute', async () => {
   `buildTestRedis` take the same options: `binary` wins over `$REDIS_BIN`;
   `version` defaults to `TEST_REDIS_VERSION` (7.4.1); `downloadDir`, where
   the build is cached, defaults to `node_modules/.cache/redis-memory-server`
-  — cache it in CI. It resolves to `{ uri, reset, stop }`.
+  — cache it in CI. It resolves to `{ uri, reset, stop }`. A start that fails
+  because another process took the chosen port (`Port N already in use`) is
+  tried again with a new one; `retryOnBusyPort(start, { attempts?, delayMs? })`
+  is the same retry for any other in-memory server, a MongoDB for example (see
+  [Testing rate limits and idempotency](docs/guide/guard/testing.md)).
 - `redis-memory-server`'s own postinstall builds the *latest* Redis on
   `bun add`, a binary `startTestRedis` does not use: set
   `REDISMS_DISABLE_POSTINSTALL=1` for the install to skip it.

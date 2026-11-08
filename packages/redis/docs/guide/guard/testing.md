@@ -265,3 +265,27 @@ describe('a slow Redis', () => {
 The [rate limits guide](rate-limits.md#what-the-numbers-mean) has what each
 number means, and the [idempotency guide](idempotency.md#what-run-does) what
 `run` answers in each state.
+
+## Suites that start at the same moment
+
+`startTestRedis` asks the OS for a free port, then starts `redis-server` on it.
+When several suites start together on one machine (parallel runs, a shared
+laptop), another process can take that port in between and the start fails
+with `Port 63174 already in use`. `startTestRedis` tries again with a new port
+(5 starts in all, pausing 100 ms, 200 ms…) and rethrows any other error at
+once.
+
+`retryOnBusyPort` is the same retry for any other in-memory server your suite
+starts, a MongoDB for example:
+
+```ts
+import { retryOnBusyPort } from '@softistx/redis/testing';
+import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
+
+const replSet = await retryOnBusyPort(() => MongoMemoryReplSet.create());
+// options: retryOnBusyPort(start, { attempts: 5, delayMs: 100 })
+```
+
+It retries only an error whose message holds `already in use` or `EADDRINUSE`
+(what `redis-memory-server` and `mongodb-memory-server` throw), and throws the
+last one when the attempts are spent.
