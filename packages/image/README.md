@@ -2,7 +2,7 @@
 
 Avatar and photo uploads on **Bun's own `Bun.Image`**: an upload is checked by
 its first bytes, cropped to a square, resized and re-encoded to WebP (or PNG), with
-every piece of metadata stripped. Refusals are thrown before anything is
+every piece of metadata stripped. `renderImage` makes one picture of any ratio, from a rectangle, as JPEG too. Refusals are thrown before anything is
 stored, and `@softistx/image/s3` stores the result in a `@softistx/s3` bucket.
 
 ```ts
@@ -45,7 +45,7 @@ bun add @softistx/s3   # optional: only for @softistx/image/s3
 
 | Subpath | Exports |
 | --- | --- |
-| `@softistx/image` | `defineImageSet`, `cropFromQuery`, `ImageError`, and the types `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
+| `@softistx/image` | `defineImageSet`, `renderImage`, `cropFromQuery`, `ImageError`, and the types `RenderOptions`, `RenderedImage`, `RenderFormat`, `CropRect`, `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
 | `@softistx/image/s3` | `bindImageStore`, `uploadImage`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
 
 ## Process an upload
@@ -184,6 +184,36 @@ A crop that is not three whole numbers of 0 or more, or is not an object, or doe
 is an `ImageError` with the code `INVALID_CROP`, so a handler answers a 4xx. A crop that fits but is under `minSide` is refused as `TOO_SMALL`.
 Orientation is applied for a JPEG only; a PNG or WebP orientation tag is ignored.
 
+## Render one picture
+
+`defineImageSet` makes squares. For one picture of any ratio, optionally a
+rectangle of the upload, and as **JPEG**, WebP or PNG, call `renderImage`. It
+takes the same input types and applies the same checks as a set: the first-bytes
+sniffing, `maxBytes` and `maxPixels`, EXIF orientation, every metadata
+stripped, and at most two decodes at a time.
+
+```ts
+import { renderImage } from '@softistx/image';
+
+const { bytes, width, height, contentType } = await renderImage(
+	await request.blob(),
+	{
+		crop: { x: 0, y: 120, width: 1600, height: 900 }, // the upright picture, in pixels
+		width: 800,
+		height: 450,
+		format: 'jpeg', // image/jpeg
+		quality: 85,
+	},
+);
+```
+
+The crop is resized to exactly `width` x `height` (`fit: 'fill'`: give it the
+crop's ratio) and **never enlarged**: a crop smaller than `width` x `height` on
+either side is `TOO_SMALL`, so a caller clamps its target to the crop. Without
+`crop` the whole upright picture is used. A crop that is not four whole numbers
+(`x`, `y` of 0 or more, `width`, `height` of 1 or more) or does not fit the
+picture is `INVALID_CROP`. `signal` aborts the call with its reason.
+
 ## Output and metadata
 
 Every variant is a WebP square by default. `format: 'png'` makes PNG squares
@@ -256,6 +286,32 @@ type ImageVariant<F extends ImageFormat = ImageFormat> = {
 	height: number;
 	contentType: ImageContentType<F>; // the set's
 	bytes: Uint8Array;
+};
+```
+
+### `renderImage(input, options)`
+
+`<F extends 'jpeg' | 'webp' | 'png'>(input: ImageInput, options: RenderOptions<F>) => Promise<RenderedImage<F>>`.
+See [Render one picture](#render-one-picture).
+
+```ts
+type CropRect = { x: number; y: number; width: number; height: number };
+type RenderOptions<F extends RenderFormat = RenderFormat> = {
+	crop?: CropRect; // upright picture; default: all of it
+	width: number; // 1 to 8192
+	height: number; // 1 to 8192
+	format: F; // 'jpeg' | 'webp' | 'png'
+	quality?: number; // 1 to 100, default 80; a TypeError with 'png'
+	maxBytes?: number; // default 5 MiB
+	maxPixels?: number; // default 25 000 000
+	signal?: AbortSignal;
+};
+type RenderedImage<F extends RenderFormat = RenderFormat> = {
+	source: { format: 'jpeg' | 'png' | 'webp' | 'heic'; width: number; height: number };
+	bytes: Uint8Array;
+	width: number;
+	height: number;
+	contentType: 'image/jpeg' | 'image/webp' | 'image/png'; // follows F
 };
 ```
 
@@ -352,8 +408,8 @@ check failed. Every one is thrown before anything is stored.
 | `TOO_LARGE` | `bytes`, `pixels` | the upload is over `maxBytes`, or claims more than `maxPixels` |
 | `UNSUPPORTED_TYPE` | `format`, `heic-unavailable` | the first bytes are not a JPEG, PNG, WebP or HEIC, a HEIC on a machine that cannot decode one (Linux), or a format this machine cannot decode |
 | `UNDECODABLE` | `decode` | the format is right and the content is damaged or unsupported |
-| `TOO_SMALL` | `dimensions` | the short side, or the crop, is under `minSide` |
-| `INVALID_CROP` | `crop` | the `crop` is not three whole numbers of 0 or more, or does not fit the image |
+| `TOO_SMALL` | `dimensions` | the short side, or the crop, is under `minSide`; for `renderImage`, the crop (or picture) is smaller than `width` x `height` on either side |
+| `INVALID_CROP` | `crop` | the `crop` is not three whole numbers of 0 or more (`{ x, y, width, height }` for `renderImage`), or does not fit the image |
 
 ```ts
 import { defineImageSet, ImageError } from '@softistx/image';
@@ -379,6 +435,9 @@ The exact messages of the other errors, each explained in
 - `TypeError`: [`a stream chunk must be a Uint8Array`](docs/troubleshooting.md#a-stream-chunk-must-be-a-uint8array)
 - `TypeError` from an option: [`<option> must be a whole number of <min> or more, got <value>`, `<option> must be a whole number of <min> to <max>, got <value>`, `sizes must be a non-empty array of whole numbers`, `sizes must be unique, got [<sizes>]`](docs/troubleshooting.md#input-and-options)
 - `ImageError` `INVALID_CROP`: [`a crop is { x, y, size }, three whole numbers of 0 or more`](docs/troubleshooting.md#a-crop-is--x-y-size--three-whole-numbers-of-0-or-more)
+- `TypeError` from `renderImage`: [`format must be 'jpeg', 'webp' or 'png', got <value>`, `quality applies to JPEG and WebP only: a PNG is always lossless`](docs/troubleshooting.md#renderimage)
+- `ImageError` `INVALID_CROP` from `renderImage`: [`a crop is { x, y, width, height }, whole numbers: ...`, `a <w>x<h> crop at (<x>, <y>) does not fit the <w>x<h> image`](docs/troubleshooting.md#renderimage)
+- `ImageError` `TOO_SMALL` from `renderImage`: [`the crop is <w>x<h>, under the <w>x<h> asked for`](docs/troubleshooting.md#renderimage)
 - `ImageError` `INVALID_CROP`: [`a <size>px crop at (<x>, <y>) does not fit the <w>x<h> image`](docs/troubleshooting.md#a-sizepx-crop-at-x-y-does-not-fit-the-wxh-image)
 - `RangeError`: [`<call>: size <n> is not one of the set's sizes (<sizes>)`](docs/troubleshooting.md#call-size-n-is-not-one-of-the-sets-sizes-sizes)
 - `TypeError` on an old Bun: [`@softistx/image needs Bun 1.4.1 or later, where Bun.Image exists`](docs/troubleshooting.md#softistximage-needs-bun-141-or-later-where-bunimage-exists)
@@ -443,6 +502,7 @@ Each is a `@ts-expect-error` case in `test/types/process.ts` or
 
 - [docs/README.md](docs/README.md): the index of the guides.
 - [Processing](docs/guide/processing.md): inputs, limits, the crop, memory, HEIC.
+- [Rendering](docs/guide/rendering.md): `renderImage`, rectangle crops, JPEG, never enlarging.
 - [Storing](docs/guide/storing.md): bucket keys, the fresh-id recipe, serving.
 - [docs/troubleshooting.md](docs/troubleshooting.md): the messages a consumer sees, and their fixes.
 - [docs/roadmap.md](docs/roadmap.md): what is next.

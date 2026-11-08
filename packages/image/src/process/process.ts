@@ -22,7 +22,7 @@ import {
 } from './geometry';
 
 /** Runs a Bun pipeline step, its refusals turned into `ImageError`. */
-async function guarded<T>(
+export async function guarded<T>(
 	format: SniffedFormat,
 	step: () => Promise<T>,
 ): Promise<T> {
@@ -34,7 +34,7 @@ async function guarded<T>(
 }
 
 /** The oriented size: `metadata()` reports it after EXIF rotation (measured). */
-async function readDimensions(
+export async function readDimensions(
 	bytes: Uint8Array,
 	format: SniffedFormat,
 	maxPixels: number,
@@ -55,7 +55,7 @@ async function readDimensions(
  * its bigger output is what stays. Even so, sequential calls with a small
  * crop climb before the memory falls back (see `maxPixels`).
  */
-function shrink(
+export function shrink(
 	bytes: Uint8Array,
 	format: SniffedFormat,
 	image: Dimensions,

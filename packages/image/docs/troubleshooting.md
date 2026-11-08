@@ -43,6 +43,11 @@ Any other error is not this package's: it is rethrown untouched (see
   - [`a crop is { x, y, size }, three whole numbers of 0 or more`](#a-crop-is--x-y-size--three-whole-numbers-of-0-or-more)
   - [`a <size>px crop at (<x>, <y>) does not fit the <w>x<h> image`](#a-sizepx-crop-at-x-y-does-not-fit-the-wxh-image)
   - [`a <w>x<h> region at (<x>, <y>) does not fit a <w>x<h> image`](#a-wxh-region-at-x-y-does-not-fit-a-wxh-image)
+- **`renderImage`**
+  - [`a crop is { x, y, width, height }, whole numbers: ...`](#renderimage)
+  - [`a <w>x<h> crop at (<x>, <y>) does not fit the <w>x<h> image`](#renderimage)
+  - [`the crop is <w>x<h>, under the <w>x<h> asked for`](#renderimage)
+  - [`format must be 'jpeg', 'webp' or 'png', got <value>` and the quality `TypeError`](#renderimage)
 - **Storage (`@softistx/image/s3`)**
   - [`<call>: size <n> is not one of the set's sizes (<sizes>)`](#call-size-n-is-not-one-of-the-sets-sizes-sizes)
   - [An S3 error from `replace`](#an-s3-error-from-replace)
@@ -505,6 +510,70 @@ await avatars.process(blob); // centred square of the short side
 has already been validated. Reaching it is a bug in this package.
 **Fix:** report it at <https://github.com/softistx/nxgt-data/issues> with the
 image's size and format, and the crop given.
+
+## `renderImage`
+
+### `a crop is { x, y, width, height }, whole numbers: x and y of 0 or more, width and height of 1 or more`
+
+`ImageError`, `code: 'INVALID_CROP'`, `reason: 'crop'`.
+
+**When:** `renderImage` with a `crop` that is not an object, lacks a field, or has a
+fraction, a negative `x` or `y`, or a `width` or `height` under 1.
+**Why:** the crop is pixels of the upright picture, and cropper libraries often
+report fractions. It comes from a request, so it is a refusal, not a bug.
+**Fix:** round before sending, and answer 400.
+
+```ts
+const crop = {
+	x: Math.round(area.x),
+	y: Math.round(area.y),
+	width: Math.round(area.width),
+	height: Math.round(area.height),
+};
+await renderImage(blob, { crop, width: 800, height: 450, format: 'jpeg' });
+```
+
+### `a <w>x<h> crop at (<x>, <y>) does not fit the <w>x<h> image`
+
+`ImageError`, `code: 'INVALID_CROP'`, `reason: 'crop'`.
+
+**When:** `renderImage` with a rectangle that reaches outside the picture.
+**Why:** `x + width` is over the picture's width or `y + height` over its
+height, in the frame after EXIF rotation (JPEG only).
+**Fix:** clamp the rectangle to `source.width` x `source.height`, or send no
+crop. Read the size with a first call, or from the client's own preview.
+
+### `the crop is <w>x<h>, under the <w>x<h> asked for`
+
+`ImageError`, `code: 'TOO_SMALL'`, `reason: 'dimensions'` (the message says
+`the image is` when there is no crop).
+
+**When:** `renderImage` where the crop (or the whole picture) is smaller than
+`width` or `height`.
+**Why:** a picture is never enlarged.
+**Fix:** clamp the target to the crop, keeping the ratio, or answer 422.
+
+```ts
+const scale = Math.min(1, crop.width / 800, crop.height / 450);
+await renderImage(blob, {
+	crop,
+	width: Math.floor(800 * scale),
+	height: Math.floor(450 * scale),
+	format: 'jpeg',
+});
+```
+
+### `format must be 'jpeg', 'webp' or 'png', got <value>`, and the `quality` `TypeError`
+
+`TypeError`.
+
+**When:** `renderImage` with another `format`, a `quality` beside
+`format: 'png'` (`quality applies to JPEG and WebP only: a PNG is always lossless`),
+or a `width`, `height`, `quality`, `maxBytes` or `maxPixels` that is not a whole
+number in range (`<option> must be a whole number of <range>, got <value>`).
+**Why:** these are the caller's code, checked on every call.
+**Fix:** pass `'jpeg'`, `'webp'` or `'png'`, leave `quality` out for PNG, and keep
+`width` and `height` between 1 and 8192.
 
 ## Storage
 
