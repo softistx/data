@@ -24,6 +24,12 @@ application can handle.
   - [`Argument of type 'Date' is not assignable to parameter of type 'string'.`](#argument-of-type-date-is-not-assignable-to-parameter-of-type-string)
 - **Configuration**
   - [`defineCache: a cache needs a name, for its keys`](#definecache-a-cache-needs-a-name-for-its-keys)
+  - [`definePresence: a presence needs a name, for its keys`](#definepresence-a-presence-needs-a-name-for-its-keys)
+  - [`definePresence: "viewers" has a ttl of 0; it must be at least 1 millisecond`](#definepresence-viewers-has-a-ttl-of-0-it-must-be-at-least-1-millisecond)
+  - [`presence "…": a member is a non-empty string`](#presence--a-member-is-a-non-empty-string)
+  - [`wires the presence named "viewers" twice`](#wires-the-presence-named-viewers-twice)
+  - [`INVALID: This member's data does not match the schema`](#invalid-this-members-data-does-not-match-the-schema)
+  - [`list` leaves a member out, or `refresh` answers `false`](#list-leaves-a-member-out-or-refresh-answers-false)
   - [`defineChannel: a channel needs a name`](#definechannel-a-channel-needs-a-name)
   - [`defineCache: "user" has a ttl of 0; it is a number of seconds, and must be above zero`](#definecache-user-has-a-ttl-of-0-it-is-a-number-of-seconds-and-must-be-above-zero)
   - [`connectRedis: this URI is already connected with other options. Pass the same options everywhere, or close the first connection.`](#connectredis-this-uri-is-already-connected-with-other-options-pass-the-same-options-everywhere-or-close-the-first-connection)
@@ -147,8 +153,8 @@ application can handle.
   - [`defineRedis: instance "default" has both uri and client. Pass the URI to connect to, or the client you already opened.`](#defineredis-instance-default-has-both-uri-and-client-pass-the-uri-to-connect-to-or-the-client-you-already-opened)
   - [`defineRedis: instance "default" has clientOptions beside a client. The client was opened with its own; pass a uri, or drop the options.`](#defineredis-instance-default-has-clientoptions-beside-a-client-the-client-was-opened-with-its-own-pass-a-uri-or-drop-the-options)
   - [`defineRedis: instance "default" has an empty prefix. Leave it out, or give it a name.`](#defineredis-instance-default-has-an-empty-prefix-leave-it-out-or-give-it-a-name)
-  - [`defineRedis: instance "default" wires no cache, no channel, no rate limit, no idempotency and no queue. Pass the module that exports them, or drop the instance.`](#defineredis-instance-default-wires-no-cache-no-channel-no-rate-limit-no-idempotency-and-no-queue-pass-the-module-that-exports-them-or-drop-the-instance)
-  - [`openRedis: instance "main" wires no cache, no channel, no rate limit, no idempotency and no queue. …`](#defineredis-instance-default-wires-no-cache-no-channel-no-rate-limit-no-idempotency-and-no-queue-pass-the-module-that-exports-them-or-drop-the-instance) — the same, from `openRedis`
+  - [`defineRedis: instance "default" wires no cache, no channel, no rate limit, no idempotency, no queue and no presence. Pass the module that exports them, or drop the instance.`](#defineredis-instance-default-wires-no-cache-no-channel-no-rate-limit-no-idempotency-no-queue-and-no-presence-pass-the-module-that-exports-them-or-drop-the-instance)
+  - [`openRedis: instance "main" wires no cache, no channel, no rate limit, no idempotency, no queue and no presence. …`](#defineredis-instance-default-wires-no-cache-no-channel-no-rate-limit-no-idempotency-no-queue-and-no-presence-pass-the-module-that-exports-them-or-drop-the-instance) — the same, from `openRedis`
   - [`defineRedis: instance "default" wires the cache named "user" twice, under "users" and "people". They would share every key in Redis. Export one of them, or give it a name of its own.`](#defineredis-instance-default-wires-the-cache-named-user-twice-under-users-and-people-they-would-share-every-key-in-redis-export-one-of-them-or-give-it-a-name-of-its-own)
   - [`defineRedis: instance "default" wires the rate limit named "login" twice, …` (and `wires the idempotency named …`, `wires the channel named …`)](#defineredis-instance-default-wires-the-cache-named-user-twice-under-users-and-people-they-would-share-every-key-in-redis-export-one-of-them-or-give-it-a-name-of-its-own)
   - [`defineRedis: instance "default" wires the cache "users" and the rate limit "login" under one name, "user". They would share every key in Redis. Give one of them a name of its own.`](#defineredis-instance-default-wires-the-cache-users-and-the-rate-limit-login-under-one-name-user-they-would-share-every-key-in-redis-give-one-of-them-a-name-of-its-own)
@@ -392,6 +398,51 @@ stream here reads the key; without the fallback there is nothing to drop to.
 ```ts
 defineChannel({ name: 'run.event', schema, key, fallback: 'local', onNoLocalReader: 'drop' });
 ```
+
+### `definePresence: a presence needs a name, for its keys`
+
+**When:** at `definePresence`, with an empty `name`.
+**Why:** the name is the prefix of every key the set writes
+(`{<name>:<key>}:z` and `:h`).
+**Fix:** give it one, as `definePresence({ name: 'viewers', key, ttl: '30s', schema })`.
+
+### `definePresence: "viewers" has a ttl of 0; it must be at least 1 millisecond`
+
+**When:** at `definePresence`, or at a `join` with `{ ttl: 0 }` (then
+`presence "…": a ttl of 0 would add a member that has already lapsed`). A
+malformed value reads `… ttl is "5x"; a duration is a whole number of
+milliseconds or a string such as '10m'`.
+**Why:** a presence `ttl` is a `Duration`, in **milliseconds** when a number —
+unlike a cache's, which is seconds.
+**Fix:** `ttl: '30s'` or `ttl: 30_000`.
+
+### `presence "…": a member is a non-empty string`
+
+**When:** at `join`, `refresh` or `leave`, with an empty or non-string member
+(an id read from a session that was not set).
+**Fix:** pass the user's id: `join(params, user.id, data)`.
+
+### `wires the presence named "viewers" twice`
+
+**When:** at `defineRedis` or `openRedis`, when one presence definition is
+exported under two names of the module.
+**Why:** both would write the same keys.
+**Fix:** export it once, or give the second its own `name`.
+
+### `INVALID: This member's data does not match the schema`
+
+**When:** at `join`, a `RedisError` with `code: 'INVALID'`; nothing is written.
+**Why:** `data` does not match the definition's schema.
+**Fix:** pass what the schema accepts, or change the schema.
+
+### `list` leaves a member out, or `refresh` answers `false`
+
+**When:** a member you expect is not in `list`, or `refresh` returns `false`.
+**Why:** it lapsed (no `join` or `refresh` within its ttl, e.g. a heartbeat
+slower than the ttl or a paused process), or its stored data no longer matches
+the schema after a deploy that changed it.
+**Fix:** heartbeat at about a third of the ttl, and `join` again when
+`refresh` is `false`.
 
 ### `defineChannel: a channel needs a name`
 
@@ -1974,7 +2025,7 @@ choice; an empty one is a mistake.
 defineRedis({ uri, prefix: process.env.REDIS_PREFIX ?? 'myapp:dev', caches });
 ```
 
-#### `defineRedis: instance "default" wires no cache, no channel, no rate limit, no idempotency and no queue. Pass the module that exports them, or drop the instance.`
+#### `defineRedis: instance "default" wires no cache, no channel, no rate limit, no idempotency, no queue and no presence. Pass the module that exports them, or drop the instance.`
 
 **When:** calling `defineRedis` with no `caches`, `channels`, `limits`, `idempotency`
 and `queues`, or with objects that hold no definition in them. (It read

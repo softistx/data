@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { CacheDefinition } from '../../cache/types';
 import type { ChannelDefinition } from '../../channel/define-channel';
 import type { IdempotencyDefinition } from '../../idempotency/types';
+import type { PresenceDefinition } from '../../presence/types';
 import type { RateLimitDefinition } from '../../rate-limit/types';
 import type { AnyQueue } from '../types';
 
@@ -23,6 +24,25 @@ export function isCache(
 		typeof it['key'] === 'function' &&
 		typeof it['ttl'] === 'number' &&
 		it['lease'] === undefined &&
+		it['presence'] === undefined &&
+		it['schema'] !== undefined
+	);
+}
+
+/**
+ * Whether a module export is a presence definition: the `presence` marker
+ * `definePresence` sets, which a cache's shape otherwise matches.
+ */
+export function isPresence(
+	value: unknown,
+): value is PresenceDefinition<never, z.ZodType> {
+	if (typeof value !== 'object' || value === null) return false;
+	const it = value as Record<string, unknown>;
+	return (
+		it['presence'] === true &&
+		typeof it['name'] === 'string' &&
+		typeof it['key'] === 'function' &&
+		it['ttl'] !== undefined &&
 		it['schema'] !== undefined
 	);
 }

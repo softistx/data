@@ -103,6 +103,7 @@ the refusal is about one definition under two keys.
 | `prefix` | `string` | — | Put in front of every cache key, channel name, lock key, rate-limit key and idempotency key this instance writes |
 | `caches` | module object | — | `import * as caches from './caches'` |
 | `channels` | module object | — | `import * as channels from './channels'` |
+| `presence` | module object | — | `import * as presence from './presence'`; see the [presence guide](../presence.md) |
 | `limits` | module object | — | `import * as limits from './limits'`: every `defineRateLimit`; any other export is skipped |
 | `idempotency` | module object | — | `import * as idempotency from './idempotency'`: every `defineIdempotency`. Likewise |
 | `queues` | module object | — | `import * as queues from './queues'`: every `defineQueue`. Likewise |
@@ -178,7 +179,7 @@ there are few enough to tell apart by their sentence.
 | both | `has both uri and client. Pass the URI to connect to, or the client you already opened.` |
 | `clientOptions` beside `client` | `has clientOptions beside a client. …` |
 | `prefix: '   '` | `has an empty prefix. Leave it out, or give it a name.` |
-| nothing wired | `wires no cache, no channel, no rate limit, no idempotency and no queue. …` |
+| nothing wired | `wires no cache, no channel, no rate limit, no idempotency, no queue and no presence. …` |
 | one name across a cache, a rate limit and an idempotency | `wires the cache "users" and the rate limit "login" under one name, "user". …` |
 | one definition, two keys | `wires the cache named "user" twice, under … and …` (also a channel, a rate limit, an idempotency) |
 | a prefix with `{` or `}`, and a queue wired | `has a prefix with braces, and it wires queues; a queue's name is its keys' hash tag, so the prefix in front of it cannot hold any.` |

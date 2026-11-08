@@ -66,7 +66,7 @@ describe('defineRedis', () => {
 
 	test('refuses an instance that wires nothing', () => {
 		expect(() => defineRedis({ uri })).toThrow(
-			'defineRedis: instance "default" wires no cache, no channel, no rate limit, no idempotency and no queue. ' +
+			'defineRedis: instance "default" wires no cache, no channel, no rate limit, no idempotency, no queue and no presence. ' +
 				'Pass the module that exports them, or drop the instance.',
 		);
 	});

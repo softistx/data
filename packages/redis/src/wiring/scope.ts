@@ -1,5 +1,6 @@
 import { bindCache } from '../cache/bind-cache';
 import { bindIdempotency } from '../idempotency/bind-idempotency';
+import { bindPresence } from '../presence/bind-presence';
 import { bindQueueWith } from '../queue/binding/bind-queue';
 import { bindRateLimit } from '../rate-limit/bind-rate-limit';
 import { channelOf } from './channel-of';
@@ -8,6 +9,7 @@ import type {
 	AnyCache,
 	AnyChannel,
 	AnyIdempotency,
+	AnyPresence,
 	AnyQueue,
 	AnyRateLimit,
 } from './types';
@@ -131,6 +133,18 @@ export function queueScopeOf(
 				prefix: instance.prefix,
 				life: ctx.life,
 			}),
+		),
+	);
+}
+
+/** Presence sets bound with the prefix in their name, as a cache's are. */
+export function presenceScopeOf(
+	ctx: WiringContext,
+	instance: InstanceContext,
+): object {
+	return scopeOf(instance.presence, (key: string, definition: AnyPresence) =>
+		at(ctx.presence, instance, key, () =>
+			bindPresence(instance.client, underPrefix(instance, definition)),
 		),
 	);
 }

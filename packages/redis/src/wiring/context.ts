@@ -7,6 +7,7 @@ import type {
 	AnyCache,
 	AnyChannel,
 	AnyIdempotency,
+	AnyPresence,
 	AnyQueue,
 	AnyRateLimit,
 } from './types';
@@ -33,6 +34,7 @@ export interface InstanceContext {
 	readonly limits: readonly Wired<AnyRateLimit>[];
 	readonly idempotency: readonly Wired<AnyIdempotency>[];
 	readonly queues: readonly Wired<AnyQueue>[];
+	readonly presence: readonly Wired<AnyPresence>[];
 	/**
 	 * The connection the Redis opened, or `undefined` when the configuration
 	 * gave a client: what it did not open is not its to close.
@@ -62,6 +64,8 @@ export interface WiringContext {
 	readonly idempotency: Map<string, Map<string, unknown>>;
 	/** The bound queues already built, likewise. */
 	readonly queues: Map<string, Map<string, unknown>>;
+	/** The bound presence sets already built, likewise. */
+	readonly presence: Map<string, Map<string, unknown>>;
 	/**
 	 * The close protocol every wired queue of this Redis shares: its workers,
 	 * its pending `finished` calls and its state. Data, like the rest.

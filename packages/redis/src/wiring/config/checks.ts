@@ -2,6 +2,7 @@ import {
 	isCache,
 	isChannel,
 	isIdempotency,
+	isPresence,
 	isQueue,
 	isRateLimit,
 	wiredOf,
@@ -21,7 +22,7 @@ import type { InstanceConfig } from './types';
 export function checkInstance(
 	call: 'defineRedis' | 'openRedis',
 	name: string,
-	instance: InstanceConfig<object, object, object, object, object>,
+	instance: InstanceConfig<object, object, object, object, object, object>,
 ): void {
 	// The call that raised it, not always `defineRedis`: the same checks run
 	// again in `openRedis`, and a message naming a function the application
@@ -60,18 +61,19 @@ export function checkInstance(
 
 function checkNothingWired(
 	where: string,
-	instance: InstanceConfig<object, object, object, object, object>,
+	instance: InstanceConfig<object, object, object, object, object, object>,
 ): void {
 	if (
 		wiredOf(instance.caches, isCache).length === 0 &&
 		wiredOf(instance.channels, isChannel).length === 0 &&
 		wiredOf(instance.limits, isRateLimit).length === 0 &&
 		wiredOf(instance.idempotency, isIdempotency).length === 0 &&
-		wiredOf(instance.queues, isQueue).length === 0
+		wiredOf(instance.queues, isQueue).length === 0 &&
+		wiredOf(instance.presence, isPresence).length === 0
 	) {
 		throw new TypeError(
-			`${where} wires no cache, no channel, no rate limit, no idempotency ` +
-				'and no queue. Pass the module that exports them, or drop the instance.',
+			`${where} wires no cache, no channel, no rate limit, no idempotency, ` +
+				'no queue and no presence. Pass the module that exports them, or drop the instance.',
 		);
 	}
 }
@@ -83,7 +85,7 @@ function checkNothingWired(
  */
 function checkPrefixBraces(
 	where: string,
-	instance: InstanceConfig<object, object, object, object, object>,
+	instance: InstanceConfig<object, object, object, object, object, object>,
 ): void {
 	const { prefix } = instance;
 	if (prefix === undefined || !/[{}]/.test(prefix)) return;
@@ -153,7 +155,7 @@ function refuseClash(where: string, groups: readonly Group[]): void {
  */
 function checkNoClash(
 	where: string,
-	instance: InstanceConfig<object, object, object, object, object>,
+	instance: InstanceConfig<object, object, object, object, object, object>,
 ): void {
 	refuseClash(where, [
 		['cache', wiredOf(instance.caches, isCache)],
@@ -162,4 +164,6 @@ function checkNoClash(
 		['queue', wiredOf(instance.queues, isQueue)],
 	]);
 	refuseClash(where, [['channel', wiredOf(instance.channels, isChannel)]]);
+	// Presence keys are `{<name>:<key>}:z` and `:h`, which no other kind writes.
+	refuseClash(where, [['presence', wiredOf(instance.presence, isPresence)]]);
 }

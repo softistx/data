@@ -5,6 +5,7 @@ import type { ChannelDefinition } from '../channel/define-channel';
 import type { PingResult } from '../connection/connect';
 import type { IdempotencyDefinition } from '../idempotency/types';
 import type { LockOptions } from '../lock/with-lock';
+import type { PresenceDefinition } from '../presence/types';
 import type { Duration } from '../queue/duration';
 import type { QueueDefinition } from '../queue/types/queue';
 import type { RateLimitDefinition } from '../rate-limit/types';
@@ -14,6 +15,7 @@ import type {
 	IdempotencyIn,
 	InstanceName,
 	LimitsIn,
+	PresenceIn,
 	QueuesIn,
 	RedisConfig,
 } from './config/types';
@@ -22,6 +24,7 @@ import type {
 	ChannelScope,
 	IdempotencyScope,
 	LimitScope,
+	PresenceScope,
 	QueueScope,
 } from './scope-types';
 
@@ -32,6 +35,7 @@ export type {
 	IdempotencyScope,
 	LimitScope,
 	PayloadOf,
+	PresenceScope,
 	QueueScope,
 } from './scope-types';
 
@@ -45,6 +49,7 @@ export interface InstanceScope<
 	Li = Record<never, never>,
 	Id = Record<never, never>,
 	Qu = Record<never, never>,
+	Pr = Record<never, never>,
 > {
 	readonly cache: CacheScope<Ca>;
 	readonly channels: ChannelScope<Ch>;
@@ -57,6 +62,8 @@ export interface InstanceScope<
 	 * Built on first read; nothing connects before the first call.
 	 */
 	readonly queues: QueueScope<Qu>;
+	/** Presence sets, bound under this instance's prefix: `{<prefix>:<name>:<key>}:z` and `:h`. */
+	readonly presence: PresenceScope<Pr>;
 	/** The driver's client, for a command this package does not wrap. */
 	readonly client: RedisClient;
 	/** What goes in front of every key, or `undefined` when nothing does. */
@@ -104,7 +111,8 @@ export type SoleInstance<C> =
 				ChannelsIn<C, InstanceName<C>>,
 				LimitsIn<C, InstanceName<C>>,
 				IdempotencyIn<C, InstanceName<C>>,
-				QueuesIn<C, InstanceName<C>>
+				QueuesIn<C, InstanceName<C>>,
+				PresenceIn<C, InstanceName<C>>
 			>
 		: never;
 
@@ -134,6 +142,12 @@ export type SoleQueues<C> =
 		? QueueScope<QueuesIn<C, InstanceName<C>>>
 		: never;
 
+/** `redis.presence` of a Redis with one instance, `never` with several. */
+export type SolePresence<C> =
+	Sole<InstanceName<C>> extends true
+		? PresenceScope<PresenceIn<C, InstanceName<C>>>
+		: never;
+
 /** `lock` names the instance when there is more than one. */
 export type RedisLockOptions<C> = LockOptions & {
 	/** Which Redis the lock lives on. Required when it holds several. */
@@ -159,13 +173,16 @@ export interface Redis<C> extends AsyncDisposable {
 	readonly idempotency: SoleIdempotency<C>;
 	/** The queues, when it holds one instance. `never` when it holds several. */
 	readonly queues: SoleQueues<C>;
+	/** The presence sets, when it holds one instance. `never` likewise. */
+	readonly presence: SolePresence<C>;
 	readonly instances: {
 		readonly [N in InstanceName<C>]: InstanceScope<
 			CachesIn<C, N>,
 			ChannelsIn<C, N>,
 			LimitsIn<C, N>,
 			IdempotencyIn<C, N>,
-			QueuesIn<C, N>
+			QueuesIn<C, N>,
+			PresenceIn<C, N>
 		>;
 	};
 	readonly clients: { readonly [N in InstanceName<C>]: RedisClient };
@@ -209,4 +226,5 @@ export type RedisOf<Config> =
 export type AnyCache = CacheDefinition<never, z.ZodType>;
 export type AnyChannel = ChannelDefinition<z.ZodType>;
 export type AnyRateLimit = RateLimitDefinition<never>;
+export type AnyPresence = PresenceDefinition<never, z.ZodType>;
 export type AnyIdempotency = IdempotencyDefinition<never, z.ZodType>;

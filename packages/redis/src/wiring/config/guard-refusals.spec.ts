@@ -20,7 +20,7 @@ describe('config refusals', () => {
 		expect(() => defineRedis({ uri, caches, limits: caches })).not.toThrow();
 		expect(() => defineRedis({ uri, limits: caches })).toThrow(
 			'defineRedis: instance "default" wires no cache, no channel, no rate ' +
-				'limit, no idempotency and no queue. Pass the module that exports them, or drop the instance.',
+				'limit, no idempotency, no queue and no presence. Pass the module that exports them, or drop the instance.',
 		);
 	});
 
@@ -28,7 +28,7 @@ describe('config refusals', () => {
 		expect(() =>
 			defineRedis({ uri, caches: { orders: idempotency.orders } }),
 		).toThrow(
-			/wires no cache, no channel, no rate limit, no idempotency and no queue/,
+			/wires no cache, no channel, no rate limit, no idempotency, no queue and no presence/,
 		);
 	});
 
@@ -41,7 +41,7 @@ describe('config refusals', () => {
 					idempotency: { orders: { ...idempotency.orders, lease } },
 				}),
 			).toThrow(
-				/wires no cache, no channel, no rate limit, no idempotency and no queue/,
+				/wires no cache, no channel, no rate limit, no idempotency, no queue and no presence/,
 			);
 		}
 	});
@@ -51,14 +51,14 @@ describe('config refusals', () => {
 		expect(() =>
 			defineRedis({ uri, idempotency: { orders: noLease } }),
 		).toThrow(
-			/wires no cache, no channel, no rate limit, no idempotency and no queue/,
+			/wires no cache, no channel, no rate limit, no idempotency, no queue and no presence/,
 		);
 	});
 
 	test('a half-written rate limit, with no per, is not wired', () => {
 		const { per: _per, ...noPer } = limits.login;
 		expect(() => defineRedis({ uri, limits: { login: noPer } })).toThrow(
-			/wires no cache, no channel, no rate limit, no idempotency and no queue/,
+			/wires no cache, no channel, no rate limit, no idempotency, no queue and no presence/,
 		);
 	});
 
