@@ -1,3 +1,4 @@
+import type { CollationOptions } from 'mongodb';
 import { InvalidCursorError } from '../../errors/data-error';
 import { cursorKey, decodeCursor, encodeCursor } from '../../pagination/cursor';
 import {
@@ -23,10 +24,12 @@ export async function paginate(
 			sort: opts['sort'] ?? { _id: 1 },
 			limit: window.limit,
 			skip: window.skip,
+			collation: opts['collation'],
 			withDeleted: opts['withDeleted'],
 		}),
 		countDocuments(ctx, opts['filter'], {
 			withDeleted: opts['withDeleted'] as boolean | undefined,
+			collation: opts['collation'] as CollationOptions | undefined,
 		}),
 	]);
 	return toPage(items, total, window);
@@ -183,6 +186,7 @@ export async function paginateByCursor(
 		),
 		sort,
 		limit: limit + 1,
+		collation: opts['collation'],
 		withDeleted: opts['withDeleted'],
 	});
 

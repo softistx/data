@@ -770,6 +770,10 @@ do {
 
 // orderBy takes a dotted path into a nested object, typed against the document
 await repo.paginateByCursor({ orderBy: 'quantity.baseQuantity', direction: 'asc' });
+
+// collation: sort and compare case-insensitively (findMany, findFirst and paginate take it too);
+// back it with an index declared with the same collation
+await repo.paginateByCursor({ orderBy: 'name', collation: { locale: 'en', strength: 2 }, after });
 ```
 
 The cursor is a keyset on the field and `_id`, which breaks its ties: no

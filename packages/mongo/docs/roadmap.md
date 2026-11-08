@@ -81,6 +81,10 @@ _Nothing queued._
 
 ## Shipped
 
+- **Per-query `collation`** — `findMany`, `findFirst`, `paginate` and
+  `paginateByCursor` take a `collation`, used by the sort and by the keyset
+  comparison of a cursor page, so a case-insensitive order needs an index
+  collation, not a collection one.
 - **`mongo.database(name)`** — a synchronous `Mongo` on another database of the same client, with the same collections, the actor and the session or transaction it was derived in, no new connection (the client stays open; the derived Mongo's `close()` throws, as `as`'s does) and `options` merged per tenant database.
 - **The wiring of `@nxgt/mongo-kit`, folded in** — `defineMongo` checks a
   configuration of one or several databases and freezes it; `openMongo` opens

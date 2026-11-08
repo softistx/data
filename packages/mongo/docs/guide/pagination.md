@@ -74,6 +74,7 @@ do {
 | `orderBy` | `OrderPathOf<Def>` | `'_id'` | the field to page along, or a dotted path into a nested object (`'quantity.baseQuantity'`), see [Ordering by a nested field](#ordering-by-a-nested-field). A field the schema does not have is a `TypeError`. Null or missing values are allowed, see [Ordering by an optional field](#ordering-by-an-optional-field) |
 | `direction` | `'asc' \| 'desc'` | `'asc'` | |
 | `filter` | `FilterOf<Def>` | `{}` | |
+| `collation` | `CollationOptions` | the collection's | the driver's collation for this query: the sort **and** the keyset comparison that resumes after `after` use it. See [Ordering with a collation](#ordering-with-a-collation) |
 | `scope` | `string` | — | binds the cursor to one list (a tenant, a filter): see [below](#binding-a-cursor-to-a-list). A value that is not a string is a `TypeError`. Defaults to the collection's `cursorScope` |
 | `withDeleted` | `boolean` | `false` | |
 
@@ -126,6 +127,30 @@ skipped or repeated.
 // `dueAt` is null or missing on some tasks: they come first.
 const page = await tasks.paginateByCursor({ orderBy: 'dueAt', limit: 20 });
 ```
+
+### Ordering with a collation
+
+By default strings sort by code point (`Bob` before `alice`). Pass a
+`collation` to sort and compare by a locale instead; `findMany`, `findFirst`
+and `paginate` take the same option.
+
+```ts
+const collation = { locale: 'en', strength: 2 } as const; // case-insensitive
+let after: string | null = null;
+do {
+	const page = await users.paginateByCursor({ orderBy: 'name', limit: 50, after, collation });
+	send(page.items);
+	after = page.nextCursor;
+} while (after);
+```
+
+MongoDB applies the collation to the whole query, so the `$gt`/`$lt` that
+resumes from the cursor compares with it as well, and pages stay in order. Give
+every page of one list the same collation: the cursor does not record it. To
+serve the query from an index, declare the index with the same collation
+(`indexes: [{ key: { name: 1, _id: 1 }, name: 'users_name', collation }]`);
+this works on an existing collection, unlike a collection-level `collation`
+option, which `sync` cannot change.
 
 ### Binding a cursor to a list
 
