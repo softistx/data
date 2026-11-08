@@ -1,5 +1,13 @@
 # @softistx/redis
 
+## 0.18.0
+
+### Minor Changes
+
+- [#383](https://github.com/softistx/nxgt-data/pull/383) [`0afcfe2`](https://github.com/softistx/nxgt-data/commit/0afcfe29e75437390a14f1bf9d0d20b0ede60bd2) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `defineQuota` and `bindQuota`: a counter per key and calendar window (`'utc-day'` or a length in milliseconds) with a cap. `reserve` counts atomically and refuses without counting, `enforce` throws the new `GuardError` code `QUOTA_EXCEEDED`, `peek` reads, `release` gives units back to the window they were reserved in, `reset` empties the current one. The window comes from the Redis server's clock.
+
+- [#382](https://github.com/softistx/nxgt-data/pull/382) [`24194ca`](https://github.com/softistx/nxgt-data/commit/24194ca5a937ef51bb47016093ae5516a5f580a9) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `startTestRedis` tries again with a new port when another process took the one it chose ("Port N already in use"), and `retryOnBusyPort` is exported from `@softistx/redis/testing` for any other in-memory server (a MongoDB, say). Any other error is still thrown at once.
+
 ## 0.17.0
 
 ### Minor Changes
