@@ -74,7 +74,9 @@ function localSet(
 		async list(params) {
 			const out: PresenceMember<unknown>[] = [];
 			const sorted = [...live(keyFor(params))].sort(
-				(a, b) => a[1].expiresAt - b[1].expiresAt,
+				(a, b) =>
+					a[1].expiresAt - b[1].expiresAt ||
+					(a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0),
 			);
 			for (const [member, entry] of sorted) {
 				const read = readData(definition, entry.json);
