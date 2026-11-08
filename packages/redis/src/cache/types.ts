@@ -23,6 +23,11 @@ export interface CacheDefinition<P, S extends z.ZodType> {
 	 * a string where the idempotency writes a hash, which is `WRONGTYPE`.
 	 */
 	readonly lease?: never;
+	/**
+	 * A cache has none: a `PresenceDefinition` has the same `name`, `key`,
+	 * `ttl` and `schema`, and is told apart by this marker.
+	 */
+	readonly presence?: never;
 }
 
 /** What the definition's `key` takes, so a bound cache can ask for it. */

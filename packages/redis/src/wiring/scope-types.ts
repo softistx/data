@@ -8,6 +8,7 @@ import type {
 	BoundIdempotency,
 	IdempotencyDefinition,
 } from '../idempotency/types';
+import type { BoundPresence, PresenceDefinition } from '../presence/types';
 import type { BoundQueue, QueueDefinition } from '../queue/types/queue';
 import type { BoundRateLimit, RateLimitDefinition } from '../rate-limit/types';
 import type {
@@ -15,6 +16,7 @@ import type {
 	ChannelsOf,
 	IdempotencyOf,
 	LimitsOf,
+	PresenceOf,
 	QueuesOf,
 } from './config/types';
 
@@ -102,5 +104,15 @@ export type QueueScope<Qu> = {
 		infer R
 	>
 		? BoundQueue<S, R>
+		: never;
+};
+
+/** The wired presence sets, each typed by its definition. */
+export type PresenceScope<Pr> = {
+	readonly [K in keyof PresenceOf<Pr>]: PresenceOf<Pr>[K] extends PresenceDefinition<
+		infer P,
+		infer S
+	>
+		? BoundPresence<P, z.output<S>, z.input<S>>
 		: never;
 };

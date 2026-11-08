@@ -13,6 +13,7 @@ import {
 	channelScopeOf,
 	idempotencyScopeOf,
 	limitScopeOf,
+	presenceScopeOf,
 	queueScopeOf,
 } from './scope';
 import type { Redis, RedisLockOptions } from './types';
@@ -34,6 +35,7 @@ function scopeFor(
 	let limits: object | undefined;
 	let idempotency: object | undefined;
 	let queues: object | undefined;
+	let presence: object | undefined;
 	return {
 		get cache() {
 			caches ??= cacheScopeOf(ctx, instance);
@@ -54,6 +56,10 @@ function scopeFor(
 		get queues() {
 			queues ??= queueScopeOf(ctx, instance);
 			return queues;
+		},
+		get presence() {
+			presence ??= presenceScopeOf(ctx, instance);
+			return presence;
 		},
 		client: instance.client,
 		prefix: instance.prefix,
@@ -87,6 +93,7 @@ interface LooseInstanceScope {
 	readonly limits: object;
 	readonly idempotency: object;
 	readonly queues: object;
+	readonly presence: object;
 	readonly client: unknown;
 	readonly prefix: string | undefined;
 	lock<T>(
@@ -135,6 +142,9 @@ export function wire<C>(ctx: WiringContext): Redis<C> {
 		},
 		get queues() {
 			return sole('queues').queues;
+		},
+		get presence() {
+			return sole('presence').presence;
 		},
 		instances: Object.freeze(instances),
 		clients: Object.freeze(clients),

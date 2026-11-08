@@ -4,6 +4,7 @@ import type { CacheDefinition } from '../../cache/types';
 import type { ChannelDefinition } from '../../channel/define-channel';
 import type { BackgroundConnectOptions } from '../../connection/background';
 import type { IdempotencyDefinition } from '../../idempotency/types';
+import type { PresenceDefinition } from '../../presence/types';
 import type { RateLimitDefinition } from '../../rate-limit/types';
 import type { AnyQueue } from '../types';
 
@@ -59,8 +60,22 @@ export type QueuesOf<Q> = {
 	[K in keyof Q as Q[K] extends AnyQueue ? K : never]: Q[K];
 };
 
+/** The presence sets of a module object, and nothing else. */
+export type PresenceOf<Pr> = {
+	[K in keyof Pr as Pr[K] extends PresenceDefinition<never, z.ZodType>
+		? K
+		: never]: Pr[K];
+};
+
 /** One Redis: where it is, and what is wired on it. */
-export interface InstanceConfig<Ca, Ch, Li = object, Id = object, Qu = object> {
+export interface InstanceConfig<
+	Ca,
+	Ch,
+	Li = object,
+	Id = object,
+	Qu = object,
+	Pr = object,
+> {
 	/**
 	 * Where to connect. One of `uri` and `client`, never both. Instances on
 	 * one URI share a client, which the Redis closes with its last holder.
@@ -107,6 +122,11 @@ export interface InstanceConfig<Ca, Ch, Li = object, Id = object, Qu = object> {
 	 * hand with `bindQueue` has no prefix: moving it under one starts new keys.
 	 */
 	queues?: Qu;
+	/**
+	 * `import * as presence from './presence'`, passed as it is. The members
+	 * of a key live under `{<prefix>:<name>:<key>}:z` and `:h`.
+	 */
+	presence?: Pr;
 }
 
 /** One Redis, or several under their names. */
@@ -154,6 +174,16 @@ export type QueuesIn<C, N extends InstanceName<C>> = InstancesOf<C>[N] extends {
 	? Qu
 	: Record<never, never>;
 
+/** The presence sets instance `N` of `C` wires, or none. */
+export type PresenceIn<
+	C,
+	N extends InstanceName<C>,
+> = InstancesOf<C>[N] extends {
+	presence: infer Pr;
+}
+	? Pr
+	: Record<never, never>;
+
 /**
  * A key the configuration does not have, turned into a message.
  *
@@ -181,6 +211,7 @@ type CheckedInstance<C> = NoExtraKeys<
 	| 'limits'
 	| 'idempotency'
 	| 'queues'
+	| 'presence'
 >;
 
 /**
@@ -206,7 +237,8 @@ export interface RedisConfig<C> {
 			ChannelsIn<C, N>,
 			LimitsIn<C, N>,
 			IdempotencyIn<C, N>,
-			QueuesIn<C, N>
+			QueuesIn<C, N>,
+			PresenceIn<C, N>
 		>;
 	};
 }

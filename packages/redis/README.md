@@ -478,7 +478,7 @@ results** — see [the guards' wiring page](docs/guide/wiring/guards.md).
 | `client` | — | A client the application opened. **Never closed** by `openRedis` |
 | `clientOptions` | `{}` | Bun's `RedisOptions`, passed with `uri`. Refused beside `client` |
 | `prefix` | — | Put in front of every key, channel, lock, rate-limit key and idempotency key this instance writes |
-| `caches`, `channels`, `limits`, `idempotency`, `queues` | — | `import * as caches from './caches'`, as it is |
+| `caches`, `channels`, `limits`, `idempotency`, `queues`, `presence` | — | `import * as caches from './caches'`, as it is |
 | `instances` | — | Several Redis instances, each taking the keys above. Written *instead* of them |
 
 `defineRedis` **connects to nothing and reads no environment variable**; what
@@ -735,6 +735,37 @@ await local.channels.roomChanged.publish({ roomId: 'r1', text: 'hi' });
 await local.close();
 ```
 
+### Presence
+
+`definePresence` describes who is at a key: each member has its own ttl and a
+piece of data. Wire it with `defineRedis({ presence })`.
+
+```ts
+export const viewers = definePresence({
+	name: 'viewers',
+	key: (p: { contentId: string }) => p.contentId,
+	ttl: '30s',
+	schema: z.object({ name: z.string() }),
+});
+
+const { changed } = await redis.presence.viewers.join({ contentId }, userId, { name: 'Ada' });
+await redis.presence.viewers.refresh({ contentId }, userId);   // heartbeat; false once lapsed
+await redis.presence.viewers.list({ contentId });              // [{ member, data, expiresAt }]
+await redis.presence.viewers.leave({ contentId }, userId);     // { changed }
+```
+
+| | |
+| --- | --- |
+| `join(params, member, data, { ttl? })` | adds the member or replaces its data, and restarts its ttl. `changed` is `true` when it was new or its data differs |
+| `refresh(params, member)` | restarts the ttl; `false` when the member is not there (join again) |
+| `leave(params, member)` | removes it; `changed` is `true` when it was there |
+| `list(params)` | the live members, oldest expiry first; the lapsed ones are removed in the same call |
+
+`ttl` is a `Duration` (`'30s'`, or milliseconds). Each operation is one Lua
+script on a sorted set (score = expiry) and a hash of data, both under the hash
+tag `{<prefix>:<name>:<key>}`, timed by the server's clock. `localPresence({ presence })`
+gives the same surface in-process: `{ presence, close() }`.
+
 ### Queues
 
 | | |
@@ -983,6 +1014,8 @@ Each is a `@ts-expect-error` case in `test/types/redis.ts`.
     runs `work` again once the lease lapses — [a deadline per command](docs/guide/guard/idempotency.md#a-deadline-per-command).
 
 ## Documentation
+
+Presence (`definePresence`, `localPresence`): [docs/guide/presence.md](docs/guide/presence.md).
 
 - [docs/README.md](docs/README.md) — the guide index: connections, caches,
   locks, pub/sub and [queues](docs/guide/queues.md), each with its options and a worked example, and the

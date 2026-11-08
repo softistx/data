@@ -37,6 +37,16 @@ export type {
 } from './idempotency/types';
 export type { LockOptions } from './lock/with-lock';
 export { withLock } from './lock/with-lock';
+export { bindPresence } from './presence/bind-presence';
+export { definePresence } from './presence/define-presence';
+export type { LocalPresence } from './presence/local';
+export { localPresence } from './presence/local';
+export type {
+	BoundPresence,
+	PresenceDefinition,
+	PresenceInput,
+	PresenceMember,
+} from './presence/types';
 export { bindQueue } from './queue/binding/bind-queue';
 export { defineQueue } from './queue/definition/define-queue';
 export type { Duration } from './queue/duration';
@@ -94,6 +104,8 @@ export type {
 	InstancesOf,
 	LimitsIn,
 	LimitsOf,
+	PresenceIn,
+	PresenceOf,
 	QueuesIn,
 	QueuesOf,
 	RedisConfig,
@@ -108,6 +120,7 @@ export type {
 	InstanceScope,
 	LimitScope,
 	PayloadOf,
+	PresenceScope,
 	QueueScope,
 	Redis,
 	RedisLockOptions,
@@ -117,5 +130,6 @@ export type {
 	SoleIdempotency,
 	SoleInstance,
 	SoleLimits,
+	SolePresence,
 	SoleQueues,
 } from './wiring/types';

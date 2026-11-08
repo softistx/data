@@ -167,7 +167,7 @@ describe('opening', () => {
 			instances: { main: { uri: servers.redis.uri } },
 		} as never;
 		expect(await rejectionMessage(openRedis(byHand))).toContain(
-			'openRedis: instance "main" wires no cache, no channel, no rate limit, no idempotency and no queue. Pass ' +
+			'openRedis: instance "main" wires no cache, no channel, no rate limit, no idempotency, no queue and no presence. Pass ' +
 				'the module that exports them, or drop the instance.',
 		);
 	});

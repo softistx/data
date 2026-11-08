@@ -100,7 +100,7 @@ describe('queues in the configuration', () => {
 		expect(() => defineRedis({ uri, queues: mixed })).not.toThrow();
 		// Under `caches` the queue is skipped, so the instance wires nothing.
 		expect(() => defineRedis({ uri, caches: { mails: mixed.mails } })).toThrow(
-			/wires no cache, no channel, no rate limit, no idempotency and no queue/,
+			/wires no cache, no channel, no rate limit, no idempotency, no queue and no presence/,
 		);
 		expect(() => defineRedis({ uri, caches: mixed })).not.toThrow();
 	});
@@ -108,7 +108,7 @@ describe('queues in the configuration', () => {
 	test('nothing wired names queues too', () => {
 		expect(() => defineRedis({ uri })).toThrow(
 			'defineRedis: instance "default" wires no cache, no channel, no rate ' +
-				'limit, no idempotency and no queue. Pass the module that exports ' +
+				'limit, no idempotency, no queue and no presence. Pass the module that exports ' +
 				'them, or drop the instance.',
 		);
 	});

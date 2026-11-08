@@ -6,6 +6,7 @@ import {
 	isCache,
 	isChannel,
 	isIdempotency,
+	isPresence,
 	isQueue,
 	isRateLimit,
 	wiredOf,
@@ -16,6 +17,7 @@ import type {
 	AnyCache,
 	AnyChannel,
 	AnyIdempotency,
+	AnyPresence,
 	AnyQueue,
 	AnyRateLimit,
 	Redis,
@@ -56,6 +58,7 @@ async function open(
 		limits: wiredOf<AnyRateLimit>(instance.limits, isRateLimit),
 		idempotency: wiredOf<AnyIdempotency>(instance.idempotency, isIdempotency),
 		queues: wiredOf<AnyQueue>(instance.queues, isQueue),
+		presence: wiredOf<AnyPresence>(instance.presence, isPresence),
 		connection,
 		background,
 	};
@@ -112,6 +115,7 @@ export async function openRedis<C>(config: RedisConfig<C>): Promise<Redis<C>> {
 		limits: new Map(),
 		idempotency: new Map(),
 		queues: new Map(),
+		presence: new Map(),
 		life: openLife(),
 		subscriptions: new Set(),
 	};
