@@ -135,7 +135,7 @@
     },
     "packages/mongo": {
       "name": "@softistx/mongo",
-      "version": "0.27.0",
+      "version": "0.28.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
         "mongodb": "7.6.0",
@@ -171,7 +171,7 @@
     },
     "packages/mongo-meilisearch": {
       "name": "@softistx/mongo-meilisearch",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "devDependencies": {
         "@softistx/meilisearch": "workspace:^",
         "@softistx/mongo": "workspace:^",
@@ -191,7 +191,7 @@
     },
     "packages/redis": {
       "name": "@softistx/redis",
-      "version": "0.17.0",
+      "version": "0.18.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
         "redis-memory-server": "0.17.1",

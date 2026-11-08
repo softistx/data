@@ -1,5 +1,11 @@
 # @softistx/mongo
 
+## 0.28.0
+
+### Minor Changes
+
+- [#381](https://github.com/softistx/nxgt-data/pull/381) [`140a33f`](https://github.com/softistx/nxgt-data/commit/140a33ffe02b91fdb4e48006a131fa055f9aac96) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `findMany`, `findFirst`, `paginate` and `paginateByCursor` take an optional `collation` (the driver's `CollationOptions`), passed to the driver's find. The sort and every comparison of the filter, the keyset `$gt`/`$lt` of a cursor page included, use it, so `paginateByCursor({ orderBy: 'name', collation: { locale: 'en', strength: 2 } })` pages case-insensitively and an index declared with the same collation serves the query, without a collection-level collation.
+
 ## 0.27.0
 
 ### Minor Changes
