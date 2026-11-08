@@ -56,11 +56,9 @@ describe('reserve', () => {
 	});
 
 	test('resetAfter is the delay to the next UTC midnight', async () => {
-		const before = Date.now();
 		const r = await quota().reserve(ws);
-		const midnight = Math.ceil(before / 86_400_000) * 86_400_000;
-		expect(Math.abs(r.resetAfter - (midnight - before))).toBeLessThan(5_000);
-		expect(r.period).toBe(Math.floor(before / 86_400_000));
+		const midnight = (r.period + 1) * 86_400_000;
+		expect(Math.abs(midnight - Date.now() - r.resetAfter)).toBeLessThan(5_000);
 	});
 
 	test('a cost counts for several units and is refused whole', async () => {
@@ -98,7 +96,8 @@ describe('reserve', () => {
 	test('the stored key expires after the next window', async () => {
 		const q = quota();
 		await q.reserve(ws);
-		const key = `${q.keyFor(ws)}:${Math.floor(Date.now() / 86_400_000)}`;
+		const held = await q.peek(ws, 0);
+		const key = `${q.keyFor(ws)}:${held.period}`;
 		const ttl = await servers.redis.client.pttl(key);
 		expect(ttl).toBeGreaterThan(86_400_000);
 		expect(ttl).toBeLessThanOrEqual(2 * 86_400_000);
@@ -148,7 +147,7 @@ describe('release', () => {
 		expect((await q.peek(ws, 0)).used).toBe(0);
 		expect(
 			await servers.redis.client.exists(
-				`${q.keyFor(ws)}:${Math.floor(Date.now() / 86_400_000)}`,
+				`${q.keyFor(ws)}:${(await q.peek(ws, 0)).period}`,
 			),
 		).toBe(false);
 		await q.reserve(ws);

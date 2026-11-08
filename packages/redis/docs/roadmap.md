@@ -8,7 +8,7 @@ item shipped in is the only number on this page.
 - **Quotas** — `defineQuota` and `bindQuota`: a cap per key per calendar window
   (`'utc-day'` or a length in milliseconds), with `reserve`, `enforce`
   (`QUOTA_EXCEEDED`), `peek`, `release` into the window a unit was reserved in,
-  and `reset`. Bound by hand for now.
+  and `reset`. Bound by hand for now, in the next minor.
 - **Presence** — `definePresence` and `redis.presence.<name>`: the members of a
   key, each with its own ttl and data (`join`, `refresh`, `leave`, `list`), and
   `localPresence` for development and specs, in the next minor.
