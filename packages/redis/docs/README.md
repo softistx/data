@@ -5,7 +5,7 @@ Redis on Bun's own `RedisClient`. There is no third-party driver to install —
 on Node. Its only required peers are `zod` and `typescript`;
 `redis-memory-server` is an optional one, for `@softistx/redis/testing` alone.
 
-The same package holds the guards: rate limits and idempotent operations,
+The same package holds the guards: rate limits, quotas and idempotent operations,
 each one atomic script on the server, timed by the server's clock, on any Bun
 `RedisClient` — the one `openRedis` opened, or your own.
 
@@ -30,6 +30,7 @@ pages are under `guide/guard/`.
 | [Presence](guide/presence.md) | you want to know who is currently at something — viewers of a document, users in a room — where each member expires on its own unless it keeps refreshing, with `definePresence`, `join`, `refresh`, `leave`, `list`, and `localPresence` without Redis |
 | [Queues](guide/queues.md) | work must happen but not in the request that asked for it, and must not be lost: adding jobs (`delay`, `at`, `priority`, `id`), the worker and `concurrency`, running at least once, retries and `JobError`, durable steps (`job.step`) and `job.key`, retention, inspecting and repairing, flow control (`pause` and `resume`, a queue `rateLimit`, `debounce` and `throttle`), groups (fair turns between tenants, priority within each, a per-group `concurrency`), recurring jobs (`schedules`: cron, time zones and DST, `every`, runtime `upsert`), results, waiting with `finished` and `cancel`, timeouts and the handler's `signal`, progress, `idle()` and `close({ grace })`, the worker's events, a spec, and the round trips |
 | [Rate limits](guide/guard/rate-limits.md) | you want to hold a caller to so many requests per window — logins per address, exports per user — with the algorithm, choosing `burst`, costs, a deadline per call (`timeoutMs`), and an HTTP recipe for any framework |
+| [Quotas](guide/guard/quotas.md) | you want a cap per key per calendar window — AI calls a day per workspace — with `reserve`, `enforce`, `peek`, `release` into the window a unit was reserved in (`period`), `reset`, and a 402 recipe; and how it differs from a rate limit |
 | [Idempotency](guide/guard/idempotency.md) | an operation must happen once per client key however often it is retried — an order, a charge — with the fingerprint, the lease and its heartbeat, waiting for a running key with `wait`, a deadline per command (`timeoutMs`), `ttl` and `lease`, changing the schema, the storage, and an HTTP recipe for the `Idempotency-Key` header in any framework |
 | [Testing rate limits and idempotency](guide/guard/testing.md) | you are writing `bun test` specs for code that uses a limit or an idempotent operation: a real Redis from `@softistx/redis/testing` (`startTestRedis`, building it ahead with `buildTestRedis` or `$REDIS_BIN`), emptying it between specs, the retry when two suites take the same port (`retryOnBusyPort`, also for a MongoDB), why moving the clock refills nothing, and a Redis that does not answer in time |
 | [Upgrading from `@nxgt/redis-guard`](guide/guard/upgrading.md) | you are on `@nxgt/redis-guard` 0.2 or earlier: installing `zod`, shortening `lease`, matching on `code`, and a rolling deploy |

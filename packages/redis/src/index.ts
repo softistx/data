@@ -83,6 +83,15 @@ export type {
 	WorkerEvents,
 	WorkOptions,
 } from './queue/worker/types';
+export { bindQuota } from './quota/bind-quota';
+export { defineQuota } from './quota/define-quota';
+export type {
+	BoundQuota,
+	QuotaCallOptions,
+	QuotaDefinition,
+	QuotaReleaseOptions,
+	QuotaResult,
+} from './quota/types';
 export { bindRateLimit } from './rate-limit/bind-rate-limit';
 export { defineRateLimit } from './rate-limit/define-rate-limit';
 export type {
