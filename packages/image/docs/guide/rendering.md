@@ -40,7 +40,10 @@ full-size pixels are never held; this is the square crop's path, for any
 rectangle. A focal point is just an offset: to keep a 16:9 window around a point
 `(fx, fy)`, centre it and clamp inside the picture.
 
+`bytes` is the upload and `source` comes from a first call (or the client's preview); `fx`, `fy` is the focal point in upright pixels.
+
 ```ts
+const { source } = await renderImage(bytes, { width: 16, height: 9, format: 'png' });
 const width = 1600;
 const height = 900;
 const x = Math.min(Math.max(0, Math.round(fx - width / 2)), source.width - width);

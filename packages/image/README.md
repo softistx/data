@@ -1,8 +1,8 @@
 # @softistx/image
 
 Avatar and photo uploads on **Bun's own `Bun.Image`**: an upload is checked by
-its first bytes, cropped to a square, resized and re-encoded to WebP (or PNG; `renderImage` makes a rectangle and JPEG), with
-every piece of metadata stripped. Refusals are thrown before anything is
+its first bytes, cropped to a square, resized and re-encoded to WebP (or PNG), with
+every piece of metadata stripped. `renderImage` makes one picture of any ratio, from a rectangle, as JPEG too. Refusals are thrown before anything is
 stored, and `@softistx/image/s3` stores the result in a `@softistx/s3` bucket.
 
 ```ts
@@ -45,7 +45,7 @@ bun add @softistx/s3   # optional: only for @softistx/image/s3
 
 | Subpath | Exports |
 | --- | --- |
-| `@softistx/image` | `defineImageSet`, `cropFromQuery`, `ImageError`, and the types `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
+| `@softistx/image` | `defineImageSet`, `renderImage`, `cropFromQuery`, `ImageError`, and the types `RenderOptions`, `RenderedImage`, `RenderFormat`, `CropRect`, `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
 | `@softistx/image/s3` | `bindImageStore`, `uploadImage`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
 
 ## Process an upload
