@@ -1,5 +1,6 @@
 import { RedisClient } from 'bun';
 import { RedisBinary, RedisMemoryServer } from 'redis-memory-server';
+import { retryOnBusyPort } from './busy-port';
 
 /**
  * The Redis version `startTestRedis` builds when no binary is given: the one
@@ -82,6 +83,9 @@ export async function buildTestRedis(
  * afterAll(() => redis.stop());
  * ```
  *
+ * A start that fails because another process took the chosen port is tried
+ * again with a new one (`retryOnBusyPort`).
+ *
  * It needs `redis-memory-server`, an optional peer of `@softistx/redis`:
  * install it as a devDependency where the suite runs.
  */
@@ -89,9 +93,11 @@ export async function startTestRedis(
 	options: TestRedisOptions = {},
 ): Promise<TestRedis> {
 	const given = givenBinary(options);
-	const server = await RedisMemoryServer.create({
-		binary: given ? { systemBinary: given } : buildOptions(options),
-	});
+	const server = await retryOnBusyPort(() =>
+		RedisMemoryServer.create({
+			binary: given ? { systemBinary: given } : buildOptions(options),
+		}),
+	);
 	const uri = `redis://${await server.getHost()}:${await server.getPort()}`;
 	const client = new RedisClient(uri);
 	try {

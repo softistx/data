@@ -113,6 +113,11 @@ item shipped in is the only number on this page.
 
 ## Shipped
 
+- **Test servers start again on a busy port** (0.18.0) — `startTestRedis` retries with a
+  new port when another process took the one it chose, and `retryOnBusyPort`
+  from `@softistx/redis/testing` gives any other in-memory server (a MongoDB)
+  the same retry.
+
 - **A connection that drops is retried too** (0.16.0) — the background connect keeps
   going after Redis was reached: each time Bun's client gives a connection up,
   past its `maxRetries`, the retries start over with the same backoff, so a

@@ -19,6 +19,7 @@ application can handle.
   - [`Cannot find module 'bun' or its corresponding type declarations.`](#cannot-find-module-bun-or-its-corresponding-type-declarations)
   - [`Cannot find module 'zod' or its corresponding type declarations.`](#cannot-find-module-zod-or-its-corresponding-type-declarations)
   - [`Cannot find package 'redis-memory-server'`](#cannot-find-package-redis-memory-server) — importing `@softistx/redis/testing`
+  - [`Port 63174 already in use`](#port-63174-already-in-use) — a test server fails to start
   - [The first `startTestRedis` takes minutes, or its `beforeAll` times out](#the-first-starttestredis-takes-minutes-or-its-beforeall-times-out)
 - **Types**
   - [`Argument of type 'Date' is not assignable to parameter of type 'string'.`](#argument-of-type-date-is-not-assignable-to-parameter-of-type-string)
@@ -286,6 +287,16 @@ REDISMS_DISABLE_POSTINSTALL=1 bun add -d redis-memory-server
 
 `REDISMS_DISABLE_POSTINSTALL=1` skips its postinstall, which would build the
 *latest* Redis — a binary `startTestRedis` does not use.
+
+### `Port 63174 already in use`
+
+**When:** `startTestRedis` (or another in-memory server) starts while other
+suites start on the same machine. Before 0.18 for `startTestRedis`.
+**Why:** the port is chosen free, released, then given to the server; another
+process can take it in between.
+**Fix:** `startTestRedis` retries by itself. For another server, wrap its start:
+`await retryOnBusyPort(() => MongoMemoryReplSet.create())`, imported from
+`@softistx/redis/testing`.
 
 ### The first `startTestRedis` takes minutes, or its `beforeAll` times out
 
