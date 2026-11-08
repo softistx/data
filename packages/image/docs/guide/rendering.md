@@ -82,3 +82,7 @@ A Bun step already running is not interrupted: it finishes, its result dropped.
 The same `ImageError`s as a set (`TOO_LARGE`, `UNSUPPORTED_TYPE`, `UNDECODABLE`),
 plus `INVALID_CROP` for the rectangle and `TOO_SMALL` for the target. A bad
 option is a `TypeError`. See [troubleshooting](../troubleshooting.md#renderimage).
+
+## Memory and concurrency of `renderImage`
+
+Without a crop (or with a crop that covers the whole image), `renderImage` hands the upload to `Bun.Image`, which decodes the full frame, up to `maxPixels` (25 million pixels, roughly 100 MB as RGBA) per call. With a crop, the image is first shrunk and streamed, so the held memory is much smaller. These figures are estimates, not measurements. `renderImage` has its own limit of two simultaneous decodes, separate from the one of an image set and not configurable. `signal` is checked between steps, not in the middle of a decode. With `fit: 'fill'`, give a crop of the same ratio as `width` by `height`, or the picture is stretched.
