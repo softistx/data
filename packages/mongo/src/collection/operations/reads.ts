@@ -1,3 +1,4 @@
+import type { CollationOptions } from 'mongodb';
 import { coerceId } from '../coerce';
 import { type CollectionContext, notFound, run } from '../context';
 import { withId } from '../documents';
@@ -50,6 +51,9 @@ export async function findMany(
 			{
 				...ctx.sessionOption,
 				...(opts['projection'] ? { projection: opts['projection'] } : {}),
+				...(opts['collation']
+					? { collation: opts['collation'] as CollationOptions }
+					: {}),
 			},
 		);
 		if (opts['sort'] !== undefined) cursor = cursor.sort(opts['sort'] as never);
@@ -74,11 +78,15 @@ export async function findFirst(
 export async function countDocuments(
 	ctx: CollectionContext,
 	filter?: unknown,
-	opts: { withDeleted?: boolean | undefined } = {},
+	opts: {
+		withDeleted?: boolean | undefined;
+		collation?: CollationOptions | undefined;
+	} = {},
 ): Promise<number> {
 	return run(ctx, async () =>
 		ctx.collection.countDocuments(scoped(ctx, filter, opts.withDeleted), {
 			...ctx.sessionOption,
+			...(opts.collation ? { collation: opts.collation } : {}),
 		}),
 	);
 }

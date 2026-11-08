@@ -1,5 +1,6 @@
 import type {
 	ClientSession,
+	CollationOptions,
 	Db,
 	Collection as DriverCollection,
 	Filter,
@@ -276,6 +277,13 @@ export interface ReadOptions {
 
 export interface FindFirstOptions<Def> extends ReadOptions {
 	sort?: SortOf<Def>;
+	/**
+	 * A collation for this query: the sort and every comparison of the filter
+	 * use it (`{ locale: 'en', strength: 2 }` sorts and compares
+	 * case-insensitively). An index declared with the same collation serves
+	 * the query.
+	 */
+	collation?: CollationOptions | undefined;
 	projection?: ProjectionOf<Def>;
 }
 
@@ -306,6 +314,8 @@ export interface PaginateOptions<Def> extends PageOptions, ReadOptions {
 	filter?: FilterOf<Def>;
 	/** Default `{ _id: 1 }`, so that pages are stable. */
 	sort?: SortOf<Def>;
+	/** The collation of the sort and the filter, as in `findMany`. */
+	collation?: CollationOptions | undefined;
 }
 
 export interface CursorPaginateOptions<Def> extends ReadOptions {
@@ -318,6 +328,12 @@ export interface CursorPaginateOptions<Def> extends ReadOptions {
 	orderBy?: OrderPathOf<Def>;
 	/** Default `'asc'`. */
 	direction?: OrderDirection;
+	/**
+	 * A collation for the sort and for the keyset comparison that resumes after
+	 * `after` (`{ locale: 'en', strength: 2 }` pages case-insensitively). Give
+	 * every page of one list the same collation.
+	 */
+	collation?: CollationOptions | undefined;
 	/**
 	 * Binds the cursor to one list (a tenant, a filter). A cursor written with
 	 * another scope, or without one, is refused with an `InvalidCursorError`,

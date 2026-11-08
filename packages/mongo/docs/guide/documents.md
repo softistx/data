@@ -46,6 +46,7 @@ await collection.distinct('email');
 | `sort` | `SortOf<Def>` | — | `1`, `-1`, `'asc'`, `'desc'`; a field the schema does not have is a compile error |
 | `projection` | `ProjectionOf<Def>` | — | `0`, `1` or an operator, keyed on the schema's fields |
 | `limit`, `skip` | `number` | — | `findMany` only |
+| `collation` | `CollationOptions` | the collection's | `findMany` and `findFirst`: the sort and filter comparisons for this query, see [Ordering with a collation](pagination.md#ordering-with-a-collation) |
 | `withDeleted` | `boolean` | `false` | include soft-deleted documents |
 
 Every read leaves soft-deleted documents out; `withDeleted: true` is on all

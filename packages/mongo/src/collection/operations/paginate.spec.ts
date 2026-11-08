@@ -512,3 +512,72 @@ describe('paginateByCursor', () => {
 		});
 	});
 });
+
+describe('collation', () => {
+	const names = ['bob', 'Alice', 'carol', 'Bob', 'alice', 'Carol'];
+	const collation = { locale: 'en', strength: 2 } as const;
+	const folded = ['alice', 'alice', 'bob', 'bob', 'carol', 'carol'];
+
+	async function seedNames() {
+		const collection = getCollection(t.db, posts);
+		await collection.sync();
+		await collection.createMany(names.map((title) => ({ title, rank: 0 })));
+		return collection;
+	}
+
+	const lower = (titles: string[]) => titles.map((t) => t.toLowerCase());
+
+	test('without a collation, mixed-case names page in code point order', async () => {
+		const collection = await seedNames();
+		const pages = await walk((after) =>
+			collection.paginateByCursor({ orderBy: 'title', limit: 2, after }),
+		);
+		expect(pages.flat()).toEqual([
+			'Alice',
+			'Bob',
+			'Carol',
+			'alice',
+			'bob',
+			'carol',
+		]);
+	});
+
+	test('paginateByCursor with a collation keeps case-insensitive order across pages', async () => {
+		const collection = await seedNames();
+		for (const direction of ['asc', 'desc'] as const) {
+			const pages = await walk((after) =>
+				collection.paginateByCursor({
+					orderBy: 'title',
+					direction,
+					limit: 2,
+					after,
+					collation,
+				}),
+			);
+			expect(pages).toHaveLength(3);
+			expect(lower(pages.flat())).toEqual(
+				direction === 'asc' ? folded : [...folded].reverse(),
+			);
+			expect(new Set(pages.flat()).size).toBe(6);
+		}
+	});
+
+	test('findMany and paginate take the collation', async () => {
+		const collection = await seedNames();
+		const found = await collection.findMany({ sort: { title: 1 }, collation });
+		expect(lower(found.map((p) => p.title))).toEqual(folded);
+		expect(
+			await collection.findMany({ filter: { title: 'ALICE' }, collation }),
+		).toHaveLength(2);
+		expect(
+			await collection.findFirst({ title: 'ALICE' }, { collation }),
+		).toBeDefined();
+		const page = await collection.paginate({ sort: { title: 1 }, collation });
+		expect(lower(page.items.map((p) => p.title))).toEqual(folded);
+		const filtered = await collection.paginate({
+			filter: { title: 'ALICE' },
+			collation,
+		});
+		expect(filtered.total).toBe(2);
+	});
+});
