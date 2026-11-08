@@ -1,5 +1,11 @@
 # @softistx/image
 
+## 0.5.0
+
+### Minor Changes
+
+- [#376](https://github.com/softistx/nxgt-data/pull/376) [`d5af478`](https://github.com/softistx/nxgt-data/commit/d5af4785f53ad490b3023b280a24af50853a411a) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `renderImage`: one picture of any ratio from a rectangular `crop` (`{ x, y, width, height }`, in pixels of the upright picture), resized to `width` x `height` without ever enlarging (`TOO_SMALL` otherwise) and encoded as JPEG, WebP or PNG. It shares the set's input types, sniffing, `maxBytes`, `maxPixels`, EXIF orientation, metadata stripping and two-at-a-time decoding, and takes an `AbortSignal`. `defineImageSet` is unchanged.
+
 ## 0.4.0
 
 ### Minor Changes
