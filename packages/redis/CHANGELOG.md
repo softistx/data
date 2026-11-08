@@ -1,5 +1,16 @@
 # @softistx/redis
 
+## 0.17.0
+
+### Minor Changes
+
+- [#373](https://github.com/softistx/nxgt-data/pull/373) [`d5da252`](https://github.com/softistx/nxgt-data/commit/d5da252493e075b0c2f5bb4cb35ba782275d62bd) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `definePresence`: the members of a key, each with its own ttl and data.
+  `redis.presence.<name>` has `join`, `refresh`, `leave` and `list` (lapsed members
+  are pruned atomically), each one Lua script on a sorted set and a hash in one
+  hash slot, under the instance's prefix. `localPresence({ presence })` is the
+  same API in-process, for a test or a deployment without Redis. The
+  "nothing wired" refusal now also names presence.
+
 ## 0.16.1
 
 ### Patch Changes
