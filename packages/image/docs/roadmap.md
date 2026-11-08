@@ -57,6 +57,10 @@ _Nothing queued._
 - **Upload route helpers** — `cropFromQuery` reads an optional crop from
   `?x=&y=&size=`, and `@softistx/image/s3` `uploadImage` turns an `image/*` request
   into a stored image under a fresh id, returning `{ id, version, variants }`.
+- **Rectangle crops and JPEG output** — `renderImage` renders one picture
+  of any ratio from a `{ x, y, width, height }` crop of the upright picture, as
+  JPEG, WebP or PNG, never enlarging, with the set's limits and metadata
+  stripping.
 
 Everything released is in [`CHANGELOG.md`](https://github.com/softistx/nxgt-data/blob/develop/packages/image/CHANGELOG.md) — it is not in
 the published package, only in the repository.
