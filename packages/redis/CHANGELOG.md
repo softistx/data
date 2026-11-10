@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.18.1
+
+### Patch Changes
+
+- [#388](https://github.com/softistx/nxgt-data/pull/388) [`b19b97a`](https://github.com/softistx/nxgt-data/commit/b19b97a60b9fbce5cf1c232ca367bf105ba152b9) Thanks [@SteveGT96](https://github.com/SteveGT96)! - A queue worker started on a client that `openRedis` connects in the background now waits for the connection before its first command, instead of emitting an `ERR_REDIS_CONNECTION_CLOSED` error event at startup.
+
 ## 0.18.0
 
 ### Minor Changes
