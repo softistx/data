@@ -28,4 +28,22 @@ describe('a worker started on a client that connects in the background', () => {
 		expect(errors).toEqual([]);
 		client.close();
 	});
+
+	test('closes without error while the connection never opens', async () => {
+		const client = new RedisClient('redis://127.0.0.1:1', {
+			enableOfflineQueue: false,
+			connectionTimeout: 100,
+		});
+		const redis = await openRedis(
+			defineRedis({ client, prefix: 'down', queues }),
+		);
+		const errors: unknown[] = [];
+		const worker = redis.queues.mails.work(() => ({ messageId: 'm1' }));
+		worker.on('error', (error) => errors.push(error));
+		await Bun.sleep(50);
+		await worker.close();
+		await redis.close();
+		client.close();
+		expect(errors).toEqual([]);
+	});
 });
