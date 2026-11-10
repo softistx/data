@@ -10,6 +10,7 @@ import { emit, on } from './events';
 import { waitIdle } from './idle';
 import { keepLeases } from './leases';
 import { loop } from './loop';
+import { noListener, untilReady } from './ready';
 import type { JobContext, Worker, WorkOptions } from './types';
 
 /** Checks `work`'s options and resolves them: a bare `TypeError` that names the queue and never prints the value. */
@@ -42,7 +43,12 @@ export function startWorker<S extends z.ZodType>(
 	definition: QueueDefinition<S, z.ZodType | undefined>,
 	keys: ReturnType<typeof queueKeys>,
 	handler: (job: JobContext<S>) => unknown,
-	options: { concurrency: number; prefix: string | undefined },
+	options: {
+		concurrency: number;
+		prefix: string | undefined;
+		/** Resolves once the client is connected, when it connects in the background. */
+		ready?: Promise<void> | undefined;
+	},
 ): Worker {
 	const context: WorkerContext<S> = {
 		client,
@@ -68,14 +74,21 @@ export function startWorker<S extends z.ZodType>(
 	};
 	// Taken where it is made: a rejection nobody awaits ends a Bun process, and
 	// `close` is not always called.
-	const running = loop(context).catch((error) => emit(context, 'error', error));
+	// A client that connects in the background is not up yet: the first
+	// command waits for it instead of failing and reporting the connect.
+	const ready = untilReady(context, options.ready);
+	const running = ready
+		.then(() => loop(context))
+		.catch((error) => emit(context, 'error', error));
 	// Heard from the start, but no claim waits for it. Resolves with the
 	// function that stops listening; a failure is reported, and the worker
 	// then learns of a cancel through the lease renewal instead.
-	const unlisten = hearCancels(context).catch((error) => {
-		emit(context, 'error', error);
-		return async () => undefined;
-	});
+	const unlisten = ready
+		.then(() => (context.open ? hearCancels(context) : noListener))
+		.catch((error) => {
+			emit(context, 'error', error);
+			return async () => undefined;
+		});
 	let closing: Promise<void> | undefined;
 
 	// Only the first call's `grace` is read, and checked: a later call gets
