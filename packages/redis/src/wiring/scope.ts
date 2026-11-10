@@ -132,6 +132,7 @@ export function queueScopeOf(
 			bindQueueWith(instance.client, definition, {
 				prefix: instance.prefix,
 				life: ctx.life,
+				ready: instance.background?.connected,
 			}),
 		),
 	);

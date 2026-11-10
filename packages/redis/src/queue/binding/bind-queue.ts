@@ -146,6 +146,8 @@ export type QueueWiring = {
 	/** The deployment's prefix, kept apart from the name: `undefined` by hand. */
 	readonly prefix: string | undefined;
 	readonly life?: QueueLife | undefined;
+	/** Resolves once the client is connected, when `openRedis` connects it in the background. */
+	readonly ready?: Promise<void> | undefined;
 };
 
 /**
@@ -176,7 +178,7 @@ export function bindQueueWith<
 	wiring: QueueWiring,
 ): BoundQueue<S, R> {
 	checkQueue<S, R>(definition, 'bindQueue');
-	const { prefix, life } = wiring;
+	const { prefix, life, ready } = wiring;
 	const keys = queueKeys(
 		prefix === undefined ? definition.name : `${prefix}:${definition.name}`,
 	);
@@ -228,6 +230,7 @@ export function bindQueueWith<
 			const worker = startWorker(client, definition, keys, handler, {
 				...resolveWork(options, definition.name),
 				prefix,
+				ready,
 			});
 			return life ? trackWorker(life, worker) : worker;
 		},
