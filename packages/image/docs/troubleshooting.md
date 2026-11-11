@@ -20,6 +20,9 @@ Any other error is not this package's: it is rethrown untouched (see
   - [`this machine cannot decode HEIC (Linux cannot)`](#this-machine-cannot-decode-heic-linux-cannot)
   - [`this machine cannot decode <format>`](#this-machine-cannot-decode-format)
   - [Memory grows under large images](#memory-grows-under-large-images)
+  - [`@softistx/image/pdf needs the optional peers pdfjs-dist and @napi-rs/canvas`](#softistximagepdf-needs-the-optional-peers-pdfjs-dist-and-napi-rscanvas)
+  - [`the upload is not a PDF`](#the-upload-is-not-a-pdf)
+  - [`the PDF cannot be rendered: <why>`](#the-pdf-cannot-be-rendered-why)
 - **Upload refusals (`ImageError`)**
   - [`the upload is over <maxBytes> bytes`](#the-upload-is-over-maxbytes-bytes)
   - [`the image has too many pixels`](#the-image-has-too-many-pixels)
@@ -170,6 +173,28 @@ A photo over `maxPixels` is then refused as
 [`the image has too many pixels`](#the-image-has-too-many-pixels), before it
 is decoded. `maxBytes` bounds the bytes the upload may be, not the pixels it
 claims: a small file can claim many pixels.
+
+### `@softistx/image/pdf needs the optional peers pdfjs-dist and @napi-rs/canvas`
+
+**When:** the first `renderPdfFirstPage` call, when one of the two packages is
+not installed. A plain `Error`; `error.cause` is the import failure.
+
+**Fix:** `bun add pdfjs-dist @napi-rs/canvas`. `@napi-rs/canvas` ships prebuilt
+binaries for macOS, Linux (glibc and musl) and Windows; nothing else is needed.
+
+### `the upload is not a PDF`
+
+**When:** `renderPdfFirstPage` got bytes with no `%PDF-` in their first 1024
+bytes (`ImageError` `UNSUPPORTED_TYPE`, reason `format`). A picture goes to
+`renderImage` instead.
+
+### `the PDF cannot be rendered: <why>`
+
+**When:** the PDF is damaged or password-protected (`it is damaged or
+encrypted`), has no page, or page 1 fails to draw (`ImageError` `UNDECODABLE`,
+reason `decode`). `error.cause` is pdf.js's own error.
+
+**Fix:** none for the file; answer with a 4xx and keep the PDF without a preview.
 
 ## Upload refusals
 
