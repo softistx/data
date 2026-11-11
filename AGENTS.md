@@ -122,7 +122,9 @@ is no tsconfig `paths` to a sibling and no relative import into one.
 - **`@softistx/image/pdf` is a subpath with two optional third-party peers**
   (`pdfjs-dist` and `@napi-rs/canvas`, ranges in `peerDependencies`, both
   `peerDependenciesMeta.optional`, the same as devDependencies for the specs).
-  It is the one place an image-capable third-party library is accepted in
+  **Owner decision, 2026-11-11: these two optional peers are accepted as an
+  exception to "no image library in peers"**, only on this subpath. It is the
+  one place an image-capable third-party library is accepted in
   this package, because `Bun.Image` cannot read a PDF: pdf.js draws page 1 on
   the canvas (prebuilt binaries, no system binary) and `Bun.Image` still
   encodes the result. Both are imported dynamically inside `renderPdfFirstPage`,
