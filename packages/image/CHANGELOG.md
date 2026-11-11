@@ -1,5 +1,11 @@
 # @softistx/image
 
+## 0.6.0
+
+### Minor Changes
+
+- [#391](https://github.com/softistx/nxgt-data/pull/391) [`e2bdf28`](https://github.com/softistx/nxgt-data/commit/e2bdf284f66034875a48db57390f5d517ece1a71) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `renderPdfFirstPage` on a new `@softistx/image/pdf` subpath: page 1 of a PDF rendered to a JPEG, WebP or PNG thumbnail, with the same inputs, limits and `ImageError` refusals as `renderImage`. It draws with the optional peers `pdfjs-dist` and `@napi-rs/canvas` (prebuilt binaries, no system binary) and encodes with `Bun.Image`; the root entry never imports them. Fixes [#390](https://github.com/softistx/nxgt-data/issues/390).
+
 ## 0.5.0
 
 ### Minor Changes
