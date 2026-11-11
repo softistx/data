@@ -31,6 +31,7 @@ a token with `read:packages`. With Bun, in `bunfig.toml`:
 export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
 bun add @softistx/image typescript @types/bun@^1.4.1
 bun add @softistx/s3   # optional: only for @softistx/image/s3
+bun add pdfjs-dist @napi-rs/canvas   # optional: only for @softistx/image/pdf
 ```
 
 - **Bun 1.4.1 or later, and Bun only.** `Bun.Image` landed in 1.4.1; this

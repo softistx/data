@@ -38,7 +38,7 @@ describe('renderPdfFirstPage', () => {
 	});
 
 	test('accepts a Blob and a stream, and PNG and JPEG output', async () => {
-		const blob = await renderPdfFirstPage(new Blob([pdf]), {
+		const blob = await renderPdfFirstPage(new Blob([pdf.slice()]), {
 			width: 40,
 			format: 'png',
 		});

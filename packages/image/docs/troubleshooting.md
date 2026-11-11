@@ -22,6 +22,7 @@ Any other error is not this package's: it is rethrown untouched (see
   - [Memory grows under large images](#memory-grows-under-large-images)
   - [`@softistx/image/pdf needs the optional peers pdfjs-dist and @napi-rs/canvas`](#softistximagepdf-needs-the-optional-peers-pdfjs-dist-and-napi-rscanvas)
   - [`the upload is not a PDF`](#the-upload-is-not-a-pdf)
+  - [`the page would render to <w>x<h> pixels, over the limit`](#the-page-would-render-to-wxh-pixels-over-the-limit)
   - [`the PDF cannot be rendered: <why>`](#the-pdf-cannot-be-rendered-why)
 - **Upload refusals (`ImageError`)**
   - [`the upload is over <maxBytes> bytes`](#the-upload-is-over-maxbytes-bytes)
@@ -187,6 +188,14 @@ binaries for macOS, Linux (glibc and musl) and Windows; nothing else is needed.
 **When:** `renderPdfFirstPage` got bytes with no `%PDF-` in their first 1024
 bytes (`ImageError` `UNSUPPORTED_TYPE`, reason `format`). A picture goes to
 `renderImage` instead.
+
+### `the page would render to <w>x<h> pixels, over the limit`
+
+**When:** `renderPdfFirstPage` was asked for an output over `maxPixels` or over
+8192 on a side (`ImageError` `TOO_LARGE`, reason `pixels`). Refused before the
+page is drawn.
+
+**Fix:** ask for a smaller `width` (or a `height` cap), or raise `maxPixels`.
 
 ### `the PDF cannot be rendered: <why>`
 

@@ -55,7 +55,6 @@ A missing peer is a plain `Error` naming the two packages (see
 
 - Only page 1 is drawn. Fonts that a PDF does not embed use pdf.js's bundled
   standard fonts, not the system's.
-- A PDF is untrusted input: `isEvalSupported` is off and system fonts are not
-  read. A hostile file can still be slow to draw, so pass a `signal` with a
+- A PDF is untrusted input: system fonts are not read. A hostile file can still be slow to draw, so pass a `signal` with a
   timeout (`AbortSignal.timeout(10_000)`) when the upload is not yours.
 - Calls draw two at a time, like `renderImage`.

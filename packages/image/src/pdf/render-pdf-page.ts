@@ -111,6 +111,11 @@ async function loadPeers(): Promise<Peers> {
 		return { pdfjs, createCanvas: canvas.createCanvas, assets };
 	} catch (cause) {
 		peers = undefined;
+		const code = (cause as { code?: string } | null)?.code;
+		if (code !== 'ERR_MODULE_NOT_FOUND' && code !== 'MODULE_NOT_FOUND') {
+			const text = String((cause as Error | null)?.message ?? '');
+			if (!/Cannot find (module|package)/i.test(text)) throw cause;
+		}
 		throw new Error(
 			'@softistx/image/pdf needs the optional peers pdfjs-dist and @napi-rs/canvas: run `bun add pdfjs-dist @napi-rs/canvas`',
 			{ cause },
@@ -182,7 +187,6 @@ export async function renderPdfFirstPage<F extends RenderFormat>(
 		// pdf.js may transfer the buffer: give it a copy, the caller keeps theirs.
 		const task = pdfjs.getDocument({
 			data: bytes.slice(),
-			isEvalSupported: false,
 			useSystemFonts: false,
 			verbosity: 0,
 			standardFontDataUrl: `${assets}standard_fonts/`,
@@ -201,6 +205,9 @@ export async function renderPdfFirstPage<F extends RenderFormat>(
 			if (doc.numPages < 1) throw undecodable(undefined, 'it has no page');
 			const page = await doc.getPage(1);
 			const base = page.getViewport({ scale: 1 });
+			if (!(base.width > 0 && base.height > 0)) {
+				throw undecodable(undefined, 'the first page has no size');
+			}
 			let scale = width / base.width;
 			if (height !== undefined) scale = Math.min(scale, height / base.height);
 			const outWidth = Math.max(1, Math.round(base.width * scale));
@@ -220,6 +227,7 @@ export async function renderPdfFirstPage<F extends RenderFormat>(
 			const canvas = createCanvas(outWidth, outHeight);
 			try {
 				await page.render({
+					// pdf.js types ask for DOM canvases; @napi-rs/canvas is the node-side twin.
 					canvas: canvas as never,
 					canvasContext: canvas.getContext('2d') as never,
 					viewport,
