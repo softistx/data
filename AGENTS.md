@@ -119,6 +119,18 @@ is no tsconfig `paths` to a sibling and no relative import into one.
   imports `src/s3/`, and `verify:artifacts` installs optional peers on purpose
   and loads the subpath. This is the one place a package names a sibling as a
   peer outside the bridges. The bridge rule still applies: when `@softistx/s3` takes a minor, changesets gives `@softistx/image` a patch, republished with the new `workspace:^` range.
+- **`@softistx/image/pdf` is a subpath with two optional third-party peers**
+  (`pdfjs-dist` and `@napi-rs/canvas`, ranges in `peerDependencies`, both
+  `peerDependenciesMeta.optional`, the same as devDependencies for the specs).
+  **Owner decision, 2026-11-11: these two optional peers are accepted as an
+  exception to "no image library in peers"**, only on this subpath. It is the
+  one place an image-capable third-party library is accepted in
+  this package, because `Bun.Image` cannot read a PDF: pdf.js draws page 1 on
+  the canvas (prebuilt binaries, no system binary) and `Bun.Image` still
+  encodes the result. Both are imported dynamically inside `renderPdfFirstPage`,
+  so the built subpath loads without them, the root entry and `/s3` never
+  import `src/pdf/`, and an application that never calls it installs nothing
+  more. `verify:artifacts` installs the optional peers and loads the subpath.
 - **Two packages are bridges**, and both are the same shape.
   `@softistx/mongo-meilisearch` has `@softistx/mongo` and `@softistx/meilisearch` as
   required peers, by `workspace:^`, and as devDependencies, the same way;

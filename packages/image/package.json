@@ -24,6 +24,11 @@
 			"import": "./dist/s3/index.js",
 			"default": "./dist/s3/index.js"
 		},
+		"./pdf": {
+			"types": "./dist/pdf/index.d.ts",
+			"import": "./dist/pdf/index.js",
+			"default": "./dist/pdf/index.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"keywords": [
@@ -32,7 +37,9 @@
 		"typescript",
 		"avatar",
 		"upload",
-		"webp"
+		"webp",
+		"pdf",
+		"thumbnail"
 	],
 	"repository": {
 		"type": "git",
@@ -54,19 +61,30 @@
 	"nxgt": {
 		"entrypoints": [
 			"src/index.ts",
-			"src/s3/index.ts"
+			"src/s3/index.ts",
+			"src/pdf/index.ts"
 		]
 	},
 	"devDependencies": {
+		"@napi-rs/canvas": "^1.1.0",
 		"@softistx/s3": "workspace:^",
-		"@types/bun": "^1.4.4"
+		"@types/bun": "^1.4.4",
+		"pdfjs-dist": "^6.5.438"
 	},
 	"peerDependencies": {
+		"@napi-rs/canvas": "^1.1.0",
 		"@softistx/s3": "workspace:^",
+		"pdfjs-dist": "^6.5.0",
 		"typescript": "^6.0.3 || ^7.0.0"
 	},
 	"peerDependenciesMeta": {
+		"@napi-rs/canvas": {
+			"optional": true
+		},
 		"@softistx/s3": {
+			"optional": true
+		},
+		"pdfjs-dist": {
 			"optional": true
 		}
 	}

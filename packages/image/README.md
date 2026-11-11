@@ -31,6 +31,7 @@ a token with `read:packages`. With Bun, in `bunfig.toml`:
 export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
 bun add @softistx/image typescript @types/bun@^1.4.1
 bun add @softistx/s3   # optional: only for @softistx/image/s3
+bun add pdfjs-dist @napi-rs/canvas   # optional: only for @softistx/image/pdf
 ```
 
 - **Bun 1.4.1 or later, and Bun only.** `Bun.Image` landed in 1.4.1; this
@@ -40,12 +41,16 @@ bun add @softistx/s3   # optional: only for @softistx/image/s3
 - `@types/bun` `^1.4.1`: needed to typecheck the shipped declarations.
 - `@softistx/s3`: **optional** peer, needed only for the `/s3` subpath. The root
   entry never imports it.
+- `pdfjs-dist` `^6.5.0` and `@napi-rs/canvas` `^1.1.0`: **optional** peers, needed
+  only for the `/pdf` subpath (a thumbnail of a PDF). Prebuilt binaries, no
+  system binary; the root entry never imports them.
 
 ## Subpaths
 
 | Subpath | Exports |
 | --- | --- |
 | `@softistx/image` | `defineImageSet`, `renderImage`, `cropFromQuery`, `ImageError`, and the types `RenderOptions`, `RenderedImage`, `RenderFormat`, `CropRect`, `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
+| `@softistx/image/pdf` | `renderPdfFirstPage`, and the types `PdfRenderOptions`, `PdfRenderedImage`, `PdfInput` (needs `pdfjs-dist` and `@napi-rs/canvas`) |
 | `@softistx/image/s3` | `bindImageStore`, `uploadImage`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
 
 ## Process an upload
@@ -214,6 +219,27 @@ either side is `TOO_SMALL`, so a caller clamps its target to the crop. Without
 (`x`, `y` of 0 or more, `width`, `height` of 1 or more) or does not fit the
 picture is `INVALID_CROP`. `signal` aborts the call with its reason.
 
+## Thumbnail of a PDF
+
+`renderPdfFirstPage` draws page 1 of a PDF as JPEG, WebP or PNG, with the same
+inputs, limits and refusals as `renderImage`. Install the optional peers first:
+`bun add pdfjs-dist @napi-rs/canvas`.
+
+```ts
+import { renderPdfFirstPage } from '@softistx/image/pdf';
+
+const { bytes, width, height, contentType, source } = await renderPdfFirstPage(
+	await request.blob(),
+	{ width: 256, format: 'webp' }, // height follows the page's ratio
+);
+// source: { format: 'pdf', pages, width, height } (the page, in points)
+```
+
+The page is drawn on white at `width` (a vector page is never stretched);
+`height` is an optional cap. Bytes without a `%PDF-` header are
+`UNSUPPORTED_TYPE`, a damaged or password-protected PDF is `UNDECODABLE`. See
+[Thumbnail of a PDF](docs/guide/pdf.md).
+
 ## Output and metadata
 
 Every variant is a WebP square by default. `format: 'png'` makes PNG squares
@@ -315,6 +341,30 @@ type RenderedImage<F extends RenderFormat = RenderFormat> = {
 };
 ```
 
+### `renderPdfFirstPage(input, options)` (`@softistx/image/pdf`)
+
+`<F extends 'jpeg' | 'webp' | 'png'>(input: ImageInput, options: PdfRenderOptions<F>) => Promise<PdfRenderedImage<F>>`.
+See [Thumbnail of a PDF](#thumbnail-of-a-pdf).
+
+```ts
+type PdfRenderOptions<F extends RenderFormat = RenderFormat> = {
+	width: number; // 1 to 8192
+	height?: number; // 1 to 8192, a cap; default: the page's ratio
+	format: F;
+	quality?: number; // 1 to 100, default 80; a TypeError with 'png'
+	maxBytes?: number; // default 5 MiB
+	maxPixels?: number; // default 25 000 000
+	signal?: AbortSignal;
+};
+type PdfRenderedImage<F extends RenderFormat = RenderFormat> = {
+	source: { format: 'pdf'; pages: number; width: number; height: number }; // page 1, in points
+	bytes: Uint8Array;
+	width: number;
+	height: number;
+	contentType: 'image/jpeg' | 'image/webp' | 'image/png'; // follows F
+};
+```
+
 ### `ImageError`
 
 `class ImageError extends Error`, with `code: ImageErrorCode` and
@@ -406,8 +456,8 @@ check failed. Every one is thrown before anything is stored.
 | `code` | `reason` | When |
 | --- | --- | --- |
 | `TOO_LARGE` | `bytes`, `pixels` | the upload is over `maxBytes`, or claims more than `maxPixels` |
-| `UNSUPPORTED_TYPE` | `format`, `heic-unavailable` | the first bytes are not a JPEG, PNG, WebP or HEIC, a HEIC on a machine that cannot decode one (Linux), or a format this machine cannot decode |
-| `UNDECODABLE` | `decode` | the format is right and the content is damaged or unsupported |
+| `UNSUPPORTED_TYPE` | `format`, `heic-unavailable` | the first bytes are not a JPEG, PNG, WebP or HEIC (a PDF for `renderPdfFirstPage`), a HEIC on a machine that cannot decode one (Linux), or a format this machine cannot decode |
+| `UNDECODABLE` | `decode` | the format is right and the content is damaged or unsupported (for a PDF: damaged, password-protected or without a page) |
 | `TOO_SMALL` | `dimensions` | the short side, or the crop, is under `minSide`; for `renderImage`, the crop (or picture) is smaller than `width` x `height` on either side |
 | `INVALID_CROP` | `crop` | the `crop` is not three whole numbers of 0 or more (`{ x, y, width, height }` for `renderImage`), or does not fit the image |
 
@@ -503,6 +553,7 @@ Each is a `@ts-expect-error` case in `test/types/process.ts` or
 - [docs/README.md](docs/README.md): the index of the guides.
 - [Processing](docs/guide/processing.md): inputs, limits, the crop, memory, HEIC.
 - [Rendering](docs/guide/rendering.md): `renderImage`, rectangle crops, JPEG, never enlarging.
+- [Thumbnail of a PDF](docs/guide/pdf.md): `renderPdfFirstPage`, the optional peers, refusals.
 - [Storing](docs/guide/storing.md): bucket keys, the fresh-id recipe, serving.
 - [docs/troubleshooting.md](docs/troubleshooting.md): the messages a consumer sees, and their fixes.
 - [docs/roadmap.md](docs/roadmap.md): what is next.
