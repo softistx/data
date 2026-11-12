@@ -1579,7 +1579,7 @@ page-number `paginate`; `raw` and `aggregate` are not scoped either. See
 | `OrderPathOf` | a field or dotted path into a nested object, for `paginateByCursor`'s `orderBy` |
 | `FilterOf`, `NewOf` | a filter and a create, with the strings the collection reads allowed in them |
 | `UpdateOptions` | what `update` and `updateMany` take after the patch: `{ audit: false }` for a silent update; `updateMany` also takes `{ withDeleted: true }` with an `$addToSet`/`$pull` patch. Not the driver's `UpdateOptions` |
-| `NewDocumentOf`, `Patch`, `ManyPatch`, `ExpectedVersion`, `WritableDocumentOf`, `WritableFieldOf`, `WritablePath`, `RemovablePath`, `StampNameOf`, `VersionNameOf`, `SetByCollection`, `FixedOnUpdate` | what a write may say |
+| `NewDocumentOf`, `Patch`, `ManyPatch`, `BookkeepingPatch` (the `$addToSet`/`$pull` patch `updateMany` takes with `withDeleted: true`), `ExpectedVersion`, `WritableDocumentOf`, `WritableFieldOf`, `WritablePath`, `RemovablePath`, `StampNameOf`, `VersionNameOf`, `SetByCollection`, `FixedOnUpdate` | what a write may say |
 | `DistinctOf`, `Group`, `GroupKeyOf`, `GroupByOptions`, `Measure`, `Measures`, `NumericFieldOf`, `Populated`, `Relations`, `ByRelation`, `OnRelation`, `ReferenceFieldOf`, `RelatedCollection` | what `distinct`, `groupBy` and `populate` take and give |
 | `getCollection(dbOrClient, definition, options?)` | the typed collection, driver methods included |
 | `UpsertOf`, `UpsertArgs` | what `upsert` writes, and what `beforeUpsert` is given |

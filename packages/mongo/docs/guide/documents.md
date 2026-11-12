@@ -225,9 +225,10 @@ soft-deleted documents, for bookkeeping on an archive (who carried a link):
 await links.updateMany({ _id }, { $addToSet: { owners: userId } }, { withDeleted: true });
 ```
 
-It takes `$addToSet` and `$pull` only (anything else is a `TypeError`, see
-[`updateMany ... with withDeleted takes $addToSet and $pull only`](../troubleshooting.md#updatemany-on-linked-with-withdeleted-takes-addtoset-and-pull-only)), writes no stamp and raises no version, and keeps the same
-coercion and `_id` check as any `updateMany`. The hooks follow `audit` as on
+It takes `$addToSet` and `$pull` only (the `BookkeepingPatch` type; anything
+else is a `TypeError`, see
+[`updateMany ... with withDeleted takes $addToSet and $pull only`](../troubleshooting.md#updatemany-on-linked-with-withdeleted-takes-addtoset-and-pull-only)),
+writes no stamp and raises no version, and keeps the same coercion and `_id` check as any `updateMany`. The hooks follow `audit` as on
 any `updateMany`: `beforeUpdateMany` runs and sees `context.audit`,
 `afterUpdateMany` runs unless the call also passes `{ audit: false }`.
 
@@ -479,7 +480,8 @@ interface CollectionApi<Def> {
 	create(values: NewOf<Def>): Promise<ReadDocumentOf<Def>>;
 	createMany(values: readonly NewOf<Def>[]): Promise<ReadDocumentOf<Def>[]>;
 	update(id: IdOf<Def> | string, patch: Patch<Def>, options?: UpdateOptions): Promise<ReadDocumentOf<Def>>;
-	updateMany(filter: FilterOf<Def>, patch: ManyPatch<Def>, options?: UpdateOptions & ReadOptions): Promise<number>; // withDeleted: true takes { $addToSet?, $pull? } only
+	updateMany(filter: FilterOf<Def>, patch: ManyPatch<Def>, options?: UpdateOptions & { withDeleted?: false }): Promise<number>;
+	updateMany(filter: FilterOf<Def>, patch: BookkeepingPatch<Def>, options: UpdateOptions & { withDeleted: true }): Promise<number>;
 	upsert(filter: FilterOf<Def>, values: UpsertOf<Def>): Promise<ReadDocumentOf<Def>>;
 
 	delete(id: IdOf<Def> | string): Promise<ReadDocumentOf<Def>>;
