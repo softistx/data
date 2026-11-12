@@ -81,7 +81,12 @@ _Nothing queued._
 
 ## Shipped
 
-- **`scoped()`, a tenant-bound repository** — `scoped(collection, tenantId)` filters every read and write on the tenant field, stamps it on create, checks ownership on writes by id, refuses patches that touch it and binds cursors to the tenant; `isTenantOwned` and `tenantOwned` list the tenant-owned definitions for a guard spec.
+- **`scopeToTenant()`, a tenant-bound repository** — `scopeToTenant(collection,
+  tenantId)` filters every read and write on the tenant field, stamps it on
+  create, checks ownership on writes by id, refuses patches that touch it and
+  binds cursors to the tenant; `isTenantOwned` lists the tenant-owned
+  definitions for a guard spec, and `updateMany` takes `withDeleted` for
+  `$addToSet`/`$pull` bookkeeping on archived documents.
 - **Per-query `collation`** — `findMany`, `findFirst`, `paginate` and
   `paginateByCursor` take a `collation`, used by the sort and by the keyset
   comparison of a cursor page, so a case-insensitive order needs an index

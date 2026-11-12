@@ -524,11 +524,15 @@ export interface CollectionApi<Def> {
 	 * Updates every document that matches, and returns how many changed. The
 	 * driver's own `updateMany`, which returns an `UpdateResult` and takes no
 	 * filter for granted, is `raw.updateMany`.
+	 *
+	 * `{ withDeleted: true }` is bookkeeping on archived documents too: it
+	 * takes `$addToSet` and `$pull` only (a `TypeError` otherwise) and is
+	 * silent, like `{ audit: false }`: no stamp, no version, no `after` hook.
 	 */
 	updateMany(
 		filter: FilterOf<Def>,
 		patch: ManyPatch<Def>,
-		options?: UpdateOptions,
+		options?: UpdateOptions & ReadOptions,
 	): Promise<number>;
 	/**
 	 * Deletes the document with this `_id` and returns it: a soft delete on a

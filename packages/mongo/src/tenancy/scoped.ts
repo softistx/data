@@ -1,20 +1,23 @@
 import type { ObjectId } from 'mongodb';
+import { isRecord, requireFilter } from '../collection/filters';
+import { touchedBy } from '../collection/touched-by';
 import type {
 	CursorPaginateOptions,
 	FilterOf,
 	FindFirstOptions,
 	FindManyOptions,
+	IfStamp,
 	ManyPatch,
 	NewOf,
 	Patch,
 	ReadOptions,
 	TypedCollection,
+	UpdateOptions,
 } from '../collection/types';
 import type { IdOf, ReadDocumentOf } from '../definition/define-collection';
 import { NotFoundError } from '../errors/data-error';
 import type { CursorPage } from '../pagination/page';
 import { DEFAULT_TENANT_FIELD } from './owned';
-import { patchTouches } from './patch-paths';
 
 /** A definition whose documents carry `Field` as an ObjectId. */
 export type TenantOwned<
@@ -24,7 +27,7 @@ export type TenantOwned<
 
 // The omit distributes over `Patch`'s union, so the operator form (`$set`,
 // `$inc`...) stays; a tenant field inside an operator, or in an object the
-// types did not check, is refused at run time.
+// types did not check, is refused at run time only.
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown
 	? Omit<T, K>
 	: never;
@@ -49,7 +52,7 @@ export type ScopedOptions<Field extends string = string> = {
 export interface Scoped<Def, Field extends string = 'tenantId'> {
 	readonly tenantId: ObjectId;
 	/** The field this scope filters and stamps. */
-	readonly field: string;
+	readonly field: Field;
 	findById(
 		id: IdOf<Def> | string,
 		options?: ReadOptions,
@@ -74,70 +77,57 @@ export interface Scoped<Def, Field extends string = 'tenantId'> {
 	createMany(
 		values: readonly ScopedNew<Def, Field>[],
 	): Promise<ReadDocumentOf<Def>[]>;
+	/** Checks the document is the tenant's, then writes on its `_id`: two round trips. */
 	update(
 		id: IdOf<Def> | string,
 		patch: ScopedPatch<Def, Field>,
+		options?: UpdateOptions,
 	): Promise<ReadDocumentOf<Def>>;
+	/** Checks the document is the tenant's, then deletes on its `_id`: two round trips. */
 	delete(id: IdOf<Def> | string): Promise<ReadDocumentOf<Def>>;
+	/** An empty filter is a `TypeError`, as on the collection. */
 	deleteMany(filter: FilterOf<Def>): Promise<number>;
 	/**
 	 * A real delete of every document of this tenant the filter matches,
-	 * archived ones included, on a collection with a soft delete. Returns how many.
+	 * archived ones included, on a collection with a soft delete. Returns how
+	 * many. An empty filter is a `TypeError`.
 	 */
 	hardDeleteMany(filter: FilterOf<Def>): Promise<number>;
 	/**
-	 * Patches every document of this tenant the filter matches: live ones, or
-	 * archived ones too with `withDeleted`. That one is bookkeeping on an
-	 * archive: it takes `$addToSet` and `$pull` only (a `TypeError` otherwise)
-	 * and goes through the driver, so it skips the stamps and the lock.
-	 * Returns how many changed.
+	 * Patches every document of this tenant the filter matches, and returns how
+	 * many changed. `{ withDeleted: true }` is the collection's bookkeeping on
+	 * archived documents too: `$addToSet` and `$pull` only. An empty filter is
+	 * a `TypeError`.
 	 */
 	updateMany(
 		filter: FilterOf<Def>,
 		patch: ScopedManyPatch<Def, Field>,
-		options?: ReadOptions,
+		options?: UpdateOptions & ReadOptions,
 	): Promise<number>;
 	/** Restores a soft-deleted document of this tenant; another tenant's, or none, is a `NotFoundError`. */
-	restore(id: IdOf<Def> | string): Promise<ReadDocumentOf<Def>>;
+	restore: IfStamp<
+		Def,
+		'deletedAt',
+		(id: IdOf<Def> | string) => Promise<ReadDocumentOf<Def>>,
+		never
+	>;
 }
 
-/**
- * Throws a `TypeError` when a patch writes or removes the tenant field: as a
- * field, under any operator, or as either side of a `$rename`. With `_id`
- * immutable too, a document never leaves its tenant, so checking the tenant
- * before a write by id is enough.
- */
-export function refuseTenantField(
+// Throws when a patch writes or removes the tenant field: as a field, under
+// any operator, or as either side of a `$rename`. With `_id` immutable too, a
+// document never leaves its tenant, so checking the tenant before a write by
+// id is enough. The message names the call and the collection, never a value.
+function refuseTenantField(
+	collection: string,
+	method: string,
+	field: string,
 	patch: unknown,
-	field: string = DEFAULT_TENANT_FIELD,
 ): void {
-	if (patchTouches(patch, field)) {
+	if (isRecord(patch) && touchedBy(patch).written.has(field)) {
 		throw new TypeError(
-			`A document's ${field} is immutable: a scoped write never changes it`,
+			`${method} on "${collection}": "${field}" is immutable, and a scoped write never changes it. Leave it out; a document never moves to another tenant`,
 		);
 	}
-}
-
-// Patches archived documents too, through the driver: `$addToSet` and `$pull`
-// only, so a stale write cannot overwrite what an archive carried.
-async function bookkeep<Def>(
-	c: TypedCollection<Def>,
-	filter: FilterOf<Def>,
-	patch: object,
-): Promise<number> {
-	const operators = Object.keys(patch);
-	if (
-		operators.length === 0 ||
-		operators.some((op) => op !== '$addToSet' && op !== '$pull')
-	) {
-		throw new TypeError(
-			'updateMany with withDeleted takes $addToSet and $pull only',
-		);
-	}
-	const result = await c.raw.updateMany(filter as never, patch as never, {
-		...(c.session && { session: c.session }),
-	});
-	return result.modifiedCount;
 }
 
 /**
@@ -146,7 +136,7 @@ async function bookkeep<Def>(
  * after the spread, a write by id checks ownership first, a patch touching the
  * field is refused, and cursors are bound to the tenant.
  */
-export function scoped<
+export function scopeToTenant<
 	Def,
 	const Field extends string = typeof DEFAULT_TENANT_FIELD,
 >(
@@ -154,7 +144,8 @@ export function scoped<
 	tenantId: ObjectId,
 	options: ScopedOptions<Field> = {},
 ): Scoped<Def, Field> {
-	const field: string = options.field ?? DEFAULT_TENANT_FIELD;
+	const field = (options.field ?? DEFAULT_TENANT_FIELD) as Field;
+	const name = (collection.definition as { name: string }).name;
 	// The casts below are the scope's one seam: the tenant field is on every
 	// TenantOwned document, which the generic filter types cannot see.
 	const c = collection as unknown as TypedCollection<Def>;
@@ -164,25 +155,33 @@ export function scoped<
 		({ ...values, [field]: tenantId }) as NewOf<Def>;
 	const byId = (id: IdOf<Def> | string) =>
 		within({ _id: id } as unknown as FilterOf<Def>);
+	// The caller's own filter, before the tenant makes every filter non-empty.
+	const nonEmpty = (method: string, filter: unknown) =>
+		requireFilter({ name }, method, filter);
 
-	// The document `id` names, in this tenant, or a NotFoundError: a write by id
-	// checks the tenant first, since the collection's own by-id writes do not
-	// filter. A restore looks among the archived too.
-	const owned = async (id: IdOf<Def> | string, readOptions?: ReadOptions) => {
+	// The document `id` names, in this tenant, or a NotFoundError: a write by
+	// id checks the tenant first, since the collection's own by-id writes do
+	// not filter. A restore looks among the archived too.
+	const owned = async (
+		method: string,
+		id: IdOf<Def> | string,
+		readOptions?: ReadOptions,
+	) => {
 		const found = await c.findFirst(byId(id), readOptions);
 		if (!found) {
 			throw new NotFoundError(
-				`No document ${String(id)} in tenant ${tenantId.toHexString()}`,
+				`${method} on "${name}": no document ${String(id)} in this tenant`,
+				{ collection: name, id },
 			);
 		}
 		return found;
 	};
 
-	return {
+	const scope = {
 		tenantId,
 		field,
 		findById: (id, readOptions) => c.findFirst(byId(id), readOptions),
-		getById: owned,
+		getById: (id, readOptions) => owned('getById', id, readOptions),
 		findFirst: (filter, readOptions) =>
 			c.findFirst(within(filter), readOptions),
 		findMany: (opts = {}) =>
@@ -197,27 +196,38 @@ export function scoped<
 			}),
 		create: (values) => c.create(stamp(values)),
 		createMany: (values) => c.createMany(values.map(stamp)),
-		update: async (id, patch) => {
-			refuseTenantField(patch, field);
-			await owned(id);
-			return c.update(id, patch as Patch<Def>);
+		update: async (id, patch, updateOptions) => {
+			refuseTenantField(name, 'update', field, patch);
+			await owned('update', id);
+			return c.update(id, patch as Patch<Def>, updateOptions);
 		},
 		delete: async (id) => {
-			await owned(id);
+			await owned('delete', id);
 			return c.delete(id);
 		},
-		deleteMany: (filter) => c.deleteMany(within(filter)),
-		hardDeleteMany: (filter) => c.hardDeleteMany(within(filter)),
-		updateMany: async (filter, patch, readOptions = {}) => {
-			refuseTenantField(patch, field);
-			if (!readOptions.withDeleted) {
-				return c.updateMany(within(filter), patch as ManyPatch<Def>);
-			}
-			return bookkeep(c, within(filter), patch);
+		deleteMany: async (filter) => {
+			nonEmpty('deleteMany', filter);
+			return c.deleteMany(within(filter));
 		},
-		restore: async (id) => {
-			await owned(id, { withDeleted: true });
-			return c.restore(id);
+		hardDeleteMany: async (filter) => {
+			nonEmpty('hardDeleteMany', filter);
+			return c.hardDeleteMany(within(filter));
 		},
-	};
+		updateMany: async (filter, patch, updateOptions) => {
+			nonEmpty('updateMany', filter);
+			refuseTenantField(name, 'updateMany', field, patch);
+			return c.updateMany(
+				within(filter),
+				patch as ManyPatch<Def>,
+				updateOptions,
+			);
+		},
+		restore: async (id: IdOf<Def> | string) => {
+			await owned('restore', id, { withDeleted: true });
+			return (
+				c as unknown as { restore(id: unknown): Promise<unknown> }
+			).restore(id);
+		},
+	} as Partial<Scoped<Def, Field>>;
+	return scope as Scoped<Def, Field>;
 }

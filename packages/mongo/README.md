@@ -1516,12 +1516,19 @@ each: [configuration](docs/guide/wiring/configuration.md), the
 
 ## Tenancy
 
-`scoped(collection, tenantId)` binds a collection to one tenant, so no query
-builds its own tenant filter. It needs a collection whose schema declares the
-tenant field (`tenantId` by default; `tenantField` spreads it in):
+`scopeToTenant(collection, tenantId)` binds a collection to one tenant, so no
+query builds its own tenant filter. It needs a collection whose schema declares
+the tenant field (`tenantId` by default; `tenantField` spreads it in):
 
 ```ts
-import { defineCollection, id, scoped, tenantField } from '@softistx/mongo';
+import {
+  defineCollection,
+  getCollection,
+  id,
+  scopeToTenant,
+  tenantField,
+} from '@softistx/mongo';
+import { z } from 'zod';
 
 const notes = defineCollection({
   name: 'notes',
@@ -1529,19 +1536,23 @@ const notes = defineCollection({
   softDelete: true,
 });
 
-const mine = scoped(getCollection(db, notes), tenantId);
+const mine = scopeToTenant(getCollection(db, notes), tenantId);
 await mine.create({ text: 'hello' }); // stamped with tenantId
 await mine.findMany({ filter: { tenantId: other } }); // still only tenantId's rows
 await mine.update(id, { $rename: { text: 'tenantId' } }); // TypeError
 ```
 
-Every filter gets the tenant set over whatever the caller wrote, `create` and
-`createMany` stamp it, a write by id checks ownership first (another tenant's
-document is a `NotFoundError`), a patch that touches the tenant field is a
-`TypeError`, and `paginateByCursor` binds its cursors to the tenant. Another
-field name: `scoped(c, id, { field: 'orgId' })` with `tenantFieldOf('orgId')`.
-`isTenantOwned` and `tenantOwned` list the tenant-owned definitions for a
-guard spec. See [Tenancy](docs/guide/tenancy.md).
+Every filter gets the tenant set over whatever the caller wrote (an empty
+filter on `deleteMany`, `hardDeleteMany` or `updateMany` is still refused),
+`create` and `createMany` stamp it, a write by id checks ownership first
+(another tenant's document is a `NotFoundError`), a patch that touches the
+tenant field is a `TypeError` (under an operator the field is refused at run
+time only, not by the types), and `paginateByCursor` binds its cursors to the
+tenant. Another field name: `scopeToTenant(c, id, { field: 'orgId' })` with
+`tenantFieldOf('orgId')`; `isTenantOwned` tells whether a definition has the
+field. Not on a scope: `upsert`, `distinct`, `groupBy`, `populate` and
+page-number `paginate`; `raw` and `aggregate` are not scoped either. See
+[Tenancy](docs/guide/tenancy.md).
 
 ## Not included
 
@@ -1555,7 +1566,7 @@ guard spec. See [Tenancy](docs/guide/tenancy.md).
 
 | export | what it is |
 | --- | --- |
-| `scoped(collection, tenantId, { field? })`, `tenantField`, `tenantFieldOf`, `isTenantOwned`, `tenantOwned`, `patchTouches` | a collection bound to one tenant, and its guards |
+| `scopeToTenant(collection, tenantId, { field? })`, `tenantField`, `tenantFieldOf`, `isTenantOwned` | a collection bound to one tenant, and its marker |
 | `defineCollection(config)` | a collection: name, schema, stamps, options, indexes, validation |
 | `id`, `objectId`, `timestampField`, `deletedAtField`, `versionField`, `actorFieldOf` | the field builders |
 | `toObjectId`, `toObjectIds`, `tryObjectId`, `objectIdParam` | a string from outside as an `ObjectId` |

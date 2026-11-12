@@ -36,6 +36,7 @@ import {
 } from './operations/reads';
 import type {
 	CollectionOptions,
+	ReadOptions,
 	TypedCollection,
 	UpdateOptions,
 } from './types';
@@ -128,8 +129,11 @@ function apiOf(ctx: CollectionContext, rebuild: Rebuild, self: Self) {
 			hookedUpdate(ctx, self, id, patch, opts),
 		upsert: (filter: unknown, values: unknown) =>
 			hookedUpsert(ctx, self, filter, values),
-		updateMany: (filter: unknown, patch: unknown, opts?: UpdateOptions) =>
-			hookedUpdateMany(ctx, self, filter, patch, opts),
+		updateMany: (
+			filter: unknown,
+			patch: unknown,
+			opts?: UpdateOptions & ReadOptions,
+		) => hookedUpdateMany(ctx, self, filter, patch, opts),
 
 		delete: (id: unknown) => hookedDelete(ctx, self, id, false),
 		deleteMany: (filter: unknown) => hookedDeleteMany(ctx, self, filter, false),

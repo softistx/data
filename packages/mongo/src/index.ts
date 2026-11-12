@@ -233,19 +233,13 @@ export {
 	validationMatches,
 	type WantedValidation,
 } from './sync/validator-diff';
+export { isTenantOwned, tenantField, tenantFieldOf } from './tenancy/owned';
 export {
-	DEFAULT_TENANT_FIELD,
-	isTenantOwned,
-	patchTouches,
-	refuseTenantField,
 	type Scoped,
 	type ScopedOptions,
-	scoped,
+	scopeToTenant,
 	type TenantOwned,
-	tenantField,
-	tenantFieldOf,
-	tenantOwned,
-} from './tenancy';
+} from './tenancy/scoped';
 export {
 	type TransactionHost,
 	type WithTransactionOptions,

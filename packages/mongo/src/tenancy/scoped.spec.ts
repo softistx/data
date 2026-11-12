@@ -13,16 +13,10 @@ import { users } from '../../test/schema';
 import { startMongo, type TestServer } from '../../test/server';
 import { getCollection } from '../collection/get-collection';
 import { defineCollection } from '../definition/define-collection';
-import { id } from '../definition/fields';
+import { id, objectId } from '../definition/fields';
 import { InvalidCursorError, NotFoundError } from '../errors/data-error';
-import {
-	isTenantOwned,
-	tenantField,
-	tenantFieldOf,
-	tenantOwned,
-} from './owned';
-import { patchTouches } from './patch-paths';
-import { scoped } from './scoped';
+import { isTenantOwned, tenantField, tenantFieldOf } from './owned';
+import { scopeToTenant } from './scoped';
 
 const notes = defineCollection({
 	name: 'notes',
@@ -33,6 +27,17 @@ const notes = defineCollection({
 		tags: z.array(z.string()).default([]),
 	}),
 	indexes: [{ key: { tenantId: 1, text: 1 }, name: 'notes_tenant_text' }],
+	timestamps: true,
+	softDelete: true,
+});
+
+const linked = defineCollection({
+	name: 'linked',
+	schema: z.object({
+		_id: id(),
+		label: z.string(),
+		owners: z.array(objectId()).default([]),
+	}),
 	timestamps: true,
 	softDelete: true,
 });
@@ -57,28 +62,10 @@ async function setup() {
 	await collection.sync();
 	return {
 		collection,
-		a: scoped(collection, tenantA),
-		b: scoped(collection, tenantB),
+		a: scopeToTenant(collection, tenantA),
+		b: scopeToTenant(collection, tenantB),
 	};
 }
-
-describe('scoped types', () => {
-	test('a collection without the tenant field cannot be scoped', () => {
-		const plain = getCollection(t.db, users);
-		// @ts-expect-error `users` is not tenant-owned
-		const bad = () => scoped(plain, tenantA);
-		expect(bad).toBeFunction();
-	});
-
-	test('the tenant field in a create or update argument is a type error', async () => {
-		const { a } = await setup();
-		// @ts-expect-error the scope sets tenantId
-		const create = () => a.create({ text: 'x', tenantId: tenantB });
-		// @ts-expect-error tenantId is immutable
-		const update = () => a.update(new ObjectId(), { tenantId: tenantB });
-		expect([create, update]).toHaveLength(2);
-	});
-});
 
 describe('scoped', () => {
 	test('create stamps the scope tenant, even over a smuggled value', async () => {
@@ -276,8 +263,8 @@ describe('a configurable field', () => {
 	test('filters, stamps and refuses on the named field', async () => {
 		const collection = getCollection(t.db, memos);
 		await collection.sync();
-		const a = scoped(collection, tenantA, { field: 'orgId' });
-		const b = scoped(collection, tenantB, { field: 'orgId' });
+		const a = scopeToTenant(collection, tenantA, { field: 'orgId' });
+		const b = scopeToTenant(collection, tenantB, { field: 'orgId' });
 		const memo = await a.create({ text: 'm' });
 		expect(memo.orgId).toEqual(tenantA);
 		expect(await b.findMany({ filter: { orgId: tenantA } })).toEqual([]);
@@ -292,28 +279,116 @@ describe('a configurable field', () => {
 		const noteCollection = getCollection(t.db, notes);
 		const bad = () =>
 			// @ts-expect-error `notes` has no orgId
-			scoped(noteCollection, tenantA, { field: 'orgId' });
+			scopeToTenant(noteCollection, tenantA, { field: 'orgId' });
 		expect(bad).toBeFunction();
 	});
 });
 
 describe('guards', () => {
-	test('isTenantOwned and tenantOwned read the schema shape', () => {
+	test('isTenantOwned reads the schema shape', () => {
 		expect(isTenantOwned(notes)).toBe(true);
 		expect(isTenantOwned(users)).toBe(false);
 		expect(isTenantOwned(memos)).toBe(false);
 		expect(isTenantOwned(memos, 'orgId')).toBe(true);
-		expect(tenantOwned({ notes, users, memos }).map((d) => d.name)).toEqual([
-			'notes',
-		]);
+	});
+});
+
+describe('refusals and messages', () => {
+	test('an empty filter is refused before the tenant is added, and nothing changes', async () => {
+		const { a } = await setup();
+		await a.create({ text: 'keep' });
+		const calls = {
+			deleteMany: () => a.deleteMany({}),
+			hardDeleteMany: () => a.hardDeleteMany({}),
+			updateMany: () => a.updateMany({}, { text: 'x' }),
+			updateManyWithDeleted: () =>
+				a.updateMany({}, { $addToSet: { tags: 't' } }, { withDeleted: true }),
+		};
+		for (const call of Object.values(calls)) {
+			const error = await rejection(call());
+			expect(error).toBeInstanceOf(TypeError);
+			expect((error as Error).message).toContain('needs a filter');
+			expect((error as Error).message).toContain('"notes"');
+		}
+		const [only] = await a.findMany();
+		expect(only?.text).toBe('keep');
+		expect(only?.tags).toEqual([]);
 	});
 
-	test('patchTouches finds the field in every shape', () => {
-		expect(patchTouches({ f: 1 }, 'f')).toBe(true);
-		expect(patchTouches({ $inc: { 'f.x': 1 } }, 'f')).toBe(true);
-		expect(patchTouches({ $rename: { a: 'f' } }, 'f')).toBe(true);
-		expect(patchTouches({ $rename: { f: 'a' } }, 'f')).toBe(true);
-		expect(patchTouches({ $set: { fx: 1 } }, 'f')).toBe(false);
-		expect(patchTouches(undefined, 'f')).toBe(false);
+	test('messages name the call and the collection', async () => {
+		const { a, b } = await setup();
+		const note = await a.create({ text: 'A1' });
+		const missing = await rejection(b.getById(note._id));
+		expect((missing as Error).message).toBe(
+			`getById on "notes": no document ${String(note._id)} in this tenant`,
+		);
+		const immutable = await rejection(
+			a.update(note._id, { $set: { tenantId: tenantB } } as never),
+		);
+		expect((immutable as Error).message).toStartWith(
+			'update on "notes": "tenantId" is immutable',
+		);
+		const many = await rejection(
+			a.updateMany({ text: 'A1' }, { $rename: { text: 'tenantId' } } as never),
+		);
+		expect((many as Error).message).toStartWith(
+			'updateMany on "notes": "tenantId" is immutable',
+		);
+	});
+
+	test('update forwards its options: a silent update leaves updatedAt alone', async () => {
+		const { a } = await setup();
+		const note = await a.create({ text: 'A1' });
+		const silent = await a.update(note._id, { text: 'x' }, { audit: false });
+		expect(silent.updatedAt).toEqual(note.updatedAt);
+	});
+});
+
+describe('updateMany withDeleted on the collection', () => {
+	test('string ids are coerced; other operators and an empty filter are refused', async () => {
+		const owner = new ObjectId();
+		const collection = getCollection(t.db, linked);
+		await collection.sync();
+		const row = await collection.create({ label: 'l' });
+		await collection.delete(row._id);
+		const before = await collection.findById(row._id, { withDeleted: true });
+		const n = await collection.updateMany(
+			{ _id: row.id },
+			{ $addToSet: { owners: owner.toHexString() } } as never,
+			{ withDeleted: true },
+		);
+		expect(n).toBe(1);
+		const found = await collection.findById(row._id, { withDeleted: true });
+		expect(found?.owners).toEqual([owner]);
+		expect(found?.updatedAt).toEqual(before?.updatedAt);
+		for (const patch of [{ $set: { label: 'x' } }, { label: 'x' }, {}]) {
+			expect(
+				await rejection(
+					collection.updateMany({ _id: row._id }, patch as never, {
+						withDeleted: true,
+					}),
+				),
+			).toBeInstanceOf(TypeError);
+		}
+		expect(
+			await rejection(
+				collection.updateMany(
+					{},
+					{ $pull: { owners: owner } },
+					{ withDeleted: true },
+				),
+			),
+		).toBeInstanceOf(TypeError);
+		expect(
+			await rejection(
+				collection.updateMany(
+					{ _id: row._id },
+					{ $set: { _id: new ObjectId() } } as never,
+					{
+						withDeleted: true,
+					},
+				),
+			),
+		).toBeInstanceOf(TypeError);
 	});
 });

@@ -41,6 +41,8 @@ The classes are exported from `@softistx/mongo`, and the same classes again from
   - [`create: "version" is kept by "users" itself and cannot be written.`](#create-version-is-kept-by-users-itself-and-cannot-be-written)
   - [`update on "users": "_id" is immutable, and an update never writes it. Leave it out; a document that needs another _id is a new document`](#update-on-users-_id-is-immutable-and-an-update-never-writes-it-leave-it-out-a-document-that-needs-another-_id-is-a-new-document)
   - [`upsert on "users": "_id" is immutable, and an upsert never writes it. Name it in the filter, which is what an inserted document is seeded from`](#upsert-on-users-_id-is-immutable-and-an-upsert-never-writes-it-name-it-in-the-filter-which-is-what-an-inserted-document-is-seeded-from)
+  - [`update on "notes": "tenantId" is immutable, and a scoped write never changes it. Leave it out; a document never moves to another tenant`](#update-on-notes-tenantid-is-immutable-and-a-scoped-write-never-changes-it-leave-it-out-a-document-never-moves-to-another-tenant)
+  - [`updateMany on "linked" with withDeleted takes $addToSet and $pull only`](#updatemany-on-linked-with-withdeleted-takes-addtoset-and-pull-only)
   - [`update: "users" has no field "emial" in its schema`](#update-users-has-no-field-emial-in-its-schema)
   - [`deleteMany needs a filter. Pass { _id: { $exists: true } } to target every document of "users".`](#deletemany-needs-a-filter-pass--_id--exists-true---to-target-every-document-of-users)
   - [`upsert: "users" cannot upsert on "rank": it is matched rather than given a value`](#upsert-users-cannot-upsert-on-rank-it-is-matched-rather-than-given-a-value)
@@ -58,6 +60,7 @@ The classes are exported from `@softistx/mongo`, and the same classes again from
   - [`paginate on "users": page must be an integer of at least 1, not 0`](#paginate-on-users-page-must-be-an-integer-of-at-least-1-not-0)
   - [`Invalid cursor in paginateByCursor on "users": unexpected shape`](#invalid-cursor-in-paginatebycursor-on-users-unexpected-shape)
   - [`Invalid cursor in paginateByCursor on "users": it holds 2 value(s) where the ordering _id:asc needs 1 (_id)`](#invalid-cursor-in-paginatebycursor-on-users-it-holds-2-values-where-the-ordering-_idasc-needs-1-_id)
+  - [`getById on "notes": no document 6721… in this tenant`](#getbyid-on-notes-no-document-6721-in-this-tenant)
 - **Aggregation**
   - [`groupBy: "count" cannot name a measure.`](#groupby-count-cannot-name-a-measure)
   - [`groupBy: measure "total" must be one of { sum | avg | min | max: field }.`](#groupby-measure-total-must-be-one-of--sum--avg--min--max-field-)
@@ -594,6 +597,38 @@ else await users.create({ _id: chosen, email, name });
 A filter that names `_id` also fills a matched document's missing fields
 differently: see [Upsert](guide/upsert.md#two-traps-worth-knowing-before-you-use-it).
 
+### `update on "notes": "tenantId" is immutable, and a scoped write never changes it. Leave it out; a document never moves to another tenant`
+
+**When:** `update` or `updateMany` on a `scopeToTenant` scope with a patch that
+writes or removes the tenant field: as a field, through any operator (`$set`,
+`$unset`, `$inc`...), under a path such as `tenantId.x`, or on either side of a
+`$rename`. `updateMany` throws the same message with only the call's name
+changed. The types refuse the plain field; under an operator it is refused at
+run time only.
+**Why:** a scoped write never moves a document to another tenant. A bare
+`TypeError`: nothing is sent. The check runs on the caller's patch, **before**
+any hook, so a `beforeUpdate` hook that returns a patch with the field is not
+caught by it.
+**Fix:**
+
+```ts
+await notes.update(id, { text: 'new' }); // leave the tenant field out
+```
+
+### `updateMany on "linked" with withDeleted takes $addToSet and $pull only`
+
+**When:** `updateMany(filter, patch, { withDeleted: true })`, on a scope or on
+the collection, with a patch that holds any other operator, a plain field, or
+nothing.
+**Why:** `withDeleted` is bookkeeping on archived documents (who carried a
+link), and only `$addToSet` and `$pull` are allowed, since they cannot
+overwrite what an archive carried. It writes no stamp and raises no version. A `TypeError`.
+**Fix:**
+
+```ts
+await links.updateMany({ _id: id }, { $addToSet: { owners: userId } }, { withDeleted: true });
+```
+
 ### `update: "users" has no field "emial" in its schema`
 
 **When:** a patch or a `values` object with a key the schema does not
@@ -615,7 +650,9 @@ store the misspelling.
 
 ### `deleteMany needs a filter. Pass { _id: { $exists: true } } to target every document of "users".`
 
-**When:** `updateMany` or `deleteMany` with no filter, or with `{}`.
+**When:** `updateMany` or `deleteMany` with no filter, or with `{}`. A
+`scopeToTenant` scope checks the caller's own filter first (also for
+`hardDeleteMany`), so its tenant does not make an empty filter pass.
 **Why:** a filter built from a variable that came out empty would otherwise
 rewrite the collection. The check runs **before** the hooks, so a hook that
 would have narrowed it does not get the chance.
@@ -725,6 +762,20 @@ await users.findById(id, { withDeleted: true }); // or look past the stamp
 `update` never inserts: `$setOnInsert` in a patch does nothing and a missing
 document is this error. `upsert` is the call built for that.
 
+### `getById on "notes": no document 6721… in this tenant`
+
+**When:** a `scopeToTenant` scope's `getById`, `update`, `delete` or `restore`
+(the message starts with the call) on an id that does not exist, is archived
+(`restore` looks among the archived), or belongs to another tenant.
+**Why:** a `NotFoundError`, with `collection` and `id`, on purpose the same
+answer for a missing document and for another tenant's, so an id says nothing
+about who owns it.
+**Fix:**
+
+```ts
+const note = await notes.findById(id); // undefined instead of throwing
+```
+
 ### `_id: expected an ObjectId or its 24-character hex string, got the string "nope"`
 
 **When:** `toObjectId(value)` — directly, or through `objectIdParam`.
@@ -811,7 +862,9 @@ await users.paginateByCursor({ scope: `tenant:${tenantId}`, after });
 ```
 
 Give every page of a list the same `scope`, and never a cursor from one list
-to another. The scope is not in the message, on purpose.
+to another. The scope is not in the message, on purpose. `scopeToTenant` sets
+it to the tenant for every `paginateByCursor`, so a cursor from another
+tenant's scope is this error.
 
 ### `paginateByCursor: "scope" of "users" must be a string, not number`
 
