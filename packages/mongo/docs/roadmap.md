@@ -86,7 +86,8 @@ _Nothing queued._
   create, checks ownership on writes by id, refuses patches that touch it and
   binds cursors to the tenant; `isTenantOwned` lists the tenant-owned
   definitions for a guard spec, and `updateMany` takes `withDeleted` for
-  `$addToSet`/`$pull` bookkeeping on archived documents.
+  `$addToSet`/`$pull` bookkeeping on archived documents (hooks follow
+  `audit`).
 - **Per-query `collation`** — `findMany`, `findFirst`, `paginate` and
   `paginateByCursor` take a `collation`, used by the sort and by the keyset
   comparison of a cursor page, so a case-insensitive order needs an index

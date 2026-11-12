@@ -48,6 +48,7 @@ export type {
 export type { OrderPathOf } from './collection/paths';
 export type {
 	ActorOf,
+	BookkeepingPatch,
 	CollectionApi,
 	CollectionOptions,
 	CursorPaginateOptions,

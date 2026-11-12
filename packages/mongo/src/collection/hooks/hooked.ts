@@ -218,9 +218,10 @@ export async function hookedUpdateMany(
 	// then let an update of every document through.
 	requireFilter(ctx, 'updateMany', filter);
 	refuseId(ctx, 'updateMany', patch);
-	// Bookkeeping on archived documents is silent: no stamp, no `after` hook.
+	// `withDeleted` only widens the match to archived documents: the hooks
+	// follow `audit` as on any `updateMany`.
 	const withDeleted = options?.withDeleted === true;
-	const audit = withDeleted ? false : auditOf(ctx, 'updateMany', options);
+	const audit = auditOf(ctx, 'updateMany', options);
 	const context = contextOf(ctx, self, 'updateMany', { audit });
 	const args = await before(
 		ctx,

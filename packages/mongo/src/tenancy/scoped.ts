@@ -1,7 +1,6 @@
 import type { ObjectId } from 'mongodb';
-import { isRecord, requireFilter } from '../collection/filters';
-import { touchedBy } from '../collection/touched-by';
 import type {
+	BookkeepingPatch,
 	CursorPaginateOptions,
 	FilterOf,
 	FindFirstOptions,
@@ -15,9 +14,11 @@ import type {
 	UpdateOptions,
 } from '../collection/types';
 import type { IdOf, ReadDocumentOf } from '../definition/define-collection';
-import { NotFoundError } from '../errors/data-error';
 import type { CursorPage } from '../pagination/page';
+import type { TenantContext } from './context';
 import { DEFAULT_TENANT_FIELD } from './owned';
+import * as reads from './reads';
+import * as writes from './writes';
 
 /** A definition whose documents carry `Field` as an ObjectId. */
 export type TenantOwned<
@@ -95,14 +96,21 @@ export interface Scoped<Def, Field extends string = 'tenantId'> {
 	hardDeleteMany(filter: FilterOf<Def>): Promise<number>;
 	/**
 	 * Patches every document of this tenant the filter matches, and returns how
-	 * many changed. `{ withDeleted: true }` is the collection's bookkeeping on
-	 * archived documents too: `$addToSet` and `$pull` only. An empty filter is
-	 * a `TypeError`.
+	 * many changed. An empty filter is a `TypeError`.
 	 */
 	updateMany(
 		filter: FilterOf<Def>,
 		patch: ScopedManyPatch<Def, Field>,
-		options?: UpdateOptions & ReadOptions,
+		options?: UpdateOptions & { withDeleted?: false | undefined },
+	): Promise<number>;
+	/**
+	 * `{ withDeleted: true }` is the collection's bookkeeping on archived
+	 * documents of this tenant too: `$addToSet` and `$pull` only, no stamp.
+	 */
+	updateMany(
+		filter: FilterOf<Def>,
+		patch: BookkeepingPatch<Def>,
+		options: UpdateOptions & { withDeleted: true },
 	): Promise<number>;
 	/** Restores a soft-deleted document of this tenant; another tenant's, or none, is a `NotFoundError`. */
 	restore: IfStamp<
@@ -111,23 +119,6 @@ export interface Scoped<Def, Field extends string = 'tenantId'> {
 		(id: IdOf<Def> | string) => Promise<ReadDocumentOf<Def>>,
 		never
 	>;
-}
-
-// Throws when a patch writes or removes the tenant field: as a field, under
-// any operator, or as either side of a `$rename`. With `_id` immutable too, a
-// document never leaves its tenant, so checking the tenant before a write by
-// id is enough. The message names the call and the collection, never a value.
-function refuseTenantField(
-	collection: string,
-	method: string,
-	field: string,
-	patch: unknown,
-): void {
-	if (isRecord(patch) && touchedBy(patch).written.has(field)) {
-		throw new TypeError(
-			`${method} on "${collection}": "${field}" is immutable, and a scoped write never changes it. Leave it out; a document never moves to another tenant`,
-		);
-	}
 }
 
 /**
@@ -145,89 +136,37 @@ export function scopeToTenant<
 	options: ScopedOptions<Field> = {},
 ): Scoped<Def, Field> {
 	const field = (options.field ?? DEFAULT_TENANT_FIELD) as Field;
-	const name = (collection.definition as { name: string }).name;
-	// The casts below are the scope's one seam: the tenant field is on every
-	// TenantOwned document, which the generic filter types cannot see.
-	const c = collection as unknown as TypedCollection<Def>;
-	const within = (filter: FilterOf<Def> = {} as FilterOf<Def>) =>
-		({ ...filter, [field]: tenantId }) as FilterOf<Def>;
-	const stamp = (values: object) =>
-		({ ...values, [field]: tenantId }) as NewOf<Def>;
-	const byId = (id: IdOf<Def> | string) =>
-		within({ _id: id } as unknown as FilterOf<Def>);
-	// The caller's own filter, before the tenant makes every filter non-empty.
-	const nonEmpty = (method: string, filter: unknown) =>
-		requireFilter({ name }, method, filter);
-
-	// The document `id` names, in this tenant, or a NotFoundError: a write by
-	// id checks the tenant first, since the collection's own by-id writes do
-	// not filter. A restore looks among the archived too.
-	const owned = async (
-		method: string,
-		id: IdOf<Def> | string,
-		readOptions?: ReadOptions,
-	) => {
-		const found = await c.findFirst(byId(id), readOptions);
-		if (!found) {
-			throw new NotFoundError(
-				`${method} on "${name}": no document ${String(id)} in this tenant`,
-				{ collection: name, id },
-			);
-		}
-		return found;
+	// The one seam: the tenant field is on every TenantOwned document, which
+	// the generic filter types cannot see.
+	const ctx: TenantContext<Def> = {
+		c: collection as unknown as TypedCollection<Def>,
+		name: (collection.definition as { name: string }).name,
+		field,
+		tenantId,
 	};
-
-	const scope = {
+	const scope: Scoped<Def, Field> = {
 		tenantId,
 		field,
-		findById: (id, readOptions) => c.findFirst(byId(id), readOptions),
-		getById: (id, readOptions) => owned('getById', id, readOptions),
-		findFirst: (filter, readOptions) =>
-			c.findFirst(within(filter), readOptions),
-		findMany: (opts = {}) =>
-			c.findMany({ ...opts, filter: within(opts.filter) }),
-		count: (filter, readOptions) => c.count(within(filter), readOptions),
-		exists: (filter, readOptions) => c.exists(within(filter), readOptions),
-		paginateByCursor: (opts = {}) =>
-			c.paginateByCursor({
-				...opts,
-				filter: within(opts.filter),
-				scope: String(tenantId),
-			}),
-		create: (values) => c.create(stamp(values)),
-		createMany: (values) => c.createMany(values.map(stamp)),
-		update: async (id, patch, updateOptions) => {
-			refuseTenantField(name, 'update', field, patch);
-			await owned('update', id);
-			return c.update(id, patch as Patch<Def>, updateOptions);
-		},
-		delete: async (id) => {
-			await owned('delete', id);
-			return c.delete(id);
-		},
-		deleteMany: async (filter) => {
-			nonEmpty('deleteMany', filter);
-			return c.deleteMany(within(filter));
-		},
-		hardDeleteMany: async (filter) => {
-			nonEmpty('hardDeleteMany', filter);
-			return c.hardDeleteMany(within(filter));
-		},
-		updateMany: async (filter, patch, updateOptions) => {
-			nonEmpty('updateMany', filter);
-			refuseTenantField(name, 'updateMany', field, patch);
-			return c.updateMany(
-				within(filter),
-				patch as ManyPatch<Def>,
-				updateOptions,
-			);
-		},
-		restore: async (id: IdOf<Def> | string) => {
-			await owned('restore', id, { withDeleted: true });
-			return (
-				c as unknown as { restore(id: unknown): Promise<unknown> }
-			).restore(id);
-		},
-	} as Partial<Scoped<Def, Field>>;
-	return scope as Scoped<Def, Field>;
+		findById: (id, o) => reads.findById(ctx, id, o),
+		getById: (id, o) => reads.getById(ctx, id, o),
+		findFirst: (filter, o) => reads.findFirst(ctx, filter, o),
+		findMany: (o) => reads.findMany(ctx, o),
+		count: (filter, o) => reads.count(ctx, filter, o),
+		exists: (filter, o) => reads.exists(ctx, filter, o),
+		paginateByCursor: (o) => reads.paginateByCursor(ctx, o),
+		create: (values) => writes.create(ctx, values),
+		createMany: (values) => writes.createMany(ctx, values),
+		update: (id, patch, o) => writes.update(ctx, id, patch, o),
+		delete: (id) => writes.remove(ctx, id),
+		deleteMany: (filter) => writes.deleteMany(ctx, filter),
+		hardDeleteMany: (filter) => writes.hardDeleteMany(ctx, filter),
+		updateMany: (filter: unknown, patch: unknown, o?: object) =>
+			writes.updateMany(ctx, filter, patch, o),
+		// Only a collection with a soft delete has one: the type says which.
+		restore: ((id: IdOf<Def> | string) => writes.restore(ctx, id)) as Scoped<
+			Def,
+			Field
+		>['restore'],
+	};
+	return scope;
 }

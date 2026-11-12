@@ -50,7 +50,8 @@ collection without the field does not compile with `scopeToTenant`.
 `updateMany(filter, patch, { withDeleted: true })` is the collection's own
 bookkeeping on archived documents: it takes `$addToSet` and `$pull` only (a
 `TypeError` otherwise) and writes no stamp and no version, with the same
-coercion and `_id` check as any `updateMany`.
+coercion and `_id` check as any `updateMany`. Its hooks follow `audit`: the
+`after` hooks run unless the call passes `{ audit: false }`.
 
 ## The tenant never changes
 

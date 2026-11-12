@@ -46,6 +46,7 @@ export async function writes() {
 	// @ts-expect-error tenantId is immutable
 	await mine.updateMany({ text: 'x' }, { tenantId: other });
 	await mine.update({} as ObjectId, { text: 'y' }, { audit: false });
+	// @ts-expect-error withDeleted takes the bookkeeping operators only
 	await mine.updateMany({ text: 'x' }, { text: 'y' }, { withDeleted: true });
 	// An operator is not checked by the types: it is refused at run time only.
 	await mine.update({} as ObjectId, { $set: { tenantId: other } });

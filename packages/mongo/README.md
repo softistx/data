@@ -385,6 +385,10 @@ The details are in [Documents](docs/guide/documents.md#silent-updates); the
 Traps below list what to watch. `UpdateOptions` is this package's, not the
 driver's.
 
+`updateMany(filter, { $addToSet: ... }, { withDeleted: true })` also matches
+archived documents: `$addToSet` and `$pull` only, no stamp, no version, and
+the hooks follow `audit` (see [Documents](docs/guide/documents.md#archived-documents-withdeleted-on-updatemany)).
+
 ### `_id` never changes
 
 MongoDB never changes an `_id`, so `update`, `updateMany` and `upsert` never
@@ -652,7 +656,7 @@ const collection = getCollection(db, users, {
 | --- | --- | --- | --- |
 | `beforeCreate`, `afterCreate` | `create`, each document of `createMany`, and an `upsert` that inserted | `{ values }` | the document |
 | `beforeUpdate`, `afterUpdate` | `update`, and an `upsert` that matched; a silent `update` runs `beforeUpdate` only | `{ id, patch }` | the document |
-| `beforeUpdateMany`, `afterUpdateMany` | `updateMany`; a silent one runs `beforeUpdateMany` only | `{ filter, patch }` | the count |
+| `beforeUpdateMany`, `afterUpdateMany` | `updateMany`; a silent one runs `beforeUpdateMany` only; `withDeleted: true` follows `audit` too | `{ filter, patch }` | the count |
 | `beforeDelete`, `afterDelete` | `delete`, `hardDelete` | `{ id }` | the document |
 | `beforeDeleteMany`, `afterDeleteMany` | `deleteMany`, `hardDeleteMany` | `{ filter }` | the count |
 | `beforeRestore`, `afterRestore` | `restore`, on a collection that soft deletes | `{ id }` | the document |
@@ -1574,7 +1578,7 @@ page-number `paginate`; `raw` and `aggregate` are not scoped either. See
 | `connectMongo(uri, options?)`, `closeMongo()`, `MongoConnection`, `PingResult` | a shared client, closed with its last holder |
 | `OrderPathOf` | a field or dotted path into a nested object, for `paginateByCursor`'s `orderBy` |
 | `FilterOf`, `NewOf` | a filter and a create, with the strings the collection reads allowed in them |
-| `UpdateOptions` | what `update` and `updateMany` take after the patch: `{ audit: false }` for a silent update. Not the driver's `UpdateOptions` |
+| `UpdateOptions` | what `update` and `updateMany` take after the patch: `{ audit: false }` for a silent update; `updateMany` also takes `{ withDeleted: true }` with an `$addToSet`/`$pull` patch. Not the driver's `UpdateOptions` |
 | `NewDocumentOf`, `Patch`, `ManyPatch`, `ExpectedVersion`, `WritableDocumentOf`, `WritableFieldOf`, `WritablePath`, `RemovablePath`, `StampNameOf`, `VersionNameOf`, `SetByCollection`, `FixedOnUpdate` | what a write may say |
 | `DistinctOf`, `Group`, `GroupKeyOf`, `GroupByOptions`, `Measure`, `Measures`, `NumericFieldOf`, `Populated`, `Relations`, `ByRelation`, `OnRelation`, `ReferenceFieldOf`, `RelatedCollection` | what `distinct`, `groupBy` and `populate` take and give |
 | `getCollection(dbOrClient, definition, options?)` | the typed collection, driver methods included |

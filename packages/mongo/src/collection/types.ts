@@ -252,6 +252,12 @@ export type ManyPatch<Def> = Patch<Def> & {
 	[K in VersionNameOf<Def>]?: never;
 };
 
+/** What `updateMany` writes on archived documents: `$addToSet` and `$pull` only. */
+export type BookkeepingPatch<Def> = Pick<
+	UpdateOperators<Def>,
+	'$addToSet' | '$pull'
+>;
+
 /**
  * What `update` and `updateMany` take beside the patch. Not the driver's
  * `UpdateOptions`, which `raw.updateOne` takes.
@@ -524,15 +530,22 @@ export interface CollectionApi<Def> {
 	 * Updates every document that matches, and returns how many changed. The
 	 * driver's own `updateMany`, which returns an `UpdateResult` and takes no
 	 * filter for granted, is `raw.updateMany`.
-	 *
-	 * `{ withDeleted: true }` is bookkeeping on archived documents too: it
-	 * takes `$addToSet` and `$pull` only (a `TypeError` otherwise) and is
-	 * silent, like `{ audit: false }`: no stamp, no version, no `after` hook.
 	 */
 	updateMany(
 		filter: FilterOf<Def>,
 		patch: ManyPatch<Def>,
-		options?: UpdateOptions & ReadOptions,
+		options?: UpdateOptions & { withDeleted?: false | undefined },
+	): Promise<number>;
+	/**
+	 * `{ withDeleted: true }` widens the match to archived documents, as
+	 * bookkeeping (who carried a link): `$addToSet` and `$pull` only (a
+	 * `TypeError` otherwise), with no stamp and no version. The hooks follow
+	 * `audit` as on any `updateMany`.
+	 */
+	updateMany(
+		filter: FilterOf<Def>,
+		patch: BookkeepingPatch<Def>,
+		options: UpdateOptions & { withDeleted: true },
 	): Promise<number>;
 	/**
 	 * Deletes the document with this `_id` and returns it: a soft delete on a

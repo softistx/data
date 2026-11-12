@@ -204,18 +204,18 @@ await people.updateMany({ name: null }, { name: 'x' }, { audit: 0 });
 const opts = { session: clientSession, audit: false };
 // @ts-expect-error a session is the collection's, bound with `withSession`
 await people.update(id, { name: 'Ada' }, opts);
+// @ts-expect-error the same on `updateMany`
 await people.updateMany(
 	{ name: null },
 	{ name: 'x' },
-	// @ts-expect-error the same on `updateMany`
 	{ session: clientSession },
 );
 // @ts-expect-error `upsert` takes no such option, and is not an option
 await people.update(id, { name: 'Ada' }, { upsert: true });
 // A version stays refused in a silent `updateMany`, as in a loud one.
+// @ts-expect-error one version cannot stand for many documents
 await people.updateMany(
 	{ name: null },
-	// @ts-expect-error one version cannot stand for many documents
 	{ name: 'x', version: 1 },
 	{ audit: false },
 );

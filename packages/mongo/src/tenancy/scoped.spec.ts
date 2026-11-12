@@ -13,7 +13,7 @@ import { users } from '../../test/schema';
 import { startMongo, type TestServer } from '../../test/server';
 import { getCollection } from '../collection/get-collection';
 import { defineCollection } from '../definition/define-collection';
-import { id, objectId } from '../definition/fields';
+import { id } from '../definition/fields';
 import { InvalidCursorError, NotFoundError } from '../errors/data-error';
 import { isTenantOwned, tenantField, tenantFieldOf } from './owned';
 import { scopeToTenant } from './scoped';
@@ -27,17 +27,6 @@ const notes = defineCollection({
 		tags: z.array(z.string()).default([]),
 	}),
 	indexes: [{ key: { tenantId: 1, text: 1 }, name: 'notes_tenant_text' }],
-	timestamps: true,
-	softDelete: true,
-});
-
-const linked = defineCollection({
-	name: 'linked',
-	schema: z.object({
-		_id: id(),
-		label: z.string(),
-		owners: z.array(objectId()).default([]),
-	}),
 	timestamps: true,
 	softDelete: true,
 });
@@ -192,7 +181,7 @@ describe('scoped writes never move a document to another tenant', () => {
 		expect(await a.updateMany({ text: 'same' }, { text: 'x' })).toBe(1);
 		expect((await a.getById(live._id)).text).toBe('x');
 		const onArchived = { _id: archived._id };
-		const withDeleted = { withDeleted: true };
+		const withDeleted = { withDeleted: true } as const;
 		const before = await a.findById(archived._id, withDeleted);
 		expect(
 			await a.updateMany(onArchived, { $addToSet: { tags: 't' } }, withDeleted),
@@ -341,54 +330,5 @@ describe('refusals and messages', () => {
 		const note = await a.create({ text: 'A1' });
 		const silent = await a.update(note._id, { text: 'x' }, { audit: false });
 		expect(silent.updatedAt).toEqual(note.updatedAt);
-	});
-});
-
-describe('updateMany withDeleted on the collection', () => {
-	test('string ids are coerced; other operators and an empty filter are refused', async () => {
-		const owner = new ObjectId();
-		const collection = getCollection(t.db, linked);
-		await collection.sync();
-		const row = await collection.create({ label: 'l' });
-		await collection.delete(row._id);
-		const before = await collection.findById(row._id, { withDeleted: true });
-		const n = await collection.updateMany(
-			{ _id: row.id },
-			{ $addToSet: { owners: owner.toHexString() } } as never,
-			{ withDeleted: true },
-		);
-		expect(n).toBe(1);
-		const found = await collection.findById(row._id, { withDeleted: true });
-		expect(found?.owners).toEqual([owner]);
-		expect(found?.updatedAt).toEqual(before?.updatedAt);
-		for (const patch of [{ $set: { label: 'x' } }, { label: 'x' }, {}]) {
-			expect(
-				await rejection(
-					collection.updateMany({ _id: row._id }, patch as never, {
-						withDeleted: true,
-					}),
-				),
-			).toBeInstanceOf(TypeError);
-		}
-		expect(
-			await rejection(
-				collection.updateMany(
-					{},
-					{ $pull: { owners: owner } },
-					{ withDeleted: true },
-				),
-			),
-		).toBeInstanceOf(TypeError);
-		expect(
-			await rejection(
-				collection.updateMany(
-					{ _id: row._id },
-					{ $set: { _id: new ObjectId() } } as never,
-					{
-						withDeleted: true,
-					},
-				),
-			),
-		).toBeInstanceOf(TypeError);
 	});
 });

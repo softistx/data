@@ -1,18 +1,17 @@
 import type { Document } from 'mongodb';
 import { OptimisticLockError } from '../../errors/data-error';
-import { coerceFields, coerceId } from '../coerce';
+import { coerceId } from '../coerce';
 import { type CollectionContext, notFound, run } from '../context';
 import { toDocument, toUpdate, withId } from '../documents';
 import {
 	coerced,
 	type Fields,
-	isRecord,
 	live,
 	mergeFilters,
 	requireFilter,
 	scoped,
 } from '../filters';
-import { refuseFixed, refuseId } from '../stamp-writes';
+import { bookkeep } from './bookkeep';
 import { findOne } from './reads';
 
 /** The version a document is at, whatever the field is called. */
@@ -144,44 +143,6 @@ export async function updateMany(
 		const result = await ctx.collection.updateMany(
 			scoped(ctx, filter),
 			patched,
-			{ ...ctx.sessionOption },
-		);
-		return result.modifiedCount;
-	});
-}
-
-/**
- * `updateMany` with `withDeleted`: bookkeeping on documents a soft delete
- * archived, such as who carried a link. It takes `$addToSet` and `$pull`
- * only, so a stale write cannot overwrite what an archive carried, and it
- * stamps nothing: no `updatedAt`, no `updatedBy`, no version raised.
- */
-async function bookkeep(
-	ctx: CollectionContext,
-	filter: unknown,
-	patch: unknown,
-): Promise<number> {
-	if (!isRecord(patch)) {
-		throw new TypeError(
-			`updateMany: expected MongoDB's operators, not ${String(patch)}`,
-		);
-	}
-	refuseId(ctx, 'updateMany', patch);
-	const operators = Object.keys(patch);
-	if (
-		operators.length === 0 ||
-		operators.some((op) => op !== '$addToSet' && op !== '$pull')
-	) {
-		throw new TypeError(
-			`updateMany on "${ctx.name}" with withDeleted takes $addToSet and $pull only`,
-		);
-	}
-	refuseFixed(ctx, 'updateMany', patch);
-	const update = ctx.coerces ? coerceFields(ctx.kinds, patch) : { ...patch };
-	return run(ctx, async () => {
-		const result = await ctx.collection.updateMany(
-			coerced(ctx, filter),
-			update,
 			{ ...ctx.sessionOption },
 		);
 		return result.modifiedCount;

@@ -622,7 +622,7 @@ the collection, with a patch that holds any other operator, a plain field, or
 nothing.
 **Why:** `withDeleted` is bookkeeping on archived documents (who carried a
 link), and only `$addToSet` and `$pull` are allowed, since they cannot
-overwrite what an archive carried. It writes no stamp and raises no version. A `TypeError`.
+overwrite what an archive carried. It writes no stamp and raises no version, and its hooks follow `audit` (`after` hooks run unless `{ audit: false }`). A `TypeError`.
 **Fix:**
 
 ```ts

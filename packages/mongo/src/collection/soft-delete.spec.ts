@@ -7,11 +7,25 @@ import {
 	test,
 } from 'bun:test';
 import { ObjectId } from 'mongodb';
+import { z } from 'zod';
 import { rejection, rejectionMessage } from '../../test/rejection';
 import { users } from '../../test/schema';
 import { startMongo, type TestServer } from '../../test/server';
+import { defineCollection } from '../definition/define-collection';
+import { id, objectId } from '../definition/fields';
 import { NotFoundError } from '../errors/data-error';
 import { getCollection } from './get-collection';
+
+const linked = defineCollection({
+	name: 'linked',
+	schema: z.object({
+		_id: id(),
+		label: z.string(),
+		owners: z.array(objectId()).default([]),
+	}),
+	timestamps: true,
+	softDelete: true,
+});
 
 let t: TestServer;
 
@@ -175,5 +189,84 @@ describe('soft delete', () => {
 		expect(await rejectionMessage(collection.restore(post._id))).toContain(
 			'has no soft delete',
 		);
+	});
+});
+
+describe('updateMany withDeleted', () => {
+	test('string ids are coerced; other operators and an empty filter are refused', async () => {
+		const owner = new ObjectId();
+		const collection = getCollection(t.db, linked);
+		await collection.sync();
+		const row = await collection.create({ label: 'l' });
+		await collection.delete(row._id);
+		const before = await collection.findById(row._id, { withDeleted: true });
+		const n = await collection.updateMany(
+			{ _id: row.id },
+			{ $addToSet: { owners: owner.toHexString() } } as never,
+			{ withDeleted: true },
+		);
+		expect(n).toBe(1);
+		const found = await collection.findById(row._id, { withDeleted: true });
+		expect(found?.owners).toEqual([owner]);
+		expect(found?.updatedAt).toEqual(before?.updatedAt);
+		for (const patch of [{ $set: { label: 'x' } }, { label: 'x' }, {}]) {
+			expect(
+				await rejection(
+					collection.updateMany({ _id: row._id }, patch as never, {
+						withDeleted: true,
+					}),
+				),
+			).toBeInstanceOf(TypeError);
+		}
+		expect(
+			await rejection(
+				collection.updateMany(
+					{},
+					{ $pull: { owners: owner } },
+					{ withDeleted: true },
+				),
+			),
+		).toBeInstanceOf(TypeError);
+		expect(
+			await rejection(
+				collection.updateMany(
+					{ _id: row._id },
+					{ $set: { _id: new ObjectId() } } as never,
+					{
+						withDeleted: true,
+					},
+				),
+			),
+		).toBeInstanceOf(TypeError);
+	});
+
+	test('hooks follow audit: before sees it, after runs unless audit is false', async () => {
+		const seen: boolean[] = [];
+		const counts: number[] = [];
+		const collection = getCollection(t.db, linked, {
+			hooks: {
+				beforeUpdateMany: (args, { audit }) => {
+					seen.push(audit);
+					return args;
+				},
+				afterUpdateMany: (count) => {
+					counts.push(count);
+				},
+			},
+		});
+		await collection.sync();
+		const row = await collection.create({ label: 'l' });
+		await collection.delete(row._id);
+		const owner = new ObjectId();
+		const patch = { $addToSet: { owners: owner } };
+		await collection.updateMany({ _id: row._id }, patch, {
+			withDeleted: true,
+		});
+		await collection.updateMany({ _id: row._id }, patch, {
+			withDeleted: true,
+			audit: false,
+		});
+		expect(seen).toEqual([true, false]);
+		expect(counts).toEqual([1]);
 	});
 });
