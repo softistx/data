@@ -48,6 +48,7 @@ export type {
 export type { OrderPathOf } from './collection/paths';
 export type {
 	ActorOf,
+	BookkeepingPatch,
 	CollectionApi,
 	CollectionOptions,
 	CursorPaginateOptions,
@@ -233,6 +234,13 @@ export {
 	validationMatches,
 	type WantedValidation,
 } from './sync/validator-diff';
+export { isTenantOwned, tenantField, tenantFieldOf } from './tenancy/owned';
+export {
+	type Scoped,
+	type ScopedOptions,
+	scopeToTenant,
+	type TenantOwned,
+} from './tenancy/scoped';
 export {
 	type TransactionHost,
 	type WithTransactionOptions,

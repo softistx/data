@@ -32,7 +32,7 @@ Reads run no hooks, and neither do the driver's own methods or `raw`.
 | --- | --- | --- | --- |
 | `beforeCreate`, `afterCreate` | `create`, each document of `createMany`, and an `upsert` that inserted | `{ values }` | the document |
 | `beforeUpdate`, `afterUpdate` | `update`, and an `upsert` that matched; a silent `update` runs `beforeUpdate` only | `{ id, patch }` | the document |
-| `beforeUpdateMany`, `afterUpdateMany` | `updateMany`; a silent one runs `beforeUpdateMany` only | `{ filter, patch }` | the count |
+| `beforeUpdateMany`, `afterUpdateMany` | `updateMany`; a silent one runs `beforeUpdateMany` only; `withDeleted: true` follows `audit` too | `{ filter, patch }` | the count |
 | `beforeDelete`, `afterDelete` | `delete`, `hardDelete` | `{ id }` | the document |
 | `beforeDeleteMany`, `afterDeleteMany` | `deleteMany`, `hardDeleteMany` | `{ filter }` | the count |
 | `beforeRestore`, `afterRestore` | `restore`, where the collection soft deletes | `{ id }` | the document |
@@ -48,7 +48,9 @@ An update called with `{ audit: false }` (see
 `after` hooks. The `before` hooks stay because they carry guards, such as the
 tenant filter above, that must hold for every write. They are told through
 `context.audit`, which is `false` for a silent update and `true` otherwise, so
-a hook that stamps the patch itself can step aside:
+a hook that stamps the patch itself can step aside. `updateMany(..., {
+withDeleted: true })` only widens the match to archived documents and follows
+the same rule: its `after` hooks run unless the call also passes `{ audit: false }`:
 
 ```ts
 beforeUpdate: ({ id, patch }, { audit, actor }) =>

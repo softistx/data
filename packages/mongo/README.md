@@ -385,6 +385,10 @@ The details are in [Documents](docs/guide/documents.md#silent-updates); the
 Traps below list what to watch. `UpdateOptions` is this package's, not the
 driver's.
 
+`updateMany(filter, { $addToSet: ... }, { withDeleted: true })` also matches
+archived documents: `$addToSet` and `$pull` only, no stamp, no version, and
+the hooks follow `audit` (see [Documents](docs/guide/documents.md#archived-documents-withdeleted-on-updatemany)).
+
 ### `_id` never changes
 
 MongoDB never changes an `_id`, so `update`, `updateMany` and `upsert` never
@@ -652,7 +656,7 @@ const collection = getCollection(db, users, {
 | --- | --- | --- | --- |
 | `beforeCreate`, `afterCreate` | `create`, each document of `createMany`, and an `upsert` that inserted | `{ values }` | the document |
 | `beforeUpdate`, `afterUpdate` | `update`, and an `upsert` that matched; a silent `update` runs `beforeUpdate` only | `{ id, patch }` | the document |
-| `beforeUpdateMany`, `afterUpdateMany` | `updateMany`; a silent one runs `beforeUpdateMany` only | `{ filter, patch }` | the count |
+| `beforeUpdateMany`, `afterUpdateMany` | `updateMany`; a silent one runs `beforeUpdateMany` only; `withDeleted: true` follows `audit` too | `{ filter, patch }` | the count |
 | `beforeDelete`, `afterDelete` | `delete`, `hardDelete` | `{ id }` | the document |
 | `beforeDeleteMany`, `afterDeleteMany` | `deleteMany`, `hardDeleteMany` | `{ filter }` | the count |
 | `beforeRestore`, `afterRestore` | `restore`, on a collection that soft deletes | `{ id }` | the document |
@@ -1514,6 +1518,46 @@ each: [configuration](docs/guide/wiring/configuration.md), the
 [health](docs/guide/wiring/health.md) and
 [`discoverCollections`](docs/guide/wiring/discover-collections.md).
 
+## Tenancy
+
+`scopeToTenant(collection, tenantId)` binds a collection to one tenant, so no
+query builds its own tenant filter. It needs a collection whose schema declares
+the tenant field (`tenantId` by default; `tenantField` spreads it in):
+
+```ts
+import {
+  defineCollection,
+  getCollection,
+  id,
+  scopeToTenant,
+  tenantField,
+} from '@softistx/mongo';
+import { z } from 'zod';
+
+const notes = defineCollection({
+  name: 'notes',
+  schema: z.object({ _id: id(), ...tenantField, text: z.string() }),
+  softDelete: true,
+});
+
+const mine = scopeToTenant(getCollection(db, notes), tenantId);
+await mine.create({ text: 'hello' }); // stamped with tenantId
+await mine.findMany({ filter: { tenantId: other } }); // still only tenantId's rows
+await mine.update(id, { $rename: { text: 'tenantId' } }); // TypeError
+```
+
+Every filter gets the tenant set over whatever the caller wrote (an empty
+filter on `deleteMany`, `hardDeleteMany` or `updateMany` is still refused),
+`create` and `createMany` stamp it, a write by id checks ownership first
+(another tenant's document is a `NotFoundError`), a patch that touches the
+tenant field is a `TypeError` (under an operator the field is refused at run
+time only, not by the types), and `paginateByCursor` binds its cursors to the
+tenant. Another field name: `scopeToTenant(c, id, { field: 'orgId' })` with
+`tenantFieldOf('orgId')`; `isTenantOwned` tells whether a definition has the
+field. Not on a scope: `upsert`, `distinct`, `groupBy`, `populate` and
+page-number `paginate`; `raw` and `aggregate` are not scoped either. See
+[Tenancy](docs/guide/tenancy.md).
+
 ## Not included
 
 - **No aggregation pipeline builder.** The helpers above cover the common
@@ -1526,6 +1570,7 @@ each: [configuration](docs/guide/wiring/configuration.md), the
 
 | export | what it is |
 | --- | --- |
+| `scopeToTenant(collection, tenantId, { field? })`, `tenantField`, `tenantFieldOf`, `isTenantOwned` | a collection bound to one tenant, and its marker |
 | `defineCollection(config)` | a collection: name, schema, stamps, options, indexes, validation |
 | `id`, `objectId`, `timestampField`, `deletedAtField`, `versionField`, `actorFieldOf` | the field builders |
 | `toObjectId`, `toObjectIds`, `tryObjectId`, `objectIdParam` | a string from outside as an `ObjectId` |
@@ -1533,8 +1578,8 @@ each: [configuration](docs/guide/wiring/configuration.md), the
 | `connectMongo(uri, options?)`, `closeMongo()`, `MongoConnection`, `PingResult` | a shared client, closed with its last holder |
 | `OrderPathOf` | a field or dotted path into a nested object, for `paginateByCursor`'s `orderBy` |
 | `FilterOf`, `NewOf` | a filter and a create, with the strings the collection reads allowed in them |
-| `UpdateOptions` | what `update` and `updateMany` take after the patch: `{ audit: false }` for a silent update. Not the driver's `UpdateOptions` |
-| `NewDocumentOf`, `Patch`, `ManyPatch`, `ExpectedVersion`, `WritableDocumentOf`, `WritableFieldOf`, `WritablePath`, `RemovablePath`, `StampNameOf`, `VersionNameOf`, `SetByCollection`, `FixedOnUpdate` | what a write may say |
+| `UpdateOptions` | what `update` and `updateMany` take after the patch: `{ audit: false }` for a silent update; `updateMany` also takes `{ withDeleted: true }` with an `$addToSet`/`$pull` patch. Not the driver's `UpdateOptions` |
+| `NewDocumentOf`, `Patch`, `ManyPatch`, `BookkeepingPatch` (the `$addToSet`/`$pull` patch `updateMany` takes with `withDeleted: true`), `ExpectedVersion`, `WritableDocumentOf`, `WritableFieldOf`, `WritablePath`, `RemovablePath`, `StampNameOf`, `VersionNameOf`, `SetByCollection`, `FixedOnUpdate` | what a write may say |
 | `DistinctOf`, `Group`, `GroupKeyOf`, `GroupByOptions`, `Measure`, `Measures`, `NumericFieldOf`, `Populated`, `Relations`, `ByRelation`, `OnRelation`, `ReferenceFieldOf`, `RelatedCollection` | what `distinct`, `groupBy` and `populate` take and give |
 | `getCollection(dbOrClient, definition, options?)` | the typed collection, driver methods included |
 | `UpsertOf`, `UpsertArgs` | what `upsert` writes, and what `beforeUpsert` is given |
@@ -2000,6 +2045,7 @@ The guide pages, each with its own examples:
 [hooks](docs/guide/hooks.md),
 [sync](docs/guide/sync.md),
 [pagination](docs/guide/pagination.md),
+[tenancy](docs/guide/tenancy.md),
 [transactions and locking](docs/guide/transactions.md),
 [change subscriptions](docs/guide/changes.md),
 [aggregation](docs/guide/aggregation.md),

@@ -63,7 +63,7 @@ export function scoped(
 
 /** Refuses a call that would otherwise run on the whole collection. */
 export function requireFilter(
-	ctx: CollectionContext,
+	ctx: Pick<CollectionContext, 'name'>,
 	method: string,
 	filter: unknown,
 ): void {

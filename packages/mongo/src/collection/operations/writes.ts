@@ -11,6 +11,7 @@ import {
 	requireFilter,
 	scoped,
 } from '../filters';
+import { bookkeep } from './bookkeep';
 import { findOne } from './reads';
 
 /** The version a document is at, whatever the field is called. */
@@ -133,8 +134,10 @@ export async function updateMany(
 	filter: unknown,
 	patch: unknown,
 	audit = true,
+	withDeleted = false,
 ): Promise<number> {
 	requireFilter(ctx, 'updateMany', filter);
+	if (withDeleted) return bookkeep(ctx, filter, patch);
 	const { update: patched } = toUpdate(ctx, patch, 'updateMany', audit);
 	return run(ctx, async () => {
 		const result = await ctx.collection.updateMany(

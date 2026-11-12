@@ -14,7 +14,7 @@ import {
 	updateMany,
 } from '../operations/writes';
 import { keptByCollection, refuseId } from '../stamp-writes';
-import type { UpdateOptions } from '../types';
+import type { ReadOptions, UpdateOptions } from '../types';
 import type { WriteOperation } from './types';
 
 /**
@@ -211,13 +211,16 @@ export async function hookedUpdateMany(
 	self: Self,
 	filter: unknown,
 	patch: unknown,
-	options?: UpdateOptions,
+	options?: UpdateOptions & ReadOptions,
 ): Promise<number> {
 	// The caller's filter is checked before any hook runs: a hook that narrows
 	// it turns `{}` into a filter that is no longer empty, and the guard would
 	// then let an update of every document through.
 	requireFilter(ctx, 'updateMany', filter);
 	refuseId(ctx, 'updateMany', patch);
+	// `withDeleted` only widens the match to archived documents: the hooks
+	// follow `audit` as on any `updateMany`.
+	const withDeleted = options?.withDeleted === true;
 	const audit = auditOf(ctx, 'updateMany', options);
 	const context = contextOf(ctx, self, 'updateMany', { audit });
 	const args = await before(
@@ -226,7 +229,13 @@ export async function hookedUpdateMany(
 		{ filter: coerced(ctx, filter), patch },
 		context,
 	);
-	const count = await updateMany(ctx, args.filter, args.patch, audit);
+	const count = await updateMany(
+		ctx,
+		args.filter,
+		args.patch,
+		audit,
+		withDeleted,
+	);
 	if (audit) await after(ctx, 'afterUpdateMany', count, context, args);
 	return count;
 }
