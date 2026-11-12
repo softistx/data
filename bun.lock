@@ -141,7 +141,7 @@
     },
     "packages/mongo": {
       "name": "@softistx/mongo",
-      "version": "0.28.0",
+      "version": "0.29.0",
       "devDependencies": {
         "@types/bun": "^1.4.4",
         "mongodb": "7.6.0",
@@ -177,7 +177,7 @@
     },
     "packages/mongo-meilisearch": {
       "name": "@softistx/mongo-meilisearch",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "devDependencies": {
         "@softistx/meilisearch": "workspace:^",
         "@softistx/mongo": "workspace:^",

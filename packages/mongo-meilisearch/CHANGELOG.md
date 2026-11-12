@@ -1,5 +1,12 @@
 # @softistx/mongo-meilisearch
 
+## 0.6.2
+
+### Patch Changes
+
+- Updated dependencies [[`ea87cc4`](https://github.com/softistx/nxgt-data/commit/ea87cc4a2cc12ab4c758f29dea6608398237e233)]:
+  - @softistx/mongo@0.29.0
+
 ## 0.6.1
 
 ### Patch Changes
