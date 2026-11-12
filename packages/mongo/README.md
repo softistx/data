@@ -1514,6 +1514,35 @@ each: [configuration](docs/guide/wiring/configuration.md), the
 [health](docs/guide/wiring/health.md) and
 [`discoverCollections`](docs/guide/wiring/discover-collections.md).
 
+## Tenancy
+
+`scoped(collection, tenantId)` binds a collection to one tenant, so no query
+builds its own tenant filter. It needs a collection whose schema declares the
+tenant field (`tenantId` by default; `tenantField` spreads it in):
+
+```ts
+import { defineCollection, id, scoped, tenantField } from '@softistx/mongo';
+
+const notes = defineCollection({
+  name: 'notes',
+  schema: z.object({ _id: id(), ...tenantField, text: z.string() }),
+  softDelete: true,
+});
+
+const mine = scoped(getCollection(db, notes), tenantId);
+await mine.create({ text: 'hello' }); // stamped with tenantId
+await mine.findMany({ filter: { tenantId: other } }); // still only tenantId's rows
+await mine.update(id, { $rename: { text: 'tenantId' } }); // TypeError
+```
+
+Every filter gets the tenant set over whatever the caller wrote, `create` and
+`createMany` stamp it, a write by id checks ownership first (another tenant's
+document is a `NotFoundError`), a patch that touches the tenant field is a
+`TypeError`, and `paginateByCursor` binds its cursors to the tenant. Another
+field name: `scoped(c, id, { field: 'orgId' })` with `tenantFieldOf('orgId')`.
+`isTenantOwned` and `tenantOwned` list the tenant-owned definitions for a
+guard spec. See [Tenancy](docs/guide/tenancy.md).
+
 ## Not included
 
 - **No aggregation pipeline builder.** The helpers above cover the common
@@ -1526,6 +1555,7 @@ each: [configuration](docs/guide/wiring/configuration.md), the
 
 | export | what it is |
 | --- | --- |
+| `scoped(collection, tenantId, { field? })`, `tenantField`, `tenantFieldOf`, `isTenantOwned`, `tenantOwned`, `patchTouches` | a collection bound to one tenant, and its guards |
 | `defineCollection(config)` | a collection: name, schema, stamps, options, indexes, validation |
 | `id`, `objectId`, `timestampField`, `deletedAtField`, `versionField`, `actorFieldOf` | the field builders |
 | `toObjectId`, `toObjectIds`, `tryObjectId`, `objectIdParam` | a string from outside as an `ObjectId` |
@@ -2000,6 +2030,7 @@ The guide pages, each with its own examples:
 [hooks](docs/guide/hooks.md),
 [sync](docs/guide/sync.md),
 [pagination](docs/guide/pagination.md),
+[tenancy](docs/guide/tenancy.md),
 [transactions and locking](docs/guide/transactions.md),
 [change subscriptions](docs/guide/changes.md),
 [aggregation](docs/guide/aggregation.md),

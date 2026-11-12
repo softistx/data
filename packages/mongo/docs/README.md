@@ -10,6 +10,7 @@ the errors, and the second example.
 | [Documents](guide/documents.md) | you are reading and writing — and passing it the strings that arrive over HTTP |
 | [Upsert](guide/upsert.md) | one write has to insert or change, in one round trip |
 | [Hooks](guide/hooks.md) | something must happen around every write: a normalised field, an audit line, a tenant |
+| [Tenancy](guide/tenancy.md) | one collection holds several tenants and no query may read or write another tenant's documents |
 | [Sync](guide/sync.md) | the validator and the indexes have to be on the server, in a deploy or in a test |
 | [Pagination](guide/pagination.md) | a list endpoint, by page number or by cursor |
 | [Transactions and locking](guide/transactions.md) | several writes must stand or fall together, or two writers race on one document |

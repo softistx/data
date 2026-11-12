@@ -234,6 +234,19 @@ export {
 	type WantedValidation,
 } from './sync/validator-diff';
 export {
+	DEFAULT_TENANT_FIELD,
+	isTenantOwned,
+	patchTouches,
+	refuseTenantField,
+	type Scoped,
+	type ScopedOptions,
+	scoped,
+	type TenantOwned,
+	tenantField,
+	tenantFieldOf,
+	tenantOwned,
+} from './tenancy';
+export {
 	type TransactionHost,
 	type WithTransactionOptions,
 	withTransaction,
