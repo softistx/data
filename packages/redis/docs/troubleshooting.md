@@ -3112,3 +3112,35 @@ would answer a `WRONGTYPE` from a misconfigured name with 503 instead of the
 
 The [roadmap](roadmap.md#not-planned) says why there is no in-memory
 fallback.
+
+## Unique counts
+
+### `defineUniqueCounter: a unique counter needs a name` (or `has no key function`, `has a ttl of 0`)
+
+Bare `TypeError`s from `defineUniqueCounter` and `bindUniqueCounter`, before
+anything is sent: give the definition a non-empty `name`, a `key` function and,
+if you set one, a `ttl` of at least 1 millisecond.
+
+### `add on "<name>": an item is a non-empty string`
+
+`add` refuses an empty or non-string item before anything is sent (an empty
+string would be counted as one real item). Filter the list first.
+
+```ts
+await users.add(params, ...ids.filter((id) => id.length > 0));
+```
+
+### `count` is a little off
+
+A HyperLogLog is an estimate with a standard error of 0.81 %. A count of a few
+items is exact, a count of millions is not. If you need the exact number or the
+items, keep a set instead.
+
+### `CROSSSLOT` on `count` or `merge`
+
+On a Redis Cluster, several keys in one command must share a hash slot. Put a
+hash tag in the key.
+
+```ts
+key: (p: { tenant: string; day: string }) => `{${p.tenant}}:${p.day}`,
+```

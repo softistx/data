@@ -5,6 +5,9 @@ item shipped in is the only number on this page.
 
 ## Now
 
+- **Unique counts** — `defineUniqueCounter` and `bindUniqueCounter`: approximate
+  distinct counts on a Redis HyperLogLog (`add`, `count` over one or several
+  keys, `merge`, `delete`), with an optional ttl. Bound by hand for now.
 - **Quotas** — `defineQuota` and `bindQuota`: a cap per key per calendar window
   (`'utc-day'` or a length in milliseconds), with `reserve`, `enforce`
   (`QUOTA_EXCEEDED`), `peek`, `release` into the window a unit was reserved in,
