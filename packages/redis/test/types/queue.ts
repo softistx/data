@@ -18,6 +18,7 @@ import {
 	type JobHandle,
 	type JobState,
 	type JobView,
+	localQueues,
 	publish,
 	type QueueCounts,
 	type QueueErrorCode,
@@ -408,3 +409,18 @@ const keyedChannel = defineChannel({
 });
 // @ts-expect-error a keyed channel is not a queue
 bindQueue(client, keyedChannel);
+
+// localQueues takes the module of definitions as `{ queues }` and types each
+// bound queue by its definition; what is not a queue is not in the scope.
+const localModule = { mails, notAQueue: 42 };
+const localTypes = localQueues({ queues: localModule });
+void localTypes.queues.mails.add({ to: 'a@b.c' });
+// @ts-expect-error a payload the schema refuses
+void localTypes.queues.mails.add({ to: 1 });
+// @ts-expect-error a queue that was not passed is not bound
+void localTypes.queues.unbound;
+// @ts-expect-error an export that is not a queue is filtered out
+void localTypes.queues.notAQueue;
+// @ts-expect-error the definitions go in `{ queues }`
+localQueues(localModule);
+void localTypes.close();

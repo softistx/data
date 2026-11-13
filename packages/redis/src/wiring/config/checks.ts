@@ -121,7 +121,7 @@ type Group = readonly [
  * one name means one thing per deployment. Only names are compared — never
  * what a key function would build.
  */
-function refuseClash(where: string, groups: readonly Group[]): void {
+export function refuseClash(where: string, groups: readonly Group[]): void {
 	const seen = new Map<string, { kind: string; key: string }>();
 	for (const [kind, wired] of groups) {
 		for (const [key, definition] of wired) {

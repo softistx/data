@@ -1234,8 +1234,10 @@ await local.close(); // stops the workers and the schedules
   after the backoff up to `attempts` (a `JobError` chooses `retry` or
   `retryIn`); `timeout` and `cancel` abort the run's `signal`; `job.step` keeps
   its value across attempts and `job.key(name)` is `<queue>:<id>:<name>`;
-  `keepCompleted` and `keepFailed` apply; the worker's events, `idle()` and
-  `close({ grace })` behave the same.
+  `keepCompleted` and `keepFailed` apply. A debounce joins only a job that has
+  not started, as in Redis. The worker's events are the same except `stalled`,
+  which needs a lease and is never emitted; `idle()` and `close({ grace })`
+  behave the same (`idle()` answers at once on a closed worker).
 - **Schedules.** The definition's `schedules` (`every`, or `cron` with its
   `timezone`) and `queue.schedules.upsert` add `schedule:<id>:<due ms>` jobs,
   while at least one worker of the queue is open, as with Redis. `list` shows
@@ -1243,10 +1245,14 @@ await local.close(); // stops the workers and the schedules
 - **What it does not do.** Jobs are in memory: a restart loses them, and no
   other process sees them. A queue's `rateLimit` is not applied, a queue with
   `groups` keeps the per-group `concurrency` cap but not the fair turns, and
-  there is no lease, so a run is never taken back by another worker (a worker
-  closed past its `grace` puts the job back to `waiting`).
-- **After `close()`.** `add`, `addMany`, `work` and `finished` reject with
-  `CLOSED`, running handlers are aborted, and a pending `finished` rejects.
+  there is no lease, so a run is never taken back by another worker. A worker
+  closed past its `grace` aborts the run, and the job follows the rule of a
+  lapsed lease: back to `waiting`, or `failed` with `LeaseLapsed` when that was
+  its last attempt. Two exports with one definition name are refused with a
+  `TypeError`, as `defineRedis` does.
+- **After `close()`.** `add`, `addMany` and `finished` reject with `CLOSED`,
+  `work` throws it, running handlers are aborted, and a pending `finished`
+  rejects. A pending `idle()` resolves.
 - **Choosing at startup.** Pick one scope from the environment:
 
 ```ts

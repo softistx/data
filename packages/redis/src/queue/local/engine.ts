@@ -1,7 +1,7 @@
 import { QueueError } from '../../errors/queue-error';
 import { decodeResult } from '../encode';
 import { MAX_TIMER_MS } from '../timers';
-import { startRun } from './run';
+import { startRun } from './run/run';
 import { dueSchedules, nextScheduleAt } from './schedules';
 import type { LocalJob, LocalState } from './state';
 import { inState } from './state';
@@ -18,7 +18,7 @@ export function insert(
 		group: string;
 	},
 ): void {
-	const now = Date.now();
+	const now = q.now();
 	q.jobs.set(job.id, {
 		...job,
 		state: job.runAt > now ? 'delayed' : 'waiting',
@@ -30,6 +30,7 @@ export function insert(
 		progress: 0,
 		result: undefined,
 		steps: new Map(),
+		retried: false,
 		abort: undefined,
 	});
 }
@@ -53,7 +54,7 @@ function nextWaiting(q: LocalState): LocalJob | undefined {
 /** Moves due jobs and schedules along, hands waiting jobs to free workers, re-arms the timer. */
 export function pump(q: LocalState): void {
 	if (q.closed) return;
-	const now = Date.now();
+	const now = q.now();
 	for (const job of q.jobs.values()) {
 		if (job.state === 'delayed' && job.runAt <= now) job.state = 'waiting';
 	}
@@ -73,6 +74,7 @@ export function pump(q: LocalState): void {
 			worker.idle.clear();
 		}
 	}
+	sweepKeys(q, now);
 	arm(q);
 }
 
@@ -95,7 +97,7 @@ function arm(q: LocalState): void {
 	}
 	if (hasWorker(q)) at = Math.min(at, nextScheduleAt(q));
 	if (at === Number.POSITIVE_INFINITY) return;
-	const wait = Math.min(Math.max(at - Date.now(), 0), MAX_TIMER_MS);
+	const wait = Math.min(Math.max(at - q.now(), 0), MAX_TIMER_MS);
 	q.timer = setTimeout(() => pump(q), wait);
 	if (!hasWorker(q)) q.timer.unref?.();
 }
@@ -146,9 +148,23 @@ export function outcomeOf(
 	return { value: decoded.value };
 }
 
+/**
+ * Forgets the dedupe keys that can no longer act: a throttle whose window
+ * passed, a debounce whose job left `waiting` and `delayed`.
+ */
+function sweepKeys(q: LocalState, now: number): void {
+	for (const [key, held] of q.throttle) {
+		if (held.until <= now) q.throttle.delete(key);
+	}
+	for (const [key, id] of q.debounce) {
+		const state = q.jobs.get(id)?.state;
+		if (state !== 'waiting' && state !== 'delayed') q.debounce.delete(key);
+	}
+}
+
 /** Drops finished jobs past their retention: age first, then count. */
 export function prune(q: LocalState): void {
-	const now = Date.now();
+	const now = q.now();
 	const { keepCompleted, keepFailed } = q.definition;
 	for (const job of inState(q, 'failed')) {
 		if (now - (job.finished ?? now) >= keepFailed) q.jobs.delete(job.id);
@@ -174,6 +190,8 @@ export function shutdown(q: LocalState): void {
 	const name = q.definition.name;
 	for (const worker of q.workers) {
 		worker.closed = true;
+		for (const resolve of [...worker.idle]) resolve();
+		worker.idle.clear();
 		for (const job of worker.active) {
 			job.abort?.abort(
 				new QueueError(

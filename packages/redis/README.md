@@ -803,6 +803,16 @@ The queues have the same local form: `localQueues({ queues })` runs the
 `defineQueue` definitions, their workers and their `schedules` in the process
 (see [Queues](#queues)).
 
+```ts
+import { localQueues } from '@softistx/redis';
+import * as queues from './queues'; // the module `defineRedis({ queues })` takes
+
+const local = localQueues({ queues });
+local.queues.mails.work(async ({ data }) => sendMail(data.to)); // your code
+await local.queues.mails.add({ to: 'ada@example.com' });
+await local.close(); // stops the workers and the schedules
+```
+
 ### Presence
 
 `definePresence` describes who is at a key: each member has its own ttl and a

@@ -21,6 +21,8 @@ export type LocalJob = {
 	progress: number;
 	result: string | undefined;
 	steps: Map<string, string>;
+	/** Set by `retry`: a debounce no longer joins a job that was failed and put back. */
+	retried: boolean;
 	/** Set while a handler runs; aborting it cancels, times out or closes the run. */
 	abort: AbortController | undefined;
 };
@@ -53,6 +55,8 @@ export type LocalSchedule = {
 
 /** Everything one local queue holds. Functions over it live beside this type. */
 export type LocalState = {
+	/** The clock; `Date.now` unless a spec steps its own. */
+	readonly now: () => number;
 	readonly definition: QueueDefinition<z.ZodType, z.ZodType | undefined>;
 	readonly jobs: Map<string, LocalJob>;
 	readonly workers: Set<LocalWorker>;
@@ -68,8 +72,10 @@ export type LocalState = {
 
 export function newState(
 	definition: QueueDefinition<z.ZodType, z.ZodType | undefined>,
+	now: () => number = Date.now,
 ): LocalState {
 	return {
+		now,
 		definition,
 		jobs: new Map(),
 		workers: new Set(),

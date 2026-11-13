@@ -1,4 +1,5 @@
-import { isQueue } from '../../wiring/config/kinds';
+import { refuseClash } from '../../wiring/config/checks';
+import { isQueue, wiredOf } from '../../wiring/config/kinds';
 import type { QueueScope } from '../../wiring/scope-types';
 import { boundOf } from './bound';
 import { shutdown } from './engine';
@@ -45,8 +46,10 @@ export function localQueues<Qu extends object>(options: {
 }): LocalQueues<Qu> {
 	const states: ReturnType<typeof newState>[] = [];
 	const bound: Record<string, unknown> = {};
-	for (const [name, value] of Object.entries(options.queues)) {
-		if (!isQueue(value)) continue;
+	const wired = wiredOf(options.queues, isQueue);
+	// Two exports with one definition name are refused, as `defineRedis` does.
+	refuseClash('localQueues', [['queue', wired]]);
+	for (const [name, value] of wired) {
 		const state = newState(value);
 		seedSchedules(state);
 		states.push(state);

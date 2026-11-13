@@ -1,47 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { z } from 'zod';
-import { JobError } from '../../errors/job-error';
+import { gate } from '../../../test/fixtures';
+import { payload, queues, stepped } from '../../../test/local-queue';
+import { rejection } from '../../../test/rejection';
 import { QueueError } from '../../errors/queue-error';
 import { defineQueue } from '../definition/define-queue';
 import { localQueues } from './local';
-
-const payload = z.object({ n: z.number() });
-
-const queues = {
-	plain: defineQueue({
-		name: 'plain',
-		schema: payload,
-		result: z.object({ double: z.number() }),
-		attempts: 3,
-		backoff: { base: 1, max: 5 },
-	}),
-	ticks: defineQueue({
-		name: 'ticks',
-		schema: payload,
-		schedules: { every: { every: '1s', data: { n: 7 } } },
-	}),
-	short: defineQueue({
-		name: 'short',
-		schema: payload,
-		attempts: 2,
-		backoff: { base: 1, max: 2 },
-		timeout: '30ms',
-	}),
-	keep: defineQueue({
-		name: 'keep',
-		schema: payload,
-		keepCompleted: false,
-	}),
-};
-
-const rejection = async (promise: Promise<unknown>) => {
-	try {
-		await promise;
-	} catch (error) {
-		return error;
-	}
-	throw new Error('expected a rejection');
-};
 
 describe('local queues', () => {
 	test('a job runs through a worker and finished gives its result', async () => {
@@ -77,111 +41,58 @@ describe('local queues', () => {
 		await local.close();
 	});
 
-	test('delay holds a job until it is due; priority orders the rest', async () => {
+	test('addMany adds each job and answers a handle per item', async () => {
 		const local = localQueues({ queues });
+		const handles = await local.queues.plain.addMany([
+			{ data: { n: 1 }, options: { id: 'x' } },
+			{ data: { n: 2 }, options: { id: 'x' } },
+			{ data: { n: 3 } },
+		]);
+		expect(handles.map((h) => h.deduplicated)).toEqual([false, true, false]);
+		expect((await local.queues.plain.counts()).waiting).toBe(2);
+		await local.close();
+	});
+
+	test('delay and at hold a job until the clock reaches it; priority orders the rest', async () => {
+		const t = stepped(queues.plain);
 		const order: number[] = [];
-		await local.queues.plain.add({ n: 1 }, { delay: 40 });
-		await local.queues.plain.add({ n: 2 }, { priority: 5 });
-		await local.queues.plain.add({ n: 3 }, { priority: 1 });
-		expect((await local.queues.plain.counts()).delayed).toBe(1);
-		const worker = local.queues.plain.work(({ data }) => {
+		await t.queue.add({ n: 1 }, { delay: 40 });
+		await t.queue.add({ n: 4 }, { at: new Date(t.now() + 90) });
+		await t.queue.add({ n: 2 }, { priority: 5 });
+		await t.queue.add({ n: 3 }, { priority: 1 });
+		expect((await t.queue.counts()).delayed).toBe(2);
+		const worker = t.queue.work(({ data }) => {
 			order.push(data.n);
 			return { double: 0 };
 		});
-		await Bun.sleep(100);
+		await worker.idle();
+		expect(order).toEqual([3, 2]);
+		t.advance(40);
 		await worker.idle();
 		expect(order).toEqual([3, 2, 1]);
-		await local.close();
+		t.advance(50);
+		await worker.idle();
+		expect(order).toEqual([3, 2, 1, 4]);
+		t.close();
 	});
 
-	test('a failing job is retried with backoff, then fails for good', async () => {
-		const local = localQueues({ queues });
-		let runs = 0;
-		const events: string[] = [];
-		const worker = local.queues.plain.work(() => {
-			runs += 1;
-			throw new Error('boom');
-		});
-		worker.on('retrying', ({ attempt }) => events.push(`retrying ${attempt}`));
-		worker.on('failed', ({ attempt }) => events.push(`failed ${attempt}`));
-		const handle = await local.queues.plain.add({ n: 1 });
-		const error = (await rejection(handle.finished())) as QueueError;
-		expect(error.code).toBe('FAILED');
-		expect(error.lastError).toEqual({ name: 'Error', message: 'boom' });
-		expect(runs).toBe(3);
-		expect(events).toEqual(['retrying 1', 'retrying 2', 'failed 3']);
-		await local.close();
-	});
-
-	test('a JobError with retry false fails at once; retryIn sets the wait', async () => {
-		const local = localQueues({ queues });
-		let runs = 0;
-		local.queues.plain.work(({ data }) => {
-			runs += 1;
-			throw data.n === 1
-				? new JobError('no', { retry: false })
-				: new JobError('later', { retryIn: 1 });
-		});
-		const stop = await local.queues.plain.add({ n: 1 });
-		await rejection(stop.finished());
-		expect(runs).toBe(1);
-		const later = await local.queues.plain.add({ n: 2 });
-		await rejection(later.finished());
-		expect(runs).toBe(4);
-		await local.close();
-	});
-
-	test('retry puts a failed job back and it runs again', async () => {
-		const local = localQueues({ queues });
-		let fail = true;
-		local.queues.short.work(() => {
-			if (fail) throw new JobError('x', { retry: false });
-		});
-		const handle = await local.queues.short.add({ n: 1 });
-		await rejection(handle.finished());
-		fail = false;
-		await local.queues.short.retry(handle.id);
-		await handle.finished();
-		expect((await local.queues.short.get(handle.id))?.state).toBe('completed');
-		await local.close();
-	});
-
-	test('a run past its timeout is aborted and counted as a failed attempt', async () => {
-		const local = localQueues({ queues });
-		let aborted = 0;
-		const worker = local.queues.short.work(({ signal }) => {
-			signal.addEventListener('abort', () => {
-				aborted += 1;
-			});
-			return new Promise(() => {});
-		});
-		const handle = await local.queues.short.add({ n: 1 });
-		const error = (await rejection(handle.finished())) as QueueError;
-		expect(error.code).toBe('FAILED');
-		expect(error.lastError?.name).toBe('TIMEOUT');
-		expect(aborted).toBe(2);
-		await worker.close();
-		await local.close();
-	});
-
-	test('steps survive a retry and key is stable', async () => {
-		const local = localQueues({ queues });
-		let stepRuns = 0;
-		const keys = new Set<string>();
-		local.queues.plain.work(async (job) => {
-			keys.add(job.key('mail'));
-			const value = await job.step('compute', () => {
-				stepRuns += 1;
-				return job.data.n + 1;
-			});
-			if (job.attempt === 1) throw new Error('once');
-			return { double: value };
-		});
-		const handle = await local.queues.plain.add({ n: 1 });
-		expect(await handle.finished()).toEqual({ double: 2 });
-		expect(stepRuns).toBe(1);
-		expect([...keys]).toEqual([`plain:${handle.id}:mail`]);
-		await local.close();
+	test('list orders waiting jobs by priority then age and pages them', async () => {
+		const t = stepped(queues.plain);
+		await t.queue.add({ n: 1 }, { id: 'a', priority: 3 });
+		await t.queue.add({ n: 2 }, { id: 'b', priority: 1 });
+		await t.queue.add({ n: 3 }, { id: 'c', priority: 2 });
+		await t.queue.add({ n: 4 }, { id: 'd', priority: 2 });
+		const ids = async (page?: { offset?: number; limit?: number }) =>
+			(await t.queue.list('waiting', page)).map((job) => job.id);
+		expect(await ids()).toEqual(['b', 'c', 'd', 'a']);
+		expect(await ids({ offset: 1, limit: 2 })).toEqual(['c', 'd']);
+		expect(
+			await rejection(t.queue.list('waiting', { limit: 0 })),
+		).toBeInstanceOf(TypeError);
+		expect(
+			await rejection(t.queue.list('waiting', { offset: -1 })),
+		).toBeInstanceOf(TypeError);
+		t.close();
 	});
 
 	test('cancel removes a waiting job and aborts a running one', async () => {
@@ -189,22 +100,57 @@ describe('local queues', () => {
 		const waiting = await local.queues.plain.add({ n: 1 });
 		expect(await waiting.cancel()).toBe(true);
 		expect(await local.queues.plain.get(waiting.id)).toBeUndefined();
+		const started = gate();
+		const told = gate();
 		let signal: AbortSignal | undefined;
 		const worker = local.queues.plain.work((job) => {
 			signal = job.signal;
+			started.open();
 			return new Promise(() => {});
 		});
 		const events: string[] = [];
-		worker.on('canceled', ({ id }) => events.push(id));
+		worker.on('canceled', ({ id }) => {
+			events.push(id);
+			told.open();
+		});
 		const running = await local.queues.plain.add({ n: 2 });
-		await Bun.sleep(5);
+		await started.opened;
 		const pending = rejection(running.finished());
 		expect(await local.queues.plain.cancel(running.id)).toBe(true);
 		expect(((await pending) as QueueError).code).toBe('CANCELED');
 		expect(signal?.aborted).toBe(true);
-		await Bun.sleep(5);
+		await told.opened;
 		expect(events).toEqual([running.id]);
 		expect(await local.queues.plain.cancel(running.id)).toBe(false);
+		await local.close();
+	});
+
+	test('remove refuses a running job and an unknown one, and drops a waiting one', async () => {
+		const local = localQueues({ queues });
+		const started = gate();
+		const release = gate();
+		const worker = local.queues.plain.work(async () => {
+			started.open();
+			await release.opened;
+			return { double: 0 };
+		});
+		const running = await local.queues.plain.add({ n: 1 });
+		await started.opened;
+		const active = (await rejection(
+			local.queues.plain.remove(running.id),
+		)) as QueueError;
+		expect(active.code).toBe('ACTIVE');
+		const unknown = (await rejection(
+			local.queues.plain.remove('nope'),
+		)) as QueueError;
+		expect(unknown.code).toBe('NOT_FOUND');
+		const waiting = await local.queues.plain.add({ n: 2 });
+		const waited = rejection(waiting.finished());
+		await local.queues.plain.remove(waiting.id);
+		expect(((await waited) as QueueError).code).toBe('NOT_FOUND');
+		expect(await local.queues.plain.get(waiting.id)).toBeUndefined();
+		release.open();
+		await worker.idle();
 		await local.close();
 	});
 
@@ -221,32 +167,6 @@ describe('local queues', () => {
 		await local.close();
 	});
 
-	test('debounce collapses adds into one job; throttle drops them', async () => {
-		const local = localQueues({ queues });
-		const a = await local.queues.plain.add(
-			{ n: 1 },
-			{ debounce: { key: 'k', wait: 50 } },
-		);
-		const b = await local.queues.plain.add(
-			{ n: 2 },
-			{ debounce: { key: 'k', wait: 50 } },
-		);
-		expect(b.id).toBe(a.id);
-		expect(b.deduplicated).toBe(true);
-		expect((await local.queues.plain.get(a.id))?.data).toEqual({ n: 2 });
-		const t = await local.queues.plain.add(
-			{ n: 3 },
-			{ throttle: { key: 't', window: 1000 } },
-		);
-		const u = await local.queues.plain.add(
-			{ n: 4 },
-			{ throttle: { key: 't', window: 1000 } },
-		);
-		expect(u.id).toBe(t.id);
-		expect(u.deduplicated).toBe(true);
-		await local.close();
-	});
-
 	test('keepCompleted false removes a job as it completes', async () => {
 		const local = localQueues({ queues });
 		local.queues.keep.work(() => {});
@@ -256,70 +176,60 @@ describe('local queues', () => {
 		await local.close();
 	});
 
-	test('a static schedule adds its occurrences while a worker is open', async () => {
-		const local = localQueues({ queues });
-		const seen: { id: string; n: number }[] = [];
-		const listed = await local.queues.ticks.schedules.list();
-		expect(listed.map((s) => [s.id, s.every, s.origin])).toEqual([
-			['every', 1000, 'definition'],
-		]);
-		const worker = local.queues.ticks.work(({ id, data }) => {
-			seen.push({ id, n: data.n });
+	test('keepFailed drops a failed job once it is old enough, when the next one finishes', async () => {
+		const t = stepped(queues.fails);
+		const worker = t.queue.work(() => {
+			throw new Error('x');
 		});
-		await Bun.sleep(1300);
-		expect(seen.length).toBe(1);
-		expect(seen[0]?.id).toMatch(/^schedule:every:\d+$/);
-		expect(seen[0]?.n).toBe(7);
-		await worker.close();
-		await local.close();
+		await t.queue.add({ n: 1 }, { id: 'old' });
+		await worker.idle();
+		expect((await t.queue.get('old'))?.state).toBe('failed');
+		t.advance(1000);
+		await t.queue.add({ n: 2 }, { id: 'new' });
+		await worker.idle();
+		expect(await t.queue.get('old')).toBeUndefined();
+		expect((await t.queue.get('new'))?.state).toBe('failed');
+		t.close();
 	});
 
-	test('runtime schedules: upsert, list, remove; the definition is protected', async () => {
-		const local = localQueues({ queues });
-		const { schedules } = local.queues.plain;
-		await schedules.upsert('daily', {
-			cron: '30 18 * * *',
-			timezone: 'Europe/Paris',
-			data: { n: 1 },
-		});
-		const [view] = await schedules.list();
-		expect(view?.id).toBe('daily');
-		expect(view?.cron).toBe('30 18 * * *');
-		expect(view?.timezone).toBe('Europe/Paris');
-		expect(view?.origin).toBe('runtime');
-		expect(view?.next.getTime()).toBeGreaterThan(Date.now());
-		await schedules.remove('daily');
-		expect(await schedules.list()).toEqual([]);
-		expect(
-			((await rejection(schedules.remove('daily'))) as QueueError).code,
-		).toBe('NOT_FOUND');
-		const ticks = local.queues.ticks.schedules;
-		expect(await rejection(ticks.remove('every'))).toBeInstanceOf(TypeError);
-		await local.close();
-	});
-
-	test('close refuses later calls and rejects a waiting finished', async () => {
-		const local = localQueues({ queues });
-		const handle = await local.queues.plain.add({ n: 1 });
-		const waiting = rejection(handle.finished());
-		await local.close();
-		expect(((await waiting) as QueueError).code).toBe('CLOSED');
-		expect(
-			((await rejection(local.queues.plain.add({ n: 1 }))) as QueueError).code,
-		).toBe('CLOSED');
-		expect(() => local.queues.plain.work(() => ({ double: 0 }))).toThrow(
-			QueueError,
+	test('a group runs one job at a time under its cap, other groups beside it', async () => {
+		const t = stepped(queues.grouped);
+		const started = new Map<string, ReturnType<typeof gate>>();
+		const release = new Map<string, ReturnType<typeof gate>>();
+		for (const id of ['a1', 'a2', 'b1']) {
+			started.set(id, gate());
+			release.set(id, gate());
+		}
+		const worker = t.queue.work(
+			async ({ id }) => {
+				started.get(id)?.open();
+				await release.get(id)?.opened;
+			},
+			{ concurrency: 3 },
 		);
-		await local.close();
+		await t.queue.add({ n: 1 }, { id: 'a1', group: 'a' });
+		await t.queue.add({ n: 2 }, { id: 'a2', group: 'a' });
+		await t.queue.add({ n: 3 }, { id: 'b1', group: 'b' });
+		await started.get('a1')?.opened;
+		await started.get('b1')?.opened;
+		expect(await t.queue.counts()).toMatchObject({ active: 2, waiting: 1 });
+		release.get('a1')?.open();
+		await started.get('a2')?.opened;
+		release.get('a2')?.open();
+		release.get('b1')?.open();
+		await worker.idle();
+		expect((await t.queue.counts()).completed).toBe(3);
+		t.close();
 	});
 
-	test('a finished timeout rejects with WAIT_TIMEOUT', async () => {
-		const local = localQueues({ queues });
-		const handle = await local.queues.plain.add({ n: 1 });
-		const error = (await rejection(
-			handle.finished({ timeout: 10 }),
-		)) as QueueError;
-		expect(error.code).toBe('WAIT_TIMEOUT');
-		await local.close();
+	test('two exports with one definition name are refused', () => {
+		const twin = defineQueue({ name: 'twin', schema: payload });
+		expect(() => localQueues({ queues: { one: twin, two: twin } })).toThrow(
+			/twice/,
+		);
+		const other = defineQueue({ name: 'twin', schema: z.string() });
+		expect(() => localQueues({ queues: { one: twin, two: other } })).toThrow(
+			TypeError,
+		);
 	});
 });
