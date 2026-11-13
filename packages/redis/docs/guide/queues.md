@@ -1202,6 +1202,65 @@ export const admin = new Hono()
 `QueueError` carries `code`, `queue` (the name), `job` (the id, when the call
 was about one) and, for `FAILED`, `lastError`. Its message names the queue and the job, never the payload.
 
+## Local queues, without Redis
+
+`localQueues({ queues })` runs the same queue definitions on an in-process
+scheduler, as `localChannels` does for channels: an application with no Redis
+configured (a development run, a spec, a single process) keeps its `add`,
+`work` and `schedules` code unchanged. There is no client to build and
+nothing to connect.
+
+```ts
+import { localQueues } from '@softistx/redis';
+import * as queues from './queues'; // the same module `defineRedis({ queues })` takes
+
+const local = localQueues({ queues });
+
+local.queues.mails.work(async ({ data }) => {
+	await sendMail(data.to); // your code
+});
+await local.queues.mails.add({ to: 'ada@example.com' });
+
+await local.close(); // stops the workers and the schedules
+```
+
+- **Same surface.** `local.queues.<name>` is a `BoundQueue`: `add`, `addMany`,
+  `work`, `get`, `list`, `counts`, `pause`, `resume`, `retry`, `remove`,
+  `cancel` and `schedules`, typed by the definition. `finished` resolves with
+  the result and rejects with the same `QueueError` codes.
+- **What runs as with Redis.** The schema is checked on `add` and again when a
+  worker takes the job; `id` deduplicates; `delay`, `at` and `priority` order
+  the jobs; `debounce` and `throttle` work; a handler that throws is retried
+  after the backoff up to `attempts` (a `JobError` chooses `retry` or
+  `retryIn`); `timeout` and `cancel` abort the run's `signal`; `job.step` keeps
+  its value across attempts and `job.key(name)` is `<queue>:<id>:<name>`;
+  `keepCompleted` and `keepFailed` apply. A debounce joins only a job that has
+  not started, as in Redis. The worker's events are the same except `stalled`,
+  which needs a lease and is never emitted; `idle()` and `close({ grace })`
+  behave the same (`idle()` answers at once on a closed worker).
+- **Schedules.** The definition's `schedules` (`every`, or `cron` with its
+  `timezone`) and `queue.schedules.upsert` add `schedule:<id>:<due ms>` jobs,
+  while at least one worker of the queue is open, as with Redis. `list` shows
+  both, with `origin` and `next`.
+- **What it does not do.** Jobs are in memory: a restart loses them, and no
+  other process sees them. A queue's `rateLimit` is not applied, a queue with
+  `groups` keeps the per-group `concurrency` cap but not the fair turns, and
+  there is no lease, so a run is never taken back by another worker. A worker
+  closed past its `grace` aborts the run, and the job follows the rule of a
+  lapsed lease: back to `waiting`, or `failed` with `LeaseLapsed` when that was
+  its last attempt. Two exports with one definition name are refused with a
+  `TypeError`, as `defineRedis` does.
+- **After `close()`.** `add`, `addMany` and `finished` reject with `CLOSED`,
+  `work` throws it, running handlers are aborted, and a pending `finished`
+  rejects. A pending `idle()` resolves.
+- **Choosing at startup.** Pick one scope from the environment:
+
+```ts
+const scope = url
+	? (await openRedis(defineRedis({ uri: url, prefix: 'myapp', queues }))).queues
+	: localQueues({ queues }).queues;
+```
+
 ## Wiring
 
 `defineRedis` wires queues like caches and guards: pass the module that exports

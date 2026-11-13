@@ -799,6 +799,20 @@ await local.channels.roomChanged.publish({ roomId: 'r1', text: 'hi' });
 await local.close();
 ```
 
+The queues have the same local form: `localQueues({ queues })` runs the
+`defineQueue` definitions, their workers and their `schedules` in the process
+(see [Queues](#queues)).
+
+```ts
+import { localQueues } from '@softistx/redis';
+import * as queues from './queues'; // the module `defineRedis({ queues })` takes
+
+const local = localQueues({ queues });
+local.queues.mails.work(async ({ data }) => sendMail(data.to)); // your code
+await local.queues.mails.add({ to: 'ada@example.com' });
+await local.close(); // stops the workers and the schedules
+```
+
 ### Presence
 
 `definePresence` describes who is at a key: each member has its own ttl and a
@@ -842,10 +856,11 @@ gives the same surface in-process: `{ presence, close() }`.
 | `groups: { concurrency? }`, `add(data, { group })` | on `defineQueue`: fair turns between groups of jobs (a tenant, a customer), round-robin between groups and by priority inside one; `concurrency` caps one group's running jobs across every worker. Every process must share it (`QueueError` `GROUPS_MISMATCH`). `group` on a queue without `groups`, and a malformed group name, are refused at run time (`TypeError`), not by the types; see [groups](docs/guide/queues.md#groups) |
 | `queue.pause()`, `queue.resume()` | stop and restart claims for every worker; running jobs finish, lapsed leases are still reclaimed, `resume` wakes a worker at once; both work after `redis.close()` |
 | `add(data, { debounce: { key, wait } })`, `add(data, { throttle: { key, window } })` | debounce keeps the last data and runs `wait` after the last add; throttle keeps the first job and answers its id for `window`. `deduplicated` on the handle; see [flow control](docs/guide/queues.md#flow-control) |
+| `localQueues({ queues })` | binds the same `defineQueue` definitions to an in-process scheduler, with no Redis: `{ queues, close() }`, each `queues.<name>` having the `BoundQueue` surface above (`add` with `id`, `delay`, `at`, `priority`, `debounce`, `throttle`; `work`; `finished`; `cancel`; `retry`; `pause`; static and runtime `schedules`). Jobs live in memory and only this process works them; a `rateLimit` is not applied. See [local queues](docs/guide/queues.md#local-queues-without-redis) |
 | `defineRedis({ queues })` | wires every queue of the module as `redis.queues.<key>`, under the deployment's prefix (keys `queue:{<prefix>:<name>}:…`, `job.key(name)` as `<prefix>:<queue>:<id>:<name>`), built on first read |
 | `redis.close({ grace? })` | closes the queues' workers with `grace` (default 30 s), then refuses `add`, `addMany`, `finished` and `work` with `CLOSED` and rejects pending `finished`; admin calls still pass. Memoised: a second call's `grace` is ignored; a malformed one rejects before anything closes |
 
-The types are `QueueDefinition`, `QueueInput`, `BoundQueue`, `Worker`, `WorkerEvents`, `WorkOptions`, `JobContext`, `StepOptions`, `Handler`, `JobHandle`, `AddOptions`, `RetryOptions`, `JobView`, `JobState`, `QueueCounts`, `QueueRateLimit`, `QueueRate`, `QueueGroups`, `QueueGroupsInput`, `DebounceOptions`, `ThrottleOptions`, `ResultOf`, `ResultInputOf` and `Duration`; `JobError` is what a handler throws to choose its retry.
+The types are `LocalQueues`, `QueueDefinition`, `QueueInput`, `BoundQueue`, `Worker`, `WorkerEvents`, `WorkOptions`, `JobContext`, `StepOptions`, `Handler`, `JobHandle`, `AddOptions`, `RetryOptions`, `JobView`, `JobState`, `QueueCounts`, `QueueRateLimit`, `QueueRate`, `QueueGroups`, `QueueGroupsInput`, `DebounceOptions`, `ThrottleOptions`, `ResultOf`, `ResultInputOf` and `Duration`; `JobError` is what a handler throws to choose its retry.
 Wired, `QueueScope` is `redis.queues`, `SoleQueues` its top-level form, and `QueuesOf` and `QueuesIn` read the queues off a configuration.
 See the [queue guide](docs/guide/queues.md) and its [durable steps](docs/guide/queues.md#running-twice).
 

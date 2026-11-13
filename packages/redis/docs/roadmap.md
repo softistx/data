@@ -15,6 +15,10 @@ item shipped in is the only number on this page.
 - **Presence** — `definePresence` and `redis.presence.<name>`: the members of a
   key, each with its own ttl and data (`join`, `refresh`, `leave`, `list`), and
   `localPresence` for development and specs, in the next minor.
+- **Local queues** — `localQueues({ queues })` runs queue definitions on an
+  in-process scheduler: `add`, `work`, retries, steps, `finished`, `cancel` and
+  the static and runtime `schedules`, with no Redis, for development, specs and
+  single-process apps.
 - **Local channels** — `localChannels({ channels })` binds channel definitions
   to an in-process transport: `publish`, `subscribe` and `stream(key)` with no
   client, for development, specs and single-process apps.

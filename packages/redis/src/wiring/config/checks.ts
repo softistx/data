@@ -121,7 +121,12 @@ type Group = readonly [
  * one name means one thing per deployment. Only names are compared — never
  * what a key function would build.
  */
-function refuseClash(where: string, groups: readonly Group[]): void {
+export function refuseClash(
+	where: string,
+	groups: readonly Group[],
+	/** Why the clash matters, when it is not about Redis keys (`localQueues`). */
+	reason?: string,
+): void {
 	const seen = new Map<string, { kind: string; key: string }>();
 	for (const [kind, wired] of groups) {
 		for (const [key, definition] of wired) {
@@ -131,14 +136,15 @@ function refuseClash(where: string, groups: readonly Group[]): void {
 			} else if (first.kind === kind) {
 				throw new TypeError(
 					`${where} wires the ${kind} named "${definition.name}" twice, ` +
-						`under "${first.key}" and "${key}". They would share every key ` +
-						'in Redis. Export one of them, or give it a name of its own.',
+						`under "${first.key}" and "${key}". ${reason ?? 'They would share every key in Redis.'} ` +
+						'Export one of them, or give it a name of its own.',
 				);
 			} else {
 				const why =
-					kind === 'queue'
+					reason ??
+					(kind === 'queue'
 						? 'One name means one thing on an instance.'
-						: 'They would share every key in Redis.';
+						: 'They would share every key in Redis.');
 				throw new TypeError(
 					`${where} wires the ${first.kind} "${first.key}" and the ${kind} ` +
 						`"${key}" under one name, "${definition.name}". ${why} ` +
