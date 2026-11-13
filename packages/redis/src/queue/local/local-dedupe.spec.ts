@@ -93,8 +93,6 @@ describe('local queue debounce and throttle', () => {
 		fail = false;
 		await t.queue.pause();
 		await t.queue.retry(first.id);
-		// A key that still pointed at the job, as one swept late would.
-		t.state.debounce.set('k', first.id);
 		expect(t.state.jobs.get(first.id)).toMatchObject({
 			state: 'waiting',
 			retried: true,
@@ -108,7 +106,7 @@ describe('local queue debounce and throttle', () => {
 		t.close();
 	});
 
-	test('a debounce key is forgotten once its job starts', async () => {
+	test('a debounce key stays while its job runs and goes when it completes', async () => {
 		const t = stepped(queues.plain);
 		const started = gate();
 		const release = gate();
@@ -117,13 +115,24 @@ describe('local queue debounce and throttle', () => {
 			await release.opened;
 			return { double: 0 };
 		});
-		await t.queue.add({ n: 1 }, { debounce: { key: 'k', wait: 10 } });
-		expect(t.state.debounce.size).toBe(1);
+		const first = await t.queue.add(
+			{ n: 1 },
+			{ debounce: { key: 'k', wait: 10 } },
+		);
 		t.advance(10);
 		await started.opened;
-		expect(t.state.debounce.size).toBe(0);
+		expect(t.state.debounce.size).toBe(1);
+		const second = await t.queue.add(
+			{ n: 2 },
+			{ debounce: { key: 'k', wait: 10 } },
+		);
+		expect(second.id).not.toBe(first.id);
 		release.open();
 		await worker.idle();
+		expect(t.state.debounce.get('k')).toBe(second.id);
+		await t.queue.remove(second.id);
+		t.advance(0);
+		expect(t.state.debounce.size).toBe(0);
 		t.close();
 	});
 

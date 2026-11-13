@@ -115,4 +115,20 @@ describe('local queue close', () => {
 		expect(events).toEqual(['active', 'failed']);
 		t.close();
 	});
+
+	test('a job put back after the grace queues behind the ones waiting', async () => {
+		const t = stepped(queues.plain);
+		const started = gate();
+		const worker = t.queue.work(() => {
+			started.open();
+			return new Promise<never>(() => {});
+		});
+		await t.queue.add({ n: 1 }, { id: 'a' });
+		await started.opened;
+		await t.queue.add({ n: 2 }, { id: 'b' });
+		await worker.close({ grace: 0 });
+		const ids = (await t.queue.list('waiting')).map((job) => job.id);
+		expect(ids).toEqual(['b', 'a']);
+		t.close();
+	});
 });

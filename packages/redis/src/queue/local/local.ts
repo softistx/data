@@ -48,7 +48,7 @@ export function localQueues<Qu extends object>(options: {
 	const bound: Record<string, unknown> = {};
 	const wired = wiredOf(options.queues, isQueue);
 	// Two exports with one definition name are refused, as `defineRedis` does.
-	refuseClash('localQueues', [['queue', wired]]);
+	refuseClash('localQueues', [['queue', wired]], 'They would be one queue.');
 	for (const [name, value] of wired) {
 		const state = newState(value);
 		seedSchedules(state);

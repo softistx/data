@@ -115,6 +115,7 @@ export function settleThrown(
 			});
 		} else {
 			job.state = 'waiting';
+			job.seq = q.seq++;
 			job.abort = undefined;
 		}
 		return;

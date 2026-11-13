@@ -74,6 +74,7 @@ export function retry(q: LocalState, id: string, options?: RetryOptions): void {
 		);
 	}
 	job.state = 'waiting';
+	job.seq = q.seq++;
 	job.attempt = 0;
 	job.retried = true;
 	job.error = undefined;

@@ -225,11 +225,34 @@ describe('local queues', () => {
 	test('two exports with one definition name are refused', () => {
 		const twin = defineQueue({ name: 'twin', schema: payload });
 		expect(() => localQueues({ queues: { one: twin, two: twin } })).toThrow(
-			/twice/,
+			/twice.*They would be one queue/,
 		);
 		const other = defineQueue({ name: 'twin', schema: z.string() });
 		expect(() => localQueues({ queues: { one: twin, two: other } })).toThrow(
 			TypeError,
 		);
+	});
+
+	test('a job leaving backoff or retried queues behind the ones waiting', async () => {
+		const t = stepped(queues.once);
+		await t.queue.add({ n: 1 }, { id: 'later', delay: 10 });
+		await t.queue.add({ n: 2 }, { id: 'now' });
+		t.advance(10);
+		expect((await t.queue.list('waiting')).map((j) => j.id)).toEqual([
+			'now',
+			'later',
+		]);
+		const worker = t.queue.work(() => {
+			throw new Error('x');
+		});
+		await worker.idle();
+		await worker.close();
+		await t.queue.add({ n: 3 }, { id: 'fresh' });
+		await t.queue.retry('now');
+		expect((await t.queue.list('waiting')).map((j) => j.id)).toEqual([
+			'fresh',
+			'now',
+		]);
+		t.close();
 	});
 });

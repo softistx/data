@@ -55,8 +55,11 @@ function nextWaiting(q: LocalState): LocalJob | undefined {
 export function pump(q: LocalState): void {
 	if (q.closed) return;
 	const now = q.now();
-	for (const job of q.jobs.values()) {
-		if (job.state === 'delayed' && job.runAt <= now) job.state = 'waiting';
+	// Promoted in due order, each with a fresh seq as Redis scores it on entering `ready`.
+	for (const job of inState(q, 'delayed')) {
+		if (job.runAt > now) break;
+		job.state = 'waiting';
+		job.seq = q.seq++;
 	}
 	if (hasWorker(q)) dueSchedules(q, now);
 	if (!q.paused) {
@@ -150,15 +153,18 @@ export function outcomeOf(
 
 /**
  * Forgets the dedupe keys that can no longer act: a throttle whose window
- * passed, a debounce whose job left `waiting` and `delayed`.
+ * passed, a debounce whose job completed or is gone.
  */
 function sweepKeys(q: LocalState, now: number): void {
 	for (const [key, held] of q.throttle) {
 		if (held.until <= now) q.throttle.delete(key);
 	}
+	// Like Redis, which lets the key lapse and checks the job when it is read:
+	// a job that ran stays named (a failed one can be retried) until it
+	// completes or goes.
 	for (const [key, id] of q.debounce) {
 		const state = q.jobs.get(id)?.state;
-		if (state !== 'waiting' && state !== 'delayed') q.debounce.delete(key);
+		if (state === undefined || state === 'completed') q.debounce.delete(key);
 	}
 }
 
