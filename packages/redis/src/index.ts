@@ -100,6 +100,12 @@ export type {
 	LimitResult,
 	RateLimitDefinition,
 } from './rate-limit/types';
+export { bindUniqueCounter } from './unique/bind-unique-counter';
+export { defineUniqueCounter } from './unique/define-unique-counter';
+export type {
+	BoundUniqueCounter,
+	UniqueCounterDefinition,
+} from './unique/types';
 export { defineRedis } from './wiring/config/define-redis';
 export type {
 	CachesIn,

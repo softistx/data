@@ -186,6 +186,30 @@ try {
 count. The [quotas guide](docs/guide/guard/quotas.md) has the options, the
 results and a Hono route.
 
+**Unique counts** — how many distinct items (users, clients) were seen per day or
+hour, on a Redis HyperLogLog: about 12 KB per key whatever the count, 0.81 %
+standard error. Bound by hand, like quotas:
+
+```ts
+import { bindUniqueCounter, defineUniqueCounter } from '@softistx/redis';
+
+export const dailyUsers = defineUniqueCounter({
+	name: 'uniques.users',   // put the prefix here: no instance prefix is added
+	key: (p: { day: string }) => p.day,
+	ttl: '40d',              // optional; renewed by every add and merge
+});
+
+const users = bindUniqueCounter(client, dailyUsers);   // `client`: a Bun RedisClient
+
+await users.add({ day: '2026-01-01' }, 'user-1', 'user-2');   // PFADD
+await users.count({ day: '2026-01-01' });                      // PFCOUNT: 2
+await users.count({ day: '2026-01-01' }, { day: '2026-01-02' }); // union, stores nothing
+await users.merge({ day: 'week-1' }, { day: '2026-01-01' }, { day: '2026-01-02' }); // PFMERGE
+```
+
+The [unique counts guide](docs/guide/unique-counts.md) has the options and the
+traps.
+
 **An idempotent operation** — run once per key, and replay the result to every
 repeat:
 
@@ -273,6 +297,8 @@ still store it — see Traps.
 | `bindRateLimit(client, definition)` | binds it to a `RedisClient`: `definition` (read-only: `limit`, `per`; bound by hand it is the given definition, wired it is a frozen copy with the prefixed name), `keyFor`, `consume(params, cost = 1, { timeoutMs? })`, `enforce` (throws `RATE_LIMITED`), `peek` (counts nothing; `cost` may be `0`) — all three take the same `{ timeoutMs? }` — and `reset`. Every duration is a delay in milliseconds, rounded up — never a date |
 | `defineQuota({ name, key, cap, window })` | describes a quota: `cap` units per `window`, `'utc-day'` or a length in **milliseconds** aligned on the epoch. Talks to nothing. Frozen. A definition that could never work is a bare `TypeError` |
 | `bindQuota(client, definition)` | binds it to a `RedisClient`, with no instance prefix: `definition`, `keyFor`, `reserve(params, cost = 1, { timeoutMs? })` (atomic; a refusal counts nothing), `enforce` (throws `QUOTA_EXCEEDED`), `peek` (`cost` may be `0`), `release(params, { cost?, period?, timeoutMs? })` (refunds into the window `period` names; never below 0) and `reset`. Results carry `allowed`, `cap`, `used`, `remaining`, `resetAfter` (a delay in milliseconds) and `period` |
+| `defineUniqueCounter({ name, key, ttl? })` | describes a HyperLogLog counter: keys are `<name>:<key(params)>`, `ttl` optional. Talks to nothing. Frozen |
+| `bindUniqueCounter(client, definition)` | binds it to a `RedisClient`, with no instance prefix: `definition`, `keyFor`, `add(params, ...items)` (PFADD; `true` when the estimate changed), `count(...params)` (PFCOUNT, the union over several), `merge(destination, ...sources)` (PFMERGE; gives the new estimate) and `delete(params)` |
 | `defineIdempotency({ name, key, ttl, lease?, schema })` | describes an idempotent operation; talks to nothing. Frozen. `ttl` in **seconds**, `lease` in **milliseconds** (default `10_000`) |
 | `bindIdempotency(client, definition)` | binds it to a `RedisClient`: `definition` (read-only: `ttl`, `lease`), `keyFor`, `run(params, work, { fingerprint?, wait?, timeoutMs? })` resolving to `{ value, replayed }`, and `forget(params)` |
 
@@ -1064,7 +1090,7 @@ Presence (`definePresence`, `localPresence`): [docs/guide/presence.md](docs/guid
   `redis.idempotency`](docs/guide/wiring/guards.md), `redis.lock` and `redis.ping`,
   several Redis instances, and who closes what.
 - [Rate limit and idempotency guides](docs/guide/guard/rate-limits.md) — GCRA,
-  choosing a rate and the HTTP recipe; [quotas](docs/guide/guard/quotas.md),
+  choosing a rate and the HTTP recipe; [quotas](docs/guide/guard/quotas.md), [unique counts](docs/guide/unique-counts.md),
   calendar-window caps with refunds; [idempotency](docs/guide/guard/idempotency.md),
   the storage, the fingerprint, `ttl` and `lease`;
   [testing](docs/guide/guard/testing.md) against a real Redis, started by
