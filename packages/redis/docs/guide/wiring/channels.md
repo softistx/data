@@ -204,6 +204,8 @@ await local.close(); // ends every stream and subscription
 - **Choosing at startup.** Pick one scope from the environment, for example
   `const channels = url ? redis.channels : localChannels({ channels }).channels`.
   Call `local.close()` on shutdown, as you would `redis.close()`.
+- **Queues too.** [`localQueues`](../queues.md#local-queues-without-redis) is the
+  same idea for `defineQueue` definitions, with workers and schedules.
 
 ## The name a message actually lands on
 

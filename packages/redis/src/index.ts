@@ -50,6 +50,8 @@ export type {
 export { bindQueue } from './queue/binding/bind-queue';
 export { defineQueue } from './queue/definition/define-queue';
 export type { Duration } from './queue/duration';
+export type { LocalQueues } from './queue/local/local';
+export { localQueues } from './queue/local/local';
 export type {
 	QueueSchedules,
 	Schedule,
