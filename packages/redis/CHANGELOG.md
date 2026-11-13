@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.20.0
+
+### Minor Changes
+
+- [#401](https://github.com/softistx/nxgt-data/pull/401) [`f97c5da`](https://github.com/softistx/nxgt-data/commit/f97c5da0c1e4bac9713d07c44ba176c1d59275b0) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `localQueues({ queues })`: the `defineQueue` definitions bound to an in-process scheduler, with no Redis, for a development run, a spec or a single-process app. It gives `{ queues, close() }`, and each `queues.<name>` has the surface of `redis.queues.<name>`: `add` and `addMany` (`id` dedupe, `delay`, `at`, `priority`, `debounce`, `throttle`), `work` (attempts, backoff, `JobError`, timeouts, `job.step`, `job.key`, `idle`, events), `get`, `list`, `counts`, `pause`, `resume`, `retry`, `remove`, `cancel`, `finished`, and static and runtime `schedules` (`every`, `cron` with `timezone`). A queue's `rateLimit` is not applied locally, and nothing is shared with another process. Fixes [#400](https://github.com/softistx/nxgt-data/issues/400).
+
 ## 0.19.0
 
 ### Minor Changes
