@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.19.0
+
+### Minor Changes
+
+- [#398](https://github.com/softistx/nxgt-data/pull/398) [`2ede32f`](https://github.com/softistx/nxgt-data/commit/2ede32f76097c901e7ed3437d3f6e2a8785d45a2) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `defineUniqueCounter` and `bindUniqueCounter`: approximate distinct counts on a Redis HyperLogLog, with `add` (PFADD), `count` over one or several keys (PFCOUNT), `merge` (PFMERGE) and `delete`, keys built from a name and a typed function, and an optional ttl set atomically with each write. Bound by hand, like quotas. Fixes [#397](https://github.com/softistx/nxgt-data/issues/397).
+
 ## 0.18.1
 
 ### Patch Changes
