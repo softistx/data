@@ -29,10 +29,11 @@
  *
  * Credentials never touch disk: each publish gets a throwaway bunfig that
  * names the registry and reads its token from the environment
- * (`token = "$VAR"`). Nothing is written to `~/.npmrc`.
+ * (`token = "$VAR"`). Nothing is written to `~/.npmrc`. `PUBLISH_DRY_RUN=1` adds
+ * `--dry-run` to every `bun publish`.
  */
 
-import { appendFile, mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { $ } from 'bun';
@@ -168,23 +169,43 @@ export function publishBunfig(registry: Registry): string {
 	return `[install.scopes]\n"@softistx" = { url = "${registry.url}/", token = "$${registry.tokenEnv}" }\n`;
 }
 
-/** `bun publish` for one package on one registry; returns bun's output. */
+/**
+ * `bun publish` for one package on one registry, with `publishConfig.registry`
+ * pointed at it while the call runs (`--registry` alone is ignored when the
+ * manifest has one). The manifest is restored whatever happens.
+ */
 async function publishTo(
 	pkg: Pkg,
 	registry: Registry,
 	dir: string,
+	dryRun = process.env.PUBLISH_DRY_RUN === '1',
 ): Promise<{ ok: boolean; output: string }> {
 	const config = join(dir, `${registry.tokenEnv}.bunfig.toml`);
 	await Bun.write(config, publishBunfig(registry));
-	const result =
-		await $`bun publish --config=${config} --registry ${registry.url}`
-			.cwd(pkg.dir)
-			.quiet()
-			.nothrow();
-	return {
-		ok: result.exitCode === 0,
-		output: `${result.stdout.toString()}${result.stderr.toString()}`,
+	const manifestPath = join(pkg.dir, 'package.json');
+	const original = await readFile(manifestPath, 'utf8');
+	const manifest = JSON.parse(original) as {
+		publishConfig?: Record<string, unknown>;
 	};
+	manifest.publishConfig = {
+		...manifest.publishConfig,
+		registry: registry.url,
+	};
+	try {
+		await writeFile(manifestPath, `${JSON.stringify(manifest, null, '\t')}\n`);
+		const flags = dryRun ? ['--dry-run'] : [];
+		const result =
+			await $`bun publish --config=${config} --registry=${registry.url} ${flags}`
+				.cwd(pkg.dir)
+				.quiet()
+				.nothrow();
+		return {
+			ok: result.exitCode === 0,
+			output: `${result.stdout.toString()}${result.stderr.toString()}`,
+		};
+	} finally {
+		await writeFile(manifestPath, original);
+	}
 }
 
 async function main(): Promise<void> {
