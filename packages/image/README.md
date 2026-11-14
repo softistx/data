@@ -17,18 +17,18 @@ const { variants } = await avatars.process(await request.blob());
 
 ## Install
 
-`@softistx/image` is a private package on GitHub Packages. It moved from
+`@softistx/image` is a private package on the registry `npm.softistx.com`. It moved from
 `@nxgt/image` (npm), which gets no new version: replace the name in your imports
 and `package.json`. Tell your package manager where the scope lives and give it
-a token with `read:packages`. With Bun, in `bunfig.toml`:
+the read token (`NPM_REGISTRY_TOKEN`). With Bun, in `bunfig.toml`:
 
 ```toml
 [install.scopes]
-"@softistx" = { url = "https://npm.pkg.github.com/", token = "$GITHUB_TOKEN" }
+"@softistx" = { url = "https://npm.softistx.com/", token = "$NPM_REGISTRY_TOKEN" }
 ```
 
 ```sh
-export GITHUB_TOKEN=$(gh auth token)   # locally; CI passes its own secret
+export NPM_REGISTRY_TOKEN=...   # the read token; CI passes the org secret of the same name
 bun add @softistx/image typescript @types/bun@^1.4.1
 bun add @softistx/s3   # optional: only for @softistx/image/s3
 bun add pdfjs-dist @napi-rs/canvas   # optional: only for @softistx/image/pdf

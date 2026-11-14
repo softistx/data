@@ -20,7 +20,7 @@ every function, class and type it exports in its **API** section.
 
 `@nxgt/redis-kit`, `@nxgt/redis-guard`, `@nxgt/mongo-kit` and `@nxgt/mongo-search-kit` were folded into `@softistx/redis` (the first two), `@softistx/mongo` and `@softistx/mongo-meilisearch`; their last versions stay on npm, deprecated.
 
-The packages are private, on GitHub Packages under `@softistx` (they were `@nxgt/*` on npm, deprecated there). Installing one needs the scope in `bunfig.toml` and a token with `read:packages`; each package's README shows how.
+The packages are private, on `npm.softistx.com` under `@softistx` (and on GitHub Packages as well until 2026-12-14; they were `@nxgt/*` on npm, deprecated there). Installing one needs the scope in `bunfig.toml` and the read token `NPM_REGISTRY_TOKEN`; each package's README shows how.
 
 `examples/` holds applications built on them, which are not published:
 [`examples/hono-api`](examples/hono-api) is a Hono API on `@softistx/mongo`'s wiring
