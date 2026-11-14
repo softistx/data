@@ -3113,6 +3113,38 @@ would answer a `WRONGTYPE` from a misconfigured name with 503 instead of the
 The [roadmap](roadmap.md#not-planned) says why there is no in-memory
 fallback.
 
+## Streams
+
+### `defineStream: a stream needs a name` (or `has no schema`, `has no key function`, `has a maxLen of`, `is approximate without a maxLen`, `has a ttl of 0`)
+
+Bare `TypeError`s from `defineStream` and `bindStream`, before anything is
+sent: give the definition a non-empty `name`, a `schema`, a `key` function and,
+if you set them, a `maxLen` of at least 1 (required by `approximate`) and a
+`ttl` of at least 1 millisecond.
+
+### `This entry does not match the schema the stream "<name>" carries`
+
+`RedisError` with code `INVALID`, thrown by `append` before anything is sent.
+Fix the value, or the schema.
+
+### `Entry <id> of the stream "<name>" does not match its schema`
+
+`RedisError` with code `INVALID`, thrown by `range`, `read` or `follow` for an
+entry already stored: the schema changed since it was written, or something
+else wrote to the key. A `follow` stops at it. Read past it with
+`range({ from: '(<id>' })` and a lenient schema, or `trim({ minId })` it away.
+
+### `read on "<name>": block is 0`
+
+`block` waits for at least 1 millisecond; omit it to return at once. A wait
+without end is not offered: loop on `read` or use `follow`.
+
+### A `read` with `block` seems to hang other calls
+
+It does not: it waits on a duplicate of your client. If calls still queue,
+check that the client passed to `bindStream` is not itself in a blocking
+command, and that Redis accepts the extra connection (`maxclients`).
+
 ## Unique counts
 
 ### `defineUniqueCounter: a unique counter needs a name` (or `has no key function`, `has a ttl of 0`)

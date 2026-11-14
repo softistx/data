@@ -102,6 +102,17 @@ export type {
 	LimitResult,
 	RateLimitDefinition,
 } from './rate-limit/types';
+export { bindStream } from './stream/bind-stream';
+export { defineStream } from './stream/define-stream';
+export type {
+	BoundStream,
+	FollowOptions,
+	RangeOptions,
+	ReadOptions,
+	StreamDefinition,
+	StreamEntry,
+	TrimOptions,
+} from './stream/types';
 export { bindUniqueCounter } from './unique/bind-unique-counter';
 export { defineUniqueCounter } from './unique/define-unique-counter';
 export type {

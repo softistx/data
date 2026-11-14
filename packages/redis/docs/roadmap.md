@@ -5,6 +5,10 @@ item shipped in is the only number on this page.
 
 ## Now
 
+- **Streams** — `defineStream` and `bindStream`: a typed append-only log on a
+  Redis Stream, with `append` under a `MAXLEN` cap, `range` between ids,
+  a blocking `read`, `follow` (replay then tail live), `trim` and `expire`.
+  Bound by hand for now.
 - **Unique counts** — `defineUniqueCounter` and `bindUniqueCounter`: approximate
   distinct counts on a Redis HyperLogLog (`add`, `count` over one or several
   keys, `merge`, `delete`), with an optional ttl. Bound by hand for now.
