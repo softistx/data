@@ -2,7 +2,7 @@
 
 Redis on **Bun's own client** — no third-party driver. One connection shared
 per URI, caches and channels described once and typed from their schema, and a
-lock that is safe to release — and rate limits and idempotent operations, wired the same way, each one atomic script timed by the Redis server's clock. A queue keeps jobs until a worker has finished them: delays, priorities, retries with backoff, at-least-once.
+lock that is safe to release — and rate limits and idempotent operations, wired the same way, each one atomic script timed by the Redis server's clock. Append-only streams (a capped log you can replay and follow live) sit beside them. A queue keeps jobs until a worker has finished them: delays, priorities, retries with backoff, at-least-once.
 
 ```ts
 import { defineRedis, openRedis } from '@softistx/redis';
@@ -232,6 +232,7 @@ const log = bindStream(client, roomLog);   // `client`: a Bun RedisClient
 const id = await log.append({ room: 'a' }, { user: 'u1', text: 'hi' });   // XADD
 await log.range({ room: 'a' }, { count: 20, reverse: true });             // XREVRANGE
 await log.read({ room: 'a' }, { after: id, block: '5s' });                // XREAD BLOCK; [] on timeout
+const signal = AbortSignal.timeout(60_000);   // or an AbortController's signal
 for await (const entry of log.follow({ room: 'a' }, { after: '0', signal })) {
 	console.log(entry.id, entry.data.text);   // replay from the start, then live
 }

@@ -1,10 +1,10 @@
 import type { z } from 'zod';
 import { toMs } from '../queue/duration';
-import type { StreamDefinition } from './types';
+import type { StreamDefinition, StreamInput } from './types';
 
 /** The checks `defineStream` makes, shared with `bindStream`. */
 export function checkStream<S extends z.ZodType, P>(
-	definition: StreamDefinition<S, P>,
+	definition: StreamInput<S, P>,
 	call: string,
 ): void {
 	const { name } = definition;
@@ -54,8 +54,8 @@ export function checkStream<S extends z.ZodType, P>(
  * ```
  */
 export function defineStream<S extends z.ZodType, P>(
-	definition: StreamDefinition<S, P>,
+	definition: StreamInput<S, P>,
 ): StreamDefinition<S, P> {
 	checkStream(definition, 'defineStream');
-	return Object.freeze({ ...definition });
+	return Object.freeze({ ...definition, kind: 'stream' as const });
 }

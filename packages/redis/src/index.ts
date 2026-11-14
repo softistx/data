@@ -111,6 +111,7 @@ export type {
 	ReadOptions,
 	StreamDefinition,
 	StreamEntry,
+	StreamInput,
 	TrimOptions,
 } from './stream/types';
 export { bindUniqueCounter } from './unique/bind-unique-counter';

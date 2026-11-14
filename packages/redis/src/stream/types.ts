@@ -7,6 +7,12 @@ import type { Duration } from '../queue/duration';
  * live.
  */
 export interface StreamDefinition<S extends z.ZodType, P> {
+	/**
+	 * Set by `defineStream`. It keeps a cache (whose `ttl` is in seconds) or
+	 * any other definition with a `name`, a `key` and a `schema` from being
+	 * bound as a stream.
+	 */
+	readonly kind: 'stream';
 	/** The key's prefix. A stored key is `<name>:<key(params)>`. */
 	readonly name: string;
 	/** What an entry carries. Checked on `append` and again on every read. */
@@ -123,3 +129,9 @@ export interface BoundStream<S extends z.ZodType, P> {
 	/** Forgets the stream. `true` when something was there. */
 	delete(params: P): Promise<boolean>;
 }
+
+/** What `defineStream` takes: a definition without the `kind` it sets. */
+export type StreamInput<S extends z.ZodType, P> = Omit<
+	StreamDefinition<S, P>,
+	'kind'
+>;
