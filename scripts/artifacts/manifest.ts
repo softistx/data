@@ -38,8 +38,8 @@ import { type Tarball, tarballProblems } from './tarball';
  *     publish without a word.
  *   - **test code**: a `*.spec.*`, a `*.test.*`, a snapshot, or a
  *     `<subject>.fixtures.*` file.
- *   - a **package not published privately to GitHub Packages**: its
- *     `publishConfig` must name `https://npm.pkg.github.com` and
+ *   - a **package not published privately to npm.softistx.com**: its
+ *     `publishConfig` must name `https://npm.softistx.com` and
  *     `access: "restricted"`. `bun publish` reads the manifest, not the
  *     changeset config's `access`, and a package left on npmjs's defaults
  *     would be published where these packages must never go.
@@ -78,15 +78,19 @@ export async function manifestProblems(
 	return problems;
 }
 
-/** A package whose `publishConfig` does not send it, restricted, to GitHub Packages. */
+/**
+ * A package whose `publishConfig` does not send it, restricted, to
+ * npm.softistx.com (GitHub Packages receives a second copy from
+ * `scripts/publish.ts`, not from the manifest).
+ */
 export function accessProblems(manifest: Record<string, unknown>): string[] {
 	const name = manifest.name as string;
 	const config = manifest.publishConfig as Record<string, unknown> | undefined;
-	return config?.registry === 'https://npm.pkg.github.com' &&
+	return config?.registry === 'https://npm.softistx.com' &&
 		config.access === 'restricted'
 		? []
 		: [
-				`${name}: publishConfig must be { registry: "https://npm.pkg.github.com", access: "restricted" }; ` +
+				`${name}: publishConfig must be { registry: "https://npm.softistx.com", access: "restricted" }; ` +
 					'these packages are private',
 			];
 }

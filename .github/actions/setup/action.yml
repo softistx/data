@@ -41,12 +41,12 @@ runs:
         restore-keys: |
           bun-${{ runner.os }}-
     - name: Install dependencies
-      # bunfig.toml reads GITHUB_TOKEN for the @softistx scope (GitHub
-      # Packages, private). Every @softistx package is a workspace here, so
-      # nothing is fetched from it today; a composite action cannot read
-      # `secrets`, so a job that installs a @softistx package from the registry
-      # passes PACKAGES_TOKEN (the org secret reaching private repositories)
-      # itself. @nxgt/* still come from npmjs and need nothing.
+      # bunfig.toml reads NPM_REGISTRY_TOKEN for the @softistx scope
+      # (npm.softistx.com, private). Every @softistx package is a workspace
+      # here, so nothing is fetched from it today; a composite action cannot
+      # read `secrets`, so a job that installs a @softistx package from the
+      # registry passes the org secret NPM_REGISTRY_TOKEN itself.
+      # @nxgt/* still come from npmjs and need nothing.
       #
       # Without REDISMS_DISABLE_POSTINSTALL this step took 226 s on develop's
       # last run. redis-memory-server is on Bun's default trusted list, so its
@@ -61,4 +61,4 @@ runs:
       shell: bash
       env:
         REDISMS_DISABLE_POSTINSTALL: '1'
-        GITHUB_TOKEN: ${{ github.token }}
+        NPM_REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}

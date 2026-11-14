@@ -103,7 +103,7 @@ jobs:
         run: bun scripts/newest-peers.ts && rm bun.lock && bun install
         env:
           REDISMS_DISABLE_POSTINSTALL: '1'
-          GITHUB_TOKEN: ${{ github.token }}
+          NPM_REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}
       - name: Build packages
         run: bun run build
       - name: Type checking

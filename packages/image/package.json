@@ -47,7 +47,7 @@
 		"directory": "packages/image"
 	},
 	"publishConfig": {
-		"registry": "https://npm.pkg.github.com",
+		"registry": "https://npm.softistx.com",
 		"access": "restricted"
 	},
 	"engines": {

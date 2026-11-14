@@ -53,9 +53,9 @@ The peers each package adds, with their versions, are in
 needs `typescript` 6 or 7. The bridges peer the packages they join, so install
 both sides.
 
-The packages are private on GitHub Packages: the app's `bunfig.toml` points
-the `@softistx` scope at `https://npm.pkg.github.com/` with a `read:packages`
-token (`$GITHUB_TOKEN`). Each README's Install section has the snippet.
+The packages are private on `npm.softistx.com`: the app's `bunfig.toml` points
+the `@softistx` scope at `https://npm.softistx.com/` with the read token
+(`$NPM_REGISTRY_TOKEN`). Each README's Install section has the snippet.
 
 ## 2. The wiring path
 

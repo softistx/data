@@ -71,12 +71,12 @@ describe('manifestShapeProblems', () => {
 });
 
 describe('accessProblems', () => {
-	test('accepts a package restricted on GitHub Packages', () => {
+	test('accepts a package restricted on npm.softistx.com', () => {
 		expect(
 			accessProblems({
 				name: '@softistx/mongo',
 				publishConfig: {
-					registry: 'https://npm.pkg.github.com',
+					registry: 'https://npm.softistx.com',
 					access: 'restricted',
 				},
 			}),

@@ -17,8 +17,10 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# `packages: write` lets the job's GITHUB_TOKEN publish to GitHub Packages, where
-# the @softistx scope lives; no npm token or environment is involved.
+# Every version is published to npm.softistx.com (the primary, with the org
+# secret NPM_REGISTRY_PUBLISH_TOKEN) and, until 2026-12-14, to GitHub Packages
+# as well: `packages: write` lets the job's GITHUB_TOKEN do that; no npm
+# environment is involved.
 permissions:
   contents: write
   pull-requests: write
@@ -44,8 +46,8 @@ jobs:
         uses: ./.github/actions/setup
       - name: Build packages
         run: bun run build
-      # No npmrc: `bun publish` authenticates with `Bearer $GITHUB_TOKEN` from
-      # the `[install.scopes]` entry of `bunfig.toml`.
+      # No npmrc: `scripts/publish.ts` gives each `bun publish` a throwaway
+      # bunfig that reads the registry's token from the environment.
       - name: Version or publish
         uses: changesets/action@v2
         with:
@@ -56,6 +58,9 @@ jobs:
           # v2 ignores GITHUB_TOKEN in env for its own GitHub API calls.
           github-token: ${{ secrets.GITHUB_TOKEN }}
         env:
-          # changelog-github reads GITHUB_TOKEN while versioning, and `bun publish`
-          # reads it through bunfig.toml to publish to GitHub Packages.
+          # changelog-github reads GITHUB_TOKEN while versioning, and
+          # `scripts/publish.ts` publishes with it to GitHub Packages and with
+          # NPM_REGISTRY_PUBLISH_TOKEN to npm.softistx.com.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}
+          NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}
