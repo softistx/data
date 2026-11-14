@@ -20,7 +20,8 @@
 		"bench:queue": "bun run scripts/bench-queue.ts",
 		"verify:artifacts": "bun run scripts/verify-artifacts.ts",
 		"changeset:status": "changeset status --since=origin/develop",
-		"nxgt:outdated": "bun run scripts/check-nxgt-versions.ts"
+		"nxgt:outdated": "bun run scripts/check-nxgt-versions.ts",
+		"plugins:index": "bun run scripts/plugin-index.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.9",

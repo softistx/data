@@ -1,0 +1,8 @@
+{
+	"name": "nxgt-data",
+	"displayName": "nxgt data",
+	"description": "For applications that use the @softistx data packages (mongo, drizzle, redis, s3, meilisearch, backup, image and their bridges): a skill that picks the package by need, installs the right peers and points at the README and docs each package ships. An agent upgrades an app between two versions from the CHANGELOG.",
+	"author": {
+		"name": "softistx"
+	}
+}
