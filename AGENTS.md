@@ -1139,6 +1139,24 @@ the file.
   rename to `openMongo` ended that exception, so a second async `create*`
   has no precedent left.)
 
+### The plugin for apps: changed in the same pull request
+
+`plugins/` is not a package folder and the repository is not a marketplace:
+`plugins/nxgt-data/` is the app-facing plugin, listed by the softistx/plugins
+catalogue through a `git-subdir` source. It holds the skill `use-nxgt-data`
+(which package for which need, the peers, the contracts, the traps), its
+generated `references/packages.md`, and the agent `nxgt-data-upgrade-assistant`
+(upgrades an app from the CHANGELOG). It has no `version`: it follows the
+commits. It points at the README and `docs/` each package ships and copies
+nothing.
+
+**A PR that changes a package's public surface (an API, an export, a peer, an
+error or a trap) updates its docs and this plugin in the same PR.** A change to
+a package manifest or to a page of its `docs/` is followed by
+`bun run plugins:index`; `scripts/plugin-manifests.spec.ts` (run by
+`bun test ./scripts/`) fails when `references/packages.md` is stale. A new
+package or subpath is a row of the skill's table and a line of its Traps list.
+
 ## Known state
 
 `bun run test` is **2685 pass, 0 fail**, measured by a full run on
