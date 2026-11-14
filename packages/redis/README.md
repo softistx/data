@@ -2,7 +2,7 @@
 
 Redis on **Bun's own client** — no third-party driver. One connection shared
 per URI, caches and channels described once and typed from their schema, and a
-lock that is safe to release — and rate limits and idempotent operations, wired the same way, each one atomic script timed by the Redis server's clock. A queue keeps jobs until a worker has finished them: delays, priorities, retries with backoff, at-least-once.
+lock that is safe to release — and rate limits and idempotent operations, wired the same way, each one atomic script timed by the Redis server's clock. Append-only streams (a capped log you can replay and follow live) sit beside them. A queue keeps jobs until a worker has finished them: delays, priorities, retries with backoff, at-least-once.
 
 ```ts
 import { defineRedis, openRedis } from '@softistx/redis';
@@ -210,6 +210,39 @@ await users.merge({ day: 'week-1' }, { day: '2026-01-01' }, { day: '2026-01-02' 
 The [unique counts guide](docs/guide/unique-counts.md) has the options and the
 traps.
 
+**Streams** — an append-only log per room, job or document, on a Redis Stream:
+`append` under a `MAXLEN` cap, `range` between ids, a blocking `read`, and
+`follow` to replay then tail live without gap or duplicate. Entries are checked
+against a schema on write and on read. Bound by hand, like quotas:
+
+```ts
+import { z } from 'zod';
+import { bindStream, defineStream } from '@softistx/redis';
+
+export const roomLog = defineStream({
+	name: 'rooms.log',      // put the prefix here: no instance prefix is added
+	schema: z.object({ user: z.string(), text: z.string() }),
+	key: (p: { room: string }) => p.room,
+	maxLen: 10_000,         // every append trims to the newest 10 000
+	ttl: '7d',              // optional; renewed by every append
+});
+
+const log = bindStream(client, roomLog);   // `client`: a Bun RedisClient
+
+const id = await log.append({ room: 'a' }, { user: 'u1', text: 'hi' });   // XADD
+await log.range({ room: 'a' }, { count: 20, reverse: true });             // XREVRANGE
+await log.read({ room: 'a' }, { after: id, block: '5s' });                // XREAD BLOCK; [] on timeout
+const signal = AbortSignal.timeout(60_000);   // or an AbortController's signal
+for await (const entry of log.follow({ room: 'a' }, { after: '0', signal })) {
+	console.log(entry.id, entry.data.text);   // replay from the start, then live
+}
+await log.trim({ room: 'a' }, { maxLen: 100 });                           // XTRIM
+await log.expire({ room: 'a' }, '1h');                                    // PEXPIRE
+```
+
+The [streams guide](docs/guide/streams.md) has the bounds, the blocking
+connections and the traps.
+
 **An idempotent operation** — run once per key, and replay the result to every
 repeat:
 
@@ -299,6 +332,8 @@ still store it — see Traps.
 | `bindQuota(client, definition)` | binds it to a `RedisClient`, with no instance prefix: `definition`, `keyFor`, `reserve(params, cost = 1, { timeoutMs? })` (atomic; a refusal counts nothing), `enforce` (throws `QUOTA_EXCEEDED`), `peek` (`cost` may be `0`), `release(params, { cost?, period?, timeoutMs? })` (refunds into the window `period` names; never below 0) and `reset`. Results carry `allowed`, `cap`, `used`, `remaining`, `resetAfter` (a delay in milliseconds) and `period` |
 | `defineUniqueCounter({ name, key, ttl? })` | describes a HyperLogLog counter: keys are `<name>:<key(params)>`, `ttl` optional. Talks to nothing. Frozen |
 | `bindUniqueCounter(client, definition)` | binds it to a `RedisClient`, with no instance prefix: `definition`, `keyFor`, `add(params, ...items)` (PFADD; `true` when the estimate changed), `count(...params)` (PFCOUNT, the union over several), `merge(destination, ...sources)` (PFMERGE; gives the new estimate) and `delete(params)` |
+| `defineStream({ name, schema, key, maxLen?, approximate?, ttl? })` | describes a Redis Stream log: keys are `<name>:<key(params)>`, entries checked against `schema`, `maxLen` applied on every append. Talks to nothing. Frozen |
+| `bindStream(client, definition)` | binds it to a `RedisClient`, with no instance prefix: `definition`, `keyFor`, `append(params, entry)` (XADD under `maxLen`, resolves with the id; `RedisError` `INVALID` for a refused entry), `range(params, { from, to, count, reverse })`, `read(params, { after, count, block })` (XREAD; `[]` on a `block` timeout), `follow(params, { after, count, signal })` (async iterator), `trim(params, { maxLen \| minId })`, `expire(params, ttl)`, `length(params)`, `delete(params)` |
 | `defineIdempotency({ name, key, ttl, lease?, schema })` | describes an idempotent operation; talks to nothing. Frozen. `ttl` in **seconds**, `lease` in **milliseconds** (default `10_000`) |
 | `bindIdempotency(client, definition)` | binds it to a `RedisClient`: `definition` (read-only: `ttl`, `lease`), `keyFor`, `run(params, work, { fingerprint?, wait?, timeoutMs? })` resolving to `{ value, replayed }`, and `forget(params)` |
 
