@@ -723,6 +723,27 @@ site and a renamed parameter is a compile error. A stored key is
 | `ValueOf<D>` | what a definition's schema gives back — what a read returns |
 | `InputOf<D>` | what a definition's schema accepts — what `set` and a loader take |
 
+### Raw string cache
+
+A cache of plain strings, for a generic key/value store: no schema, no JSON,
+a lifetime per entry in **milliseconds**, or none.
+
+```ts
+import { bindRawCache, defineRawCache } from '@softistx/redis';
+
+const pages = bindRawCache(redis.client, defineRawCache({ name: 'page' }));
+
+await pages.set('home', '<html>…</html>', { ttlMs: 1_500 }); // PX
+await pages.set('config', 'v1');                              // never expires
+await pages.get('home');                                      // string | undefined
+await pages.delete('home');                                   // true when something was there
+```
+
+Keys are `<name>:<key>`. A `ttlMs` that is not a whole number above zero throws
+a `RedisError` with `code: 'INVALID'`; leave it out for no expiry (a plain
+`set` also clears an earlier expiry). Values are stored untouched, so a plain
+string another writer left under the key reads as itself.
+
 ### Locks
 
 ```ts

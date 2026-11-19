@@ -2,6 +2,11 @@ export type { BoundCache } from './cache/bind-cache';
 export { bindCache } from './cache/bind-cache';
 export { defineCache } from './cache/define-cache';
 export type {
+	BoundRawCache,
+	RawCacheDefinition,
+} from './cache/raw-cache';
+export { bindRawCache, defineRawCache } from './cache/raw-cache';
+export type {
 	CacheDefinition,
 	InputOf,
 	ParamsOf,
