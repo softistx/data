@@ -3,7 +3,7 @@
  * Checked by `tsc --noEmit`, never run.
  */
 import { RedisClient } from 'bun';
-import { createRawSubscriber, publishRaw } from '../../src';
+import { createRawSubscriber, publishRaw, subscribe } from '../../src';
 import { userCreated } from '../fixtures';
 
 const client = new RedisClient('redis://127.0.0.1:1');
@@ -26,3 +26,14 @@ const maybe: ((error: unknown) => void) | undefined = undefined as
 	| ((error: unknown) => void)
 	| undefined;
 createRawSubscriber(client, { onError: maybe });
+
+// subscribe takes a connection-error sink and a signal
+subscribe(client, userCreated, () => undefined, {
+	onConnectionError: (error: unknown) => void error,
+	signal: new AbortController().signal,
+});
+const numberSink = (a: number) => void a;
+subscribe(client, userCreated, () => undefined, {
+	// @ts-expect-error the sink gets the error alone
+	onConnectionError: numberSink,
+});

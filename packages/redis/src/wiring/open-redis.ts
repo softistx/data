@@ -118,6 +118,7 @@ export async function openRedis<C>(config: RedisConfig<C>): Promise<Redis<C>> {
 		presence: new Map(),
 		life: openLife(),
 		subscriptions: new Set(),
+		abort: new AbortController(),
 	};
 	return wire<C>(ctx);
 }

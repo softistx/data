@@ -678,14 +678,17 @@ const subscriber = createRawSubscriber(redis.client, { onError: log });
 
 ### Messages stop after a Redis restart
 
-**When:** a `subscribe()` on its own duplicate, or a hand-made subscriber
-connection, is listening when Redis restarts or the network drops.
+**When:** a hand-made subscriber connection, or a `subscribe()` /
+`redis.channels.<key>.subscribe` from before 0.23.0, is listening when Redis
+restarts or the network drops.
 **Why:** Bun reconnects but does not restore SUBSCRIBEs, so nothing arrives
-again and nothing is reported. `createRawSubscriber` subscribes again on
-every reconnect, and opens a new connection by itself when Bun gives up or
-Redis was down at the first subscribe. Messages published while it was down
-are lost (at most once).
-**Fix:** use `createRawSubscriber` for channels that must survive a drop.
+again and nothing is reported. `subscribe`, `channels.<key>.subscribe` and
+`createRawSubscriber` now share a subscriber that subscribes again on every
+reconnect, and opens a new connection by itself when Bun gives up or Redis was
+down at the first subscribe. Messages published while it was down are lost (at
+most once).
+**Fix:** update `@softistx/redis`; with your own subscriber connection, use
+`createRawSubscriber`.
 
 ### ``The lock "jobs:nightly" is held by somebody else, and this call did not wait for it — pass `wait` ``
 
@@ -792,15 +795,16 @@ const subscription = await subscribe(client, orders, handler, {
 });
 ```
 
-Without `onError` it is written to `console.error`. An `onError` that throws
-is caught and reported the same way.
+Without `onError` it is written to `console.error`. The shared subscriber connection's own errors go to `onConnectionError`. An `onError` that throws
+is caught and reported to `console.error`.
 
 ### A published message never arrives
 
 **When:** `publish` resolves with `0`, or with a number smaller than the
 subscriber count you expected. There is no error.
 **Why:** Redis pub/sub is fire-and-forget. The number is how many subscribers
-Redis handed the message to, not a delivery guarantee: a subscriber that is
+Redis handed the message to, not a delivery guarantee (two subscriptions to one channel on one client
+share one connection, so they count once): a subscriber that is
 not connected at that instant never sees it, and nothing is replayed.
 **Fix:**
 
@@ -2412,8 +2416,8 @@ const job = await redis.queues.mails.get('receipt:42');
 
 **When:** after the work is done — a script that hangs instead of exiting, or
 a long-running process whose `CLIENT LIST` on the server keeps growing.
-**Why:** every `subscribe` holds a **connection duplicated from the client**,
-and one nobody closes is a socket nobody gives back. `openRedis` records each
+**Why:** the subscriptions of a client share **one connection duplicated from
+it**, and one nobody closes keeps that socket open. `openRedis` records each
 subscription it starts, so `redis.close()` closes the ones nobody did, then the
 clients it opened — in that order, because unsubscribing on a closed client
 is an error nobody asked for. A subscription started on an object that is never
