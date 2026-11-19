@@ -1,4 +1,3 @@
-import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { $ } from 'bun';
 import { NPMJS, type Pkg, type Registry } from './targets';
@@ -51,40 +50,30 @@ export function publishFlags(registry: Registry, dryRun: boolean): string[] {
 }
 
 /**
- * `bun publish` for one package on one registry, with `publishConfig.registry`
- * pointed at it while the call runs (`--registry` alone is ignored when the
- * manifest has one). The manifest is restored whatever happens.
+ * `bun publish <tarball>` on one registry: the tarball packed once for every
+ * registry, never a pack of its own. `--registry` decides the destination
+ * (measured on Bun 1.4.4: it wins over the `publishConfig.registry` of the
+ * manifest in the working directory and of the tarball), so no manifest is
+ * edited. The call runs in the package directory, which `bun publish` needs
+ * to find its project and the bunfig's scope.
  */
 export async function publishTo(
 	pkg: Pkg,
 	registry: Registry,
 	dir: string,
+	tarball: string,
 	dryRun = process.env.PUBLISH_DRY_RUN === '1',
 ): Promise<{ ok: boolean; output: string }> {
 	const config = join(dir, `${registry.tokenEnv}.bunfig.toml`);
 	await Bun.write(config, publishBunfig(registry));
-	const manifestPath = join(pkg.dir, 'package.json');
-	const original = await readFile(manifestPath, 'utf8');
-	const manifest = JSON.parse(original) as {
-		publishConfig?: Record<string, unknown>;
+	const flags = publishFlags(registry, dryRun);
+	const result =
+		await $`bun publish ${tarball} --config=${config} --registry=${registry.url} ${flags}`
+			.cwd(pkg.dir)
+			.quiet()
+			.nothrow();
+	return {
+		ok: result.exitCode === 0,
+		output: `${result.stdout.toString()}${result.stderr.toString()}`,
 	};
-	manifest.publishConfig = {
-		...manifest.publishConfig,
-		registry: registry.url,
-	};
-	try {
-		await writeFile(manifestPath, `${JSON.stringify(manifest, null, '\t')}\n`);
-		const flags = publishFlags(registry, dryRun);
-		const result =
-			await $`bun publish --config=${config} --registry=${registry.url} ${flags}`
-				.cwd(pkg.dir)
-				.quiet()
-				.nothrow();
-		return {
-			ok: result.exitCode === 0,
-			output: `${result.stdout.toString()}${result.stderr.toString()}`,
-		};
-	} finally {
-		await writeFile(manifestPath, original);
-	}
 }

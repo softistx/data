@@ -870,7 +870,17 @@ mirror, the others to npm.softistx.com and GitHub Packages).
   version to npm.softistx.com first (the primary, `publishConfig.registry`,
   `NPM_REGISTRY_PUBLISH_TOKEN`) and then to GitHub Packages (`GITHUB_TOKEN`,
   `publish.yml`'s `permissions: packages: write`), each `bun publish` with a
-  throwaway bunfig that reads its token from the environment. `isPublished`
+  throwaway bunfig that reads its token from the environment. **One tarball
+  per package** (#444): `scripts/publish.ts` runs `bun pm pack` once into a temp
+  directory and `bun publish <tarball> --registry=<url>` sends that same file to
+  every registry (measured on Bun 1.4.4: `--registry` wins over the manifest's
+  `publishConfig.registry`, so no manifest is rewritten), then deletes it. Two
+  packs of one version differ in mtimes and file order, hence in sha512, and a
+  lockfile resolved on one registry failed on the other. After each publish the
+  script compares the tarball's sha512 with the registry's `dist.integrity`: a
+  difference (a version published earlier from another pack) is a warning,
+  never a failure. A package whose registries all have the version is not
+  packed. `isPublished`
   reads the package document of each registry and skips the version there
   only: a 404 means not published, a 401 or 403 throws. No npm environment; `release.yml` holds no publish token.
   `publish.yml` uses the org secret `NPM_TOKEN` for npmjs and `NPM_REGISTRY_PUBLISH_TOKEN` for npm.softistx.com (primary and mirror). An install step that reads a @softistx package from the

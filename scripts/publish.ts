@@ -32,10 +32,19 @@
  * step skipped when the version is already there; `--target=softistx` only the others,
  * to the two registries above.
  *
+ * One tarball (issue #444): each package is packed once with `bun pm pack`
+ * into a temp directory (deleted afterwards) and `bun publish <tarball>` sends
+ * that same file to every registry, so `name@version` has the same sha512
+ * everywhere. A pack per registry had different mtimes and file order, hence
+ * a different integrity on each, and a lockfile resolved on one registry
+ * failed on the other. After each publish the tarball's sha512 is compared
+ * with the registry's `dist.integrity`; a difference is a warning, never a
+ * failure (a version published earlier from another pack differs for good).
+ *
  * Credentials never touch disk: each publish gets a throwaway bunfig that
  * names the registry and reads its token from the environment
  * (`token = "$VAR"`). Nothing is written to `~/.npmrc`. `PUBLISH_DRY_RUN=1` adds
- * `--dry-run` to every `bun publish`.
+ * `--dry-run` to every `bun publish` (the pack still happens).
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
