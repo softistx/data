@@ -7,6 +7,7 @@ import {
 	publishVerdict,
 	type Registry,
 	registriesFor,
+	type Target,
 } from './targets';
 
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
@@ -59,10 +60,12 @@ async function publishStep(
 			return 'skip';
 		}
 	} catch (err) {
-		if (!isMirror) throw err;
-		console.error(
-			`  MIRROR FAILED ${id}: ${err instanceof Error ? err.message : err}`,
-		);
+		const reason = err instanceof Error ? err.message : err;
+		if (!isMirror) {
+			console.error(`  FAILED    ${id}: ${reason}`);
+			return 'failed';
+		}
+		console.error(`  MIRROR FAILED ${id}: ${reason}`);
 		return 'mirror-failed';
 	}
 	const { ok, output } = await deps.publishTo(pkg, registry, configDir);
@@ -89,7 +92,7 @@ async function publishStep(
 /** Publishes one package to each registry its target names; tags it when something went out. */
 export async function publishPackage(
 	pkg: Pkg,
-	target: 'softistx' | 'npmjs',
+	target: Target,
 	configDir: string,
 	changesetsOutput = process.env.CHANGESETS_OUTPUT,
 	deps: Deps = REAL_DEPS,
@@ -106,9 +109,9 @@ export async function publishPackage(
 	}
 	if (!pkgPublished) return mirrorFailed ? 'mirror-failed' : 'up-to-date';
 
-	// `changesets/action` pushes this tag straight after, so create it here the
-	// way `changeset publish` would. `--force` because a re-run after a partial
-	// failure must not stop on a tag it already made.
+	// Kept for a manual run (the changesets/action machinery no workflow uses
+	// any more): the tag `changeset publish` would make. `--force` because a
+	// re-run after a partial failure must not stop on a tag it already made.
 	const tag = `${pkg.name}@${pkg.version}`;
 	const tagError = await deps.tag(tag);
 	if (tagError !== null) {
@@ -116,8 +119,8 @@ export async function publishPackage(
 		console.error(`            ${tagError}`);
 	}
 
-	// v1 parsed this stdout line; keep it so a leftover runner still creates
-	// GitHub releases. v2 reads `$CHANGESETS_OUTPUT` instead.
+	// The line changesets/action@v1 parsed; `$CHANGESETS_OUTPUT` is its v2
+	// form. Manual runs only.
 	console.log(`New tag: ${tag}`);
 	if (changesetsOutput) {
 		await appendChangesetsOutput(changesetsOutput, pkg.name, tag);

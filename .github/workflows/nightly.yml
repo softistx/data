@@ -6,7 +6,7 @@ name: Nightly
 # not hold. Every night on `develop`, and on demand. A red run here is read,
 # not required.
 #
-# `verify:artifacts` also runs before every publish (release.yml, through
+# `verify:artifacts` also runs before every publish (publish.yml, through
 # `changeset:publish`).
 
 on:

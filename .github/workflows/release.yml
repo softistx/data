@@ -2,12 +2,12 @@ name: Release
 
 # Every consumer of these packages installs a published version, so a merge to
 # develop that changes a package is only half a change until it is on the
-# registry. This workflow is the other half: it turns the changesets sitting in
-# .changeset/ into version bumps, then publishes.
+# registry. This workflow is the first half: it turns the changesets sitting in
+# .changeset/ into version bumps and opens the Version PR. It publishes nothing:
+# publish.yml does, from a tag.
 #
-# It opens a "Version Packages" pull request rather than publishing straight
-# from develop; merging that PR is what releases. That keeps the version bump
-# and the changelog reviewable, and keeps an accidental merge from publishing.
+# The "Version Packages" pull request keeps the version bump and the changelog
+# reviewable; merging it publishes nothing, a tag does.
 
 on:
   push:
@@ -17,26 +17,18 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
-# Every version is published to npm.softistx.com (the primary, with the org
-# secret NPM_REGISTRY_PUBLISH_TOKEN) and, until 2026-12-14, to GitHub Packages
-# as well: `packages: write` lets the job's GITHUB_TOKEN do that; no npm
-# environment is involved. Every package except @softistx/redis, which
-# publish.yml publishes (npmjs, from a tag).
 permissions:
   contents: write
   pull-requests: write
-  packages: write
 
 jobs:
   release:
     name: Release
     # The runner comes from the org variable CI_RUNNER_LIBS.
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
-    # Measured on the 60 runs up to 2026-09-27: 3 to 7 minutes, most of it
-    # `bun install` before the setup action skipped redis-memory-server's
-    # postinstall. Generous on purpose: a publish killed half-way is worse
-    # than one waited on, and the concurrency group above never cancels one
-    # under way — this only stops a run that has hung.
+    # The job installs and opens the Version PR, nothing else (it publishes
+    # nothing and no longer builds): a few minutes, most of it `bun install`.
+    # The limit only stops a run that has hung.
     timeout-minutes: 20
     steps:
       - name: Checkout code
@@ -47,23 +39,15 @@ jobs:
         uses: ./.github/actions/setup
         with:
           registry-token: ${{ secrets.NPM_REGISTRY_TOKEN }}
-      - name: Build packages
-        run: bun run build
-      # No npmrc: `scripts/publish.ts` gives each `bun publish` a throwaway
-      # bunfig that reads the registry's token from the environment.
-      - name: Version or publish
+      - name: Open the Version PR
         uses: changesets/action@v2
         with:
           version-script: bun run changeset:version
-          publish-script: bun run changeset:publish
           pr-title: 'chore: Version packages'
           commit-message: 'chore: Version packages'
           # v2 ignores GITHUB_TOKEN in env for its own GitHub API calls.
           github-token: ${{ secrets.GITHUB_TOKEN }}
         env:
-          # changelog-github reads GITHUB_TOKEN while versioning, and
-          # `scripts/publish.ts` publishes with it to GitHub Packages and with
-          # NPM_REGISTRY_PUBLISH_TOKEN to npm.softistx.com.
+          # changelog-github reads GITHUB_TOKEN while versioning.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}
-          NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}

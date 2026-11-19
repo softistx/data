@@ -1,15 +1,17 @@
 name: Publish
 
-# Publishes the packages that are public on npmjs (publishConfig.registry =
-# https://registry.npmjs.org: @softistx/redis) to npmjs and then mirrors each
-# to npm.softistx.com (consumers route @softistx there). The other packages go to
-# npm.softistx.com from release.yml. Versions are made by the Version PR; the
-# release owner then tags from an up-to-date `develop`
+# The one workflow that publishes (owner, 2026-11-19), for every package. A
+# package whose publishConfig.registry is https://registry.npmjs.org
+# (@softistx/redis, @softistx/mongo, @softistx/mongo-meilisearch) goes to npmjs
+# and is then mirrored to npm.softistx.com (consumers route @softistx there);
+# every other package goes to npm.softistx.com and, until 2026-12-14, to GitHub
+# Packages. release.yml only opens the Version PR. Versions are made by that PR;
+# the release owner then tags from an up-to-date `develop`
 # (`bunx changeset tag && git push --follow-tags`): a tag `v*` or
-# `<pkg>@<x.y.z>` publishes every npmjs package whose version is not on npm
+# `<pkg>@<x.y.z>` publishes every package whose version is not on its registry
 # yet. CI never tags. Several tags of one commit share the sha concurrency
-# group. scripts/publish.ts --target=npmjs skips versions already on npm (E409
-# "previously staged" counts as published).
+# group. scripts/publish.ts skips a version already on a registry, so a rerun
+# does nothing (E409 "previously staged" counts as published).
 on:
   push:
     tags: ["v*", "**@*"]
@@ -23,12 +25,18 @@ concurrency:
 
 permissions:
   contents: read
+  # GitHub Packages (dual publish until 2026-12-14) takes the job's GITHUB_TOKEN.
+  packages: write
 
 jobs:
   publish:
     name: Publish
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
-    timeout-minutes: 20
+    # The last real release took 1 h 52 min, and the first tag after the CI
+    # freeze carries a backlog of unpublished versions: generous on purpose, a
+    # publish killed half-way is worse than one waited on (a rerun finishes it,
+    # but the limit only has to stop a run that has hung).
+    timeout-minutes: 120
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -47,7 +55,8 @@ jobs:
       # Builds, checks the artifacts, then publishes (bun publish, token from
       # the environment through a throwaway bunfig, nothing on disk).
       - name: Publish
-        run: bun run changeset:publish:npm
+        run: bun run changeset:publish
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}

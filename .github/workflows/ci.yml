@@ -138,7 +138,7 @@ jobs:
       # imported — it happened three times in nxgt-core. This packs them,
       # installs them as a consumer does and imports every declared subpath;
       # skipped when the change selects no package. Also in nightly.yml and
-      # release.yml (`changeset:publish`).
+      # publish.yml (`changeset:publish`).
       - name: Verify the built artifacts load
         if: steps.affected.outputs.packages != '0'
         run: bun run verify:artifacts

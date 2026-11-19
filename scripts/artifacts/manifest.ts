@@ -80,7 +80,26 @@ export async function manifestProblems(
 }
 
 /** The packages the owner made public on npmjs (2026-11-18); every other one is private. */
-export const PUBLIC_PACKAGES: readonly string[] = ['@softistx/redis'];
+export const PUBLIC_PACKAGES: readonly string[] = [
+	'@softistx/redis',
+	'@softistx/mongo',
+	'@softistx/mongo-meilisearch',
+	'@softistx/meilisearch',
+];
+
+/** The `@softistx/*` dependencies and peers of a manifest that are not public. */
+function privateSiblings(manifest: Record<string, unknown>): string[] {
+	const found = new Set<string>();
+	for (const field of ['dependencies', 'peerDependencies']) {
+		const deps = (manifest[field] ?? {}) as Record<string, unknown>;
+		for (const dep of Object.keys(deps)) {
+			if (dep.startsWith('@softistx/') && !PUBLIC_PACKAGES.includes(dep)) {
+				found.add(dep);
+			}
+		}
+	}
+	return [...found];
+}
 
 /**
  * A package whose `publishConfig` does not send it where it belongs: restricted
@@ -92,13 +111,25 @@ export function accessProblems(manifest: Record<string, unknown>): string[] {
 	const name = manifest.name as string;
 	const config = manifest.publishConfig as Record<string, unknown> | undefined;
 	if (PUBLIC_PACKAGES.includes(name)) {
-		return config?.registry === 'https://registry.npmjs.org' &&
-			config.access === 'public'
-			? []
-			: [
-					`${name}: publishConfig must be { registry: "https://registry.npmjs.org", access: "public" }; ` +
-						'this package is public on npmjs',
-				];
+		const problems: string[] = [];
+		if (
+			config?.registry !== 'https://registry.npmjs.org' ||
+			config.access !== 'public'
+		) {
+			problems.push(
+				`${name}: publishConfig must be { registry: "https://registry.npmjs.org", access: "public" }; ` +
+					'this package is public on npmjs',
+			);
+		}
+		// A public package must install without a token: none of its
+		// @softistx dependencies or peers may stay private.
+		for (const dep of privateSiblings(manifest)) {
+			problems.push(
+				`${name}: ${dep} is a dependency or peer but is not in PUBLIC_PACKAGES; ` +
+					'a public package cannot require a private one',
+			);
+		}
+		return problems;
 	}
 	return config?.registry === 'https://npm.softistx.com' &&
 		config.access === 'restricted'

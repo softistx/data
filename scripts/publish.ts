@@ -14,12 +14,11 @@
  * pure bookkeeping and touches no registry. Only the publish step is ours.
  *
  * Output format: every published package prints `New tag: <name>@<version>`
- * (what `changesets/action@v1` parsed) and, when `$CHANGESETS_OUTPUT` is set,
- * appends one NDJSON `git-tag` event for `@v2`. Do not drop either without
- * checking the action version in `.github/workflows/release.yml`. The action
- * then pushes that tag, so it has to *exist*. `changeset publish` creates it;
- * announcing one without creating it fails the release after every package is
- * already on the registry, which is the worst place to fail.
+ * and creates that git tag locally. This is the machinery of
+ * `changesets/action`, which no workflow uses any more (release.yml only opens
+ * the Version PR and publish.yml runs from a tag that already exists): it is
+ * kept for a manual run, where `$CHANGESETS_OUTPUT` still receives one NDJSON
+ * `git-tag` event per package.
  *
  * Dual publish (owner, 2026-11-14, until 2026-12-14): every version goes to the
  * self-hosted registry https://npm.softistx.com first (the primary, token
@@ -27,10 +26,10 @@
  * `$GITHUB_TOKEN`). A version already on a registry is skipped there only, so
  * a re-run after a half-done publish completes the missing side.
  *
- * `--target=npmjs` (publish.yml) publishes only the packages whose
+ * With no `--target` (publish.yml) both kinds go out in one run. `--target=npmjs` publishes only the packages whose
  * `publishConfig.registry` is npmjs, to npmjs (`$NPM_TOKEN`) and then, as the
  * same package, to the mirror npm.softistx.com (`$NPM_REGISTRY_PUBLISH_TOKEN`), each
- * step skipped when the version is already there; without it only the others,
+ * step skipped when the version is already there; `--target=softistx` only the others,
  * to the two registries above.
  *
  * Credentials never touch disk: each publish gets a throwaway bunfig that
@@ -42,7 +41,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { publishPackage } from './publish/package';
+import { type Counts, publishAll } from './publish/run';
 import { type Pkg, parseTarget, registriesFor } from './publish/targets';
 
 export {
@@ -121,25 +120,18 @@ async function main(): Promise<void> {
 	const packages = inDependencyOrder(await readPackages()).filter(
 		(p) => registriesFor(p, target).length > 0,
 	);
-	let published = 0;
-	let failed = 0;
-	let mirrorFailed = 0;
 	const configDir = await mkdtemp(join(tmpdir(), 'publish-bunfig-'));
-
+	let counts: Counts;
 	try {
-		for (const pkg of packages) {
-			const outcome = await publishPackage(pkg, target, configDir);
-			if (outcome === 'failed') failed++;
-			else if (outcome === 'mirror-failed') mirrorFailed++;
-			else if (outcome === 'published') published++;
-		}
+		counts = await publishAll(packages, target, configDir);
 	} finally {
 		await rm(configDir, { recursive: true, force: true });
 	}
+	const { published, failed, mirrorFailed, upToDate } = counts;
 
 	console.log(
 		`\n${published} published, ${failed} failed, ` +
-			`${mirrorFailed} mirror failed, ${packages.length - published - failed - mirrorFailed} already up to date.`,
+			`${mirrorFailed} mirror failed, ${upToDate} already up to date.`,
 	);
 
 	if (mirrorFailed > 0 && failed === 0) {
@@ -152,7 +144,7 @@ async function main(): Promise<void> {
 	if (failed > 0) {
 		console.error(
 			'\nA publish failed. A 401 or 403 means NPM_REGISTRY_PUBLISH_TOKEN\n' +
-				'(npm.softistx.com), NPM_TOKEN (npmjs, `--target=npmjs`),\n' +
+				'(npm.softistx.com), NPM_TOKEN (npmjs),\n' +
 				'NPM_REGISTRY_PUBLISH_TOKEN (its npm.softistx.com mirror)\n' +
 				'or GITHUB_TOKEN (`packages: write`, GitHub\n' +
 				'Packages) lacks access. See AGENTS.md.',

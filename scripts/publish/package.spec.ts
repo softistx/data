@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { type Deps, publishPackage } from './package';
-import { MIRROR, NPMJS, type Pkg } from './targets';
+import { MIRROR, NPMJS, type Pkg, REGISTRIES } from './targets';
 
 const published = new Set<string>();
 const attempts: string[] = [];
@@ -88,5 +88,40 @@ describe('publishPackage, npmjs target', () => {
 		);
 		expect(attempts).toEqual([NPMJS.label]);
 		expect(tags).toEqual([]);
+	});
+});
+
+describe('publishPackage, a primary read error', () => {
+	test('a failed isPublished read on the primary is a failure of that package, not a throw', async () => {
+		throwOn = NPMJS.label;
+		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
+			'failed',
+		);
+		expect(attempts).toEqual([]);
+	});
+});
+
+describe('publishPackage, all target', () => {
+	const privatePkg: Pkg = {
+		name: '@softistx/drizzle',
+		version: '1.0.0',
+		dir: '/nonexistent',
+		deps: new Set(),
+		registry: 'https://npm.softistx.com',
+	};
+
+	test('an npmjs package goes to npmjs then its mirror', async () => {
+		expect(await publishPackage(pkg, 'all', '/tmp', undefined, deps)).toBe(
+			'published',
+		);
+		expect(attempts).toEqual([NPMJS.label, MIRROR.label]);
+	});
+
+	test('a private package goes to the two private registries and never to npmjs', async () => {
+		expect(
+			await publishPackage(privatePkg, 'all', '/tmp', undefined, deps),
+		).toBe('published');
+		expect(attempts).toEqual(REGISTRIES.map((r) => r.label));
+		expect(attempts).not.toContain(NPMJS.label);
 	});
 });

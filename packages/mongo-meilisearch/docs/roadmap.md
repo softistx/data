@@ -42,6 +42,8 @@ _Nothing queued._
 
 ## Shipped
 
+- **Public on npmjs** — `bun add @softistx/mongo-meilisearch` with no registry setting
+  and no token.
 - **Several collections from one config** — `createSearchSyncs(mongo, config)`
   over what `@softistx/mongo`'s `openMongo` returns: one entry per collection,
   under the key the Mongo wires it as, and one `syncIndexes`, `reindexAll`,
