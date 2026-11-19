@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { loginLimit, useRedis } from '../../test/fixtures';
+import { loginLimit, useClients, useRedis } from '../../test/fixtures';
 import { rejection } from '../../test/rejection';
 import { GuardError } from '../errors/guard-error';
 import { bindRateLimit } from './bind-rate-limit';
 import { consumeRateLimit } from './consume-rate-limit';
 
 const servers = useRedis();
+const clients = useClients(servers);
 const policy = { key: 'call:ada', limit: 3, per: 60_000 };
 
 describe('consumeRateLimit', () => {
@@ -122,5 +123,38 @@ describe('consumeRateLimit', () => {
 			consumeRateLimit(servers.redis.client, { ...policy, timeoutMs: 0 }),
 		);
 		expect(error).toBeInstanceOf(TypeError);
+	});
+
+	test('names the default label or the given one in errors, never the key', async () => {
+		const client = servers.redis.client;
+		const bad = { ...policy, cost: 9 };
+		const byDefault = await rejection(consumeRateLimit(client, bad));
+		expect((byDefault as GuardError).message).toBe(
+			'consumeRateLimit on "per-call limit": a cost must be a whole number from 1 to the burst of 3',
+		);
+		expect((byDefault as GuardError).definition).toBe('per-call limit');
+		const named = await rejection(
+			consumeRateLimit(client, { ...bad, name: 'fields' }),
+		);
+		expect((named as GuardError).message).toContain('on "fields"');
+		expect((named as GuardError).message).not.toContain('call:ada');
+	});
+
+	test('a spent deadline is TIMEOUT, naming the label and never the key', async () => {
+		const [a, b] = clients();
+		await b.send('CLIENT', ['PAUSE', '400', 'WRITE']);
+		try {
+			const error = await rejection(
+				consumeRateLimit(a, { ...policy, name: 'fields', timeoutMs: 30 }),
+			);
+			expect(error).toBeInstanceOf(GuardError);
+			expect((error as GuardError).code).toBe('TIMEOUT');
+			expect((error as GuardError).message).toBe(
+				'consumeRateLimit on "fields": Redis did not answer within 30ms; the script may still run, and count this cost',
+			);
+		} finally {
+			await b.send('CLIENT', ['UNPAUSE']);
+			await a.ping();
+		}
 	});
 });

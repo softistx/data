@@ -64,6 +64,11 @@ export interface LimitCallOptions {
 export interface CallLimit extends LimitCallOptions {
 	/** The whole key, spelled by the caller. Not empty. */
 	readonly key: string;
+	/**
+	 * A label for the errors and logs, never the key (which came from a
+	 * request). Default `'per-call limit'`.
+	 */
+	readonly name?: string;
 	/** How many requests `per` allows, once the bucket has refilled. */
 	readonly limit: number;
 	/** The window `limit` is counted over, **in milliseconds**. */

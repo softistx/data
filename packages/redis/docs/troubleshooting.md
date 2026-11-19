@@ -194,6 +194,7 @@ application can handle.
     - [`peek on "login": a cost must be a whole number from 0 to the burst of 5`](#peek-on-login-a-cost-must-be-a-whole-number-from-0-to-the-burst-of-5)
     - [`consume on "login": Redis did not answer within 200ms; the script may still run, and count this cost`](#consume-on-login-redis-did-not-answer-within-200ms-the-script-may-still-run-and-count-this-cost) (and `peek on "login": … nothing was counted`)
     - [`consume on "login": timeoutMs is a whole number of milliseconds, 1 or more`](#consume-on-login-timeoutms-is-a-whole-number-of-milliseconds-1-or-more) (and `enforce`, `peek`, `run`)
+    - [`consumeRateLimit` errors: a bad policy, `cost`, `timeoutMs` or a spent deadline](#consumeratelimit-errors-a-bad-policy-cost-timeoutms-or-a-spent-deadline)
     - [A limit allows more than `limit` requests in its first `per`](#a-limit-allows-more-than-limit-requests-in-its-first-per)
     - [A limit barely limits anything](#a-limit-barely-limits-anything)
     - [Every limited caller has to wait much longer than `per`](#every-limited-caller-has-to-wait-much-longer-than-per)
@@ -2636,6 +2637,27 @@ for no deadline:
 
 ```ts
 await login.consume({ ip }, 1, { timeoutMs: 200 });
+```
+
+### `consumeRateLimit` errors: a bad policy, `cost`, `timeoutMs` or a spent deadline
+
+**When:** a `consumeRateLimit(client, { key, limit, per, … })` call rejects with
+one of:
+- `consumeRateLimit: the call has a limit of 0; it is a whole number of requests, and must be at least 1`
+  (also `per`, `burst`, and the burst × per bounds), or `consumeRateLimit: a rate limit needs a key`: a bare `TypeError`, before anything is sent.
+- `consumeRateLimit on "per-call limit": a cost must be a whole number from 1 to the burst of 3`: `GuardError` `COST`.
+- `consumeRateLimit on "per-call limit": timeoutMs is a whole number of milliseconds, 1 or more`: a `TypeError`.
+- `consumeRateLimit on "per-call limit": Redis did not answer within 200ms; the script may still run, and count this cost`: `GuardError` `TIMEOUT`.
+
+**Why:** the policy comes with the call, so a value read from a plan or a
+request is checked at the call, not at import. The quoted name is the call's
+`name` (default `'per-call limit'`); the key is never in a message.
+**Fix:** pass whole numbers (`per` in milliseconds), a `cost` from 1 to the
+burst and a `timeoutMs` of 1 or more; on `TIMEOUT` the cost may still have
+been counted, as for `consume`.
+
+```ts
+await consumeRateLimit(client, { key: `api:${id}`, name: 'api', limit: 100, per: 60_000, cost: 1, timeoutMs: 200 });
 ```
 
 ### A limit allows more than `limit` requests in its first `per`

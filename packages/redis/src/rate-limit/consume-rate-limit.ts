@@ -28,13 +28,14 @@ import type { CallLimit, LimitResult } from './types';
  * A policy that could never work (`limit` or `per` not a whole number of 1
  * or more, an empty key) is a bare `TypeError`; a bad `cost` is a
  * `GuardError` `COST`; a spent deadline is `GuardError` `TIMEOUT`. These
- * name `consumeRateLimit`, never the key.
+ * name the call's `name` (default `'per-call limit'`), never the key.
  */
 export async function consumeRateLimit(
 	client: RedisClient,
 	call: CallLimit,
 ): Promise<LimitResult> {
 	const { key, limit, per, burst, cost = 1, timeoutMs } = call;
+	const name = call.name ?? 'per-call limit';
 	if (typeof key !== 'string' || key.length === 0) {
 		throw new TypeError('consumeRateLimit: a rate limit needs a key');
 	}
@@ -43,7 +44,7 @@ export async function consumeRateLimit(
 	return await runCheck(
 		client,
 		'consumeRateLimit',
-		'consumeRateLimit',
+		name,
 		key,
 		rate,
 		cost,

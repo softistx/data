@@ -256,7 +256,7 @@ milliseconds; `cost` from 1 to the burst, default 1). Keep one `limit`, `per`
 and `burst` per key: the bucket stores a time, not its policy, so a changed
 policy reads the same state at another rate. A policy that could never work is
 a `TypeError`, a bad `cost` is `COST`, a spent deadline `TIMEOUT`; the errors
-name `consumeRateLimit`, never the key. For a limit fixed in code, prefer
+name the call's optional `name` (a label for logs, default `'per-call limit'`), never the key. It takes a bare client and the whole stored key, so a `defineRedis` instance prefix is not applied: prefix the key yourself. For a limit fixed in code, prefer
 `defineRateLimit`, which also gives `enforce`, `peek` and `reset`.
 
 ## Four ways to ask
