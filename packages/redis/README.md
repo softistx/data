@@ -319,6 +319,7 @@ still store it — see Traps.
 | Function | |
 | --- | --- |
 | `defineRateLimit({ name, key, limit, per, burst? })` | describes a rate limit; talks to nothing. Frozen. A definition that could never work is a bare `TypeError`, normally at import |
+| `consumeRateLimit(client, { key, limit, per, burst?, cost?, timeoutMs? })` | counts one call against a policy given **per call** (no definition, the key spelled whole), same script and same `LimitResult` as `consume`; see the guide's "A policy given per call" |
 | `bindRateLimit(client, definition)` | binds it to a `RedisClient`: `definition` (read-only: `limit`, `per`; bound by hand it is the given definition, wired it is a frozen copy with the prefixed name), `keyFor`, `consume(params, cost = 1, { timeoutMs? })`, `enforce` (throws `RATE_LIMITED`), `peek` (counts nothing; `cost` may be `0`) — all three take the same `{ timeoutMs? }` — and `reset`. Every duration is a delay in milliseconds, rounded up — never a date |
 | `defineQuota({ name, key, cap, window })` | describes a quota: `cap` units per `window`, `'utc-day'` or a length in **milliseconds** aligned on the epoch. Talks to nothing. Frozen. A definition that could never work is a bare `TypeError` |
 | `bindQuota(client, definition)` | binds it to a `RedisClient`, with no instance prefix: `definition`, `keyFor`, `reserve(params, cost = 1, { timeoutMs? })` (atomic; a refusal counts nothing), `enforce` (throws `QUOTA_EXCEEDED`), `peek` (`cost` may be `0`), `release(params, { cost?, period?, timeoutMs? })` (refunds into the window `period` names; never below 0) and `reset`. Results carry `allowed`, `cap`, `used`, `remaining`, `resetAfter` (a delay in milliseconds) and `period` |
@@ -345,7 +346,7 @@ redis.idempotency.orders.definition.lease; // 30_000 (milliseconds)
 ```
 
 The types are `RateLimitDefinition`, `BoundRateLimit`, `LimitResult`,
-`LimitCallOptions`, `IdempotencyDefinition`, `BoundIdempotency`, `Idempotent`
+`CallLimit`, `LimitCallOptions`, `IdempotencyDefinition`, `BoundIdempotency`, `Idempotent`
 and `RunOptions`; `@softistx/redis/testing` exports `TestRedis`, `TestRedisOptions`
 and `BusyPortOptions`.
 

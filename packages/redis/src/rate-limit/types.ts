@@ -58,6 +58,23 @@ export interface LimitCallOptions {
 }
 
 /**
+ * One call of `consumeRateLimit`: the policy comes with the call, not a
+ * definition. `key` is the whole stored key.
+ */
+export interface CallLimit extends LimitCallOptions {
+	/** The whole key, spelled by the caller. Not empty. */
+	readonly key: string;
+	/** How many requests `per` allows, once the bucket has refilled. */
+	readonly limit: number;
+	/** The window `limit` is counted over, **in milliseconds**. */
+	readonly per: number;
+	/** How many requests may arrive at once. Defaults to `limit`. */
+	readonly burst?: number;
+	/** How many requests this call counts for, from 1 to the burst. Default 1. */
+	readonly cost?: number;
+}
+
+/**
  * A rate limit bound to a client. `cost` is how many requests a call counts
  * for — a whole number from 1 to the burst, and from 0 for `peek`. `options`
  * bounds how long a call waits for Redis.
