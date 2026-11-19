@@ -4,7 +4,7 @@ Instructions for any coding agent working in `nxgt-data`.
 
 ## What this repository is
 
-The `@softistx/*` packages for data access, all public on npmjs (owner, 2026-11-19; before that most were private on npm.softistx.com and GitHub Packages, and `@softistx/redis`, `@softistx/mongo`, `@softistx/meilisearch` and `@softistx/mongo-meilisearch` were public since 2026-11-18 and 2026-11-19). They are published by `publish.yml`, and were `@nxgt/*` on the public npm registry until 2026-11-04, when
+The `@softistx/*` packages for data access, all public on npmjs only (owner, 2026-11-19). They are published by `publish.yml`, and were `@nxgt/*` on the public npm registry until 2026-11-04, when
 the owner approved the move; those npm versions are deprecated and get no
 new release:
 
@@ -850,12 +850,8 @@ the one workflow that publishes every package, to npmjs.
   with a plain `bun add`: no `bunfig.toml`, no `.npmrc`, no token, and this
   repository has no `bunfig.toml` any more. `publish.yml` publishes with the org
   secret `NPM_TOKEN` and holds no other token (`release.yml`, `ci.yml` and
-  `nightly.yml` need none). Until 2026-11-19 most packages were private on
-  npm.softistx.com (and on GitHub Packages): a consumer that still routes the
-  `@softistx` scope there in its own `bunfig.toml` keeps that route: it works
-  because npm.softistx.com proxies npmjs, and other `@softistx` packages are
-  not on npmjs yet. Every app switches the scope to npmjs once, together, when
-  the monitoring session says so.
+  `nightly.yml` need none). Nothing is published to npm.softistx.com or to
+  GitHub Packages, and an app sets no `@softistx` scope in its `bunfig.toml`.
 - **One tarball per package** (#444): `scripts/publish.ts` runs `bun pm pack` once
   into a temp directory and `bun publish <tarball> --registry=<url>` sends that
   file, then deletes it.

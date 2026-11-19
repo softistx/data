@@ -11,7 +11,7 @@ export type Registry = {
 /**
  * The one registry (owner, 2026-11-19): every `@softistx/*` package is public
  * on npmjs and published from `publish.yml` with the org secret `NPM_TOKEN`.
- * npm.softistx.com and GitHub Packages receive nothing any more.
+ * Nothing is published to npm.softistx.com or GitHub Packages.
  */
 export const NPMJS: Registry = {
 	label: 'npmjs',
