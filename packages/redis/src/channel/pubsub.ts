@@ -175,6 +175,10 @@ export async function subscribe<S extends z.ZodType>(
 	// After the wait: the raw handler goes with the signal, and so must the
 	// lease, the connection and the connection-error sink.
 	signal?.addEventListener('abort', onAbort, { once: true });
+	if (signal?.aborted) {
+		await close();
+		throw signal.reason;
+	}
 	return { channel: channel.name, close, [Symbol.asyncDispose]: close };
 }
 

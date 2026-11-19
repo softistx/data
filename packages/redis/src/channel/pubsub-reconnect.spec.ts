@@ -22,6 +22,12 @@ async function dropSubscribers(): Promise<void> {
 	await servers.redis.client.send('CLIENT', ['KILL', 'TYPE', 'pubsub']);
 }
 
+/** Every connection of the server (not only the subscribing ones, which leave the list on UNSUBSCRIBE even when the socket leaks). */
+async function count(): Promise<number> {
+	const list = (await servers.redis.client.send('CLIENT', ['LIST'])) as string;
+	return list.split('\n').filter(Boolean).length;
+}
+
 describe('typed subscribe after a drop', () => {
 	test('top-level subscribe delivers again after the connection was killed', async () => {
 		const seen: unknown[] = [];
@@ -176,16 +182,6 @@ describe('typed subscribe after a drop', () => {
 	});
 
 	test('aborting the signal after subscribe closes the subscription and its connection', async () => {
-		const count = async () =>
-			(
-				(await servers.redis.client.send('CLIENT', [
-					'LIST',
-					'TYPE',
-					'pubsub',
-				])) as string
-			)
-				.split('\n')
-				.filter(Boolean).length;
 		const base = await count();
 		const controller = new AbortController();
 		await subscribe(servers.redis.client, userCreated, () => {}, {
@@ -197,14 +193,6 @@ describe('typed subscribe after a drop', () => {
 	});
 
 	test('subscriptions on one client share one connection, closed with the last', async () => {
-		const count = async () => {
-			const list = (await servers.redis.client.send('CLIENT', [
-				'LIST',
-				'TYPE',
-				'pubsub',
-			])) as string;
-			return list.split('\n').filter(Boolean).length;
-		};
 		// settled: connections the earlier specs closed may still be leaving
 		let base = -1;
 		await eventually(async () => {

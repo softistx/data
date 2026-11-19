@@ -44,7 +44,11 @@ export function acquire(
 				onError: (error) => {
 					for (const each of [...sinks.keys()]) {
 						try {
-							each(error);
+							const result: unknown = each(error);
+							if (result instanceof Promise)
+								result.catch((fromSink: unknown) =>
+									console.error('subscribe: onConnectionError threw', fromSink),
+								);
 						} catch (fromSink) {
 							console.error('subscribe: onConnectionError threw', fromSink);
 						}
