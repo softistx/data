@@ -248,7 +248,7 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   its code stays private): its `publishConfig` must be
   `{ registry: "https://registry.npmjs.org", access: "public" }`, it is published only by
   `publish.yml` (tag, release or dispatch; `bun run changeset:publish:npm`, org secret
-  `NPM_TOKEN`; `scripts/publish.ts --target=npmjs`), and `release.yml` skips it. And once the tarballs are installed, it reads
+  `NPM_TOKEN`; `scripts/publish.ts --target=npmjs`), which then mirrors the same version to npm.softistx.com (`NPM_REGISTRY_PUBLISH_TOKEN`; a mirror failure after npmjs succeeded is reported loudly and fails the run, and the rerun skips npmjs and retries the mirror; consumers route `@softistx` there; each step skipped when the version is already on that registry), and `release.yml` skips it. And once the tarballs are installed, it reads
   every built import, the `.js` through Bun's own scanner and the `.d.ts`
   through `declarations.ts`, since a declaration file's imports are
   type-only and Bun's scanner drops those. It fails one that names a package
@@ -853,7 +853,7 @@ for the npmjs packages.
   throwaway bunfig that reads its token from the environment. `isPublished`
   reads the package document of each registry and skips the version there
   only: a 404 means not published, a 401 or 403 throws. No npm environment, and no `NPM_TOKEN` in `release.yml`;
-  `publish.yml` uses the org secret `NPM_TOKEN` for npmjs only. An install step that reads a @softistx package from the
+  `publish.yml` uses the org secret `NPM_TOKEN` for npmjs and `NPM_REGISTRY_PUBLISH_TOKEN` for the npm.softistx.com mirror of its public packages. An install step that reads a @softistx package from the
   registry gets `NPM_REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}`; today
   every sibling is a workspace, so none does. The `@nxgt/openapi-*` devDependencies of the example
   still come from npm and need nothing.

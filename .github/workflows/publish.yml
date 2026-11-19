@@ -1,7 +1,8 @@
 name: Publish
 
 # Publishes the packages that are public on npmjs (publishConfig.registry =
-# https://registry.npmjs.org: @softistx/redis). The other packages go to
+# https://registry.npmjs.org: @softistx/redis) to npmjs and then mirrors each
+# to npm.softistx.com (consumers route @softistx there). The other packages go to
 # npm.softistx.com from release.yml. Versions are made by the Version PR; the
 # release owner then tags from an up-to-date `develop`
 # (`bunx changeset tag && git push --follow-tags`): a tag `v*` or
@@ -49,3 +50,4 @@ jobs:
         run: bun run changeset:publish:npm
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}

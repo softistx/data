@@ -28,8 +28,10 @@
  * a re-run after a half-done publish completes the missing side.
  *
  * `--target=npmjs` (publish.yml) publishes only the packages whose
- * `publishConfig.registry` is npmjs, with `$NPM_TOKEN`; without it only the
- * others, to the two registries above.
+ * `publishConfig.registry` is npmjs, to npmjs (`$NPM_TOKEN`) and then, as the
+ * same package, to the mirror npm.softistx.com (`$NPM_REGISTRY_PUBLISH_TOKEN`), each
+ * step skipped when the version is already there; without it only the others,
+ * to the two registries above.
  *
  * Credentials never touch disk: each publish gets a throwaway bunfig that
  * names the registry and reads its token from the environment
@@ -55,6 +57,7 @@ export {
 export {
 	isAlreadyPublishedError,
 	isNpmjsPackage,
+	MIRROR,
 	NPMJS,
 	type Pkg,
 	parseTarget,
@@ -120,12 +123,14 @@ async function main(): Promise<void> {
 	);
 	let published = 0;
 	let failed = 0;
+	let mirrorFailed = 0;
 	const configDir = await mkdtemp(join(tmpdir(), 'publish-bunfig-'));
 
 	try {
 		for (const pkg of packages) {
 			const outcome = await publishPackage(pkg, target, configDir);
 			if (outcome === 'failed') failed++;
+			else if (outcome === 'mirror-failed') mirrorFailed++;
 			else if (outcome === 'published') published++;
 		}
 	} finally {
@@ -134,13 +139,21 @@ async function main(): Promise<void> {
 
 	console.log(
 		`\n${published} published, ${failed} failed, ` +
-			`${packages.length - published - failed} already up to date.`,
+			`${mirrorFailed} mirror failed, ${packages.length - published - failed - mirrorFailed} already up to date.`,
 	);
 
+	if (mirrorFailed > 0 && failed === 0) {
+		console.error(
+			'\nMIRROR FAILED: npmjs is published but npm.softistx.com is not. Rerun publish.yml:\n' +
+				'npmjs is skipped and the mirror retried. Check NPM_REGISTRY_PUBLISH_TOKEN.',
+		);
+		process.exit(1);
+	}
 	if (failed > 0) {
 		console.error(
 			'\nA publish failed. A 401 or 403 means NPM_REGISTRY_PUBLISH_TOKEN\n' +
-				'(npm.softistx.com), NPM_TOKEN (npmjs, `--target=npmjs`)\n' +
+				'(npm.softistx.com), NPM_TOKEN (npmjs, `--target=npmjs`),\n' +
+				'NPM_REGISTRY_PUBLISH_TOKEN (its npm.softistx.com mirror)\n' +
 				'or GITHUB_TOKEN (`packages: write`, GitHub\n' +
 				'Packages) lacks access. See AGENTS.md.',
 		);
