@@ -39,7 +39,7 @@ job.
 | --- | --- |
 | MongoDB: typed collections from a Zod schema, synced indexes and validator, pagination, transactions, optimistic locking, soft delete, migrations (`/migrations`), GridFS (`/gridfs`), an app's whole wiring (`defineMongo`, `openMongo`) | `@softistx/mongo` |
 | PostgreSQL: typed repositories over Drizzle tables, pagination, transactions, database errors, common columns (`/pg`) | `@softistx/drizzle` |
-| Redis: shared connection, typed caches and channels, locks, rate limits, idempotency, streams, queue, runtime-named raw channels on one reconnecting subscriber (`createRawSubscriber`, `publishRaw`), the app's whole wiring (`defineRedis`, `openRedis`); `/testing` for specs | `@softistx/redis` |
+| Redis: shared connection, typed caches and channels (their `subscribe` shares one reconnecting subscriber per client), locks, rate limits, idempotency, streams, queue, runtime-named raw channels on one reconnecting subscriber (`createRawSubscriber`, `publishRaw`), the app's whole wiring (`defineRedis`, `openRedis`); `/testing` for specs | `@softistx/redis` |
 | Files in S3: buckets described once, typed keys, guarded uploads, presigned URLs; `/testing` for specs | `@softistx/s3` |
 | Avatar and photo uploads: checked, cropped, resized to WebP (`/s3` stores them, `/pdf` renders a first page) | `@softistx/image` |
 | A typed Meilisearch index: definition, synced settings, typed documents and searches | `@softistx/meilisearch` |

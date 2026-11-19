@@ -32,7 +32,8 @@ item shipped in is the only number on this page.
 - **Dynamic raw channels** — `createRawSubscriber(client)` and `publishRaw`:
   one shared subscriber connection for channels named at runtime, raw strings
   for a codec of your own, SUBSCRIBE counted per name, subscribed again after a
-  drop or an outage, in the next minor.
+  drop or an outage, in the next minor. The typed `subscribe` and
+  `redis.channels.<key>.subscribe` share that subscriber, in the next patch.
 
 ## Next
 

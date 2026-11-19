@@ -146,9 +146,24 @@ An `onError` that throws is caught too, and reported to `console.error`: the
 last resort cannot be allowed to end the process either.
 
 `subscribe` **duplicates** the client, because a subscriber connection can
-run no other command — Redis's own rule. `close()` gives that copy back; the
-client you passed in is untouched and is still the one to `publish` with.
-Each subscription is one more connection, so close them.
+run no other command — Redis's own rule. Every `subscribe` on one client (and
+every `redis.channels.<key>.subscribe` of its wiring) shares **one** such
+connection, the one `createRawSubscriber` keeps: it subscribes again after a
+Redis restart or an outage longer than Bun's reconnect budget, and a message
+published while it was down is lost (at most once). The last `close()` closes
+the connection; the client you passed in is untouched and is still the one to
+`publish` with.
+
+- A message is decoded and checked with the channel's schema before your
+  handler runs; a decode or schema error, or a throwing handler, goes to the
+  subscription's `onError(error, raw)`, never into the connection.
+- Connection errors have no subscription to go to: they are written to
+  `console.error`. Use `createRawSubscriber` when you need them in an
+  `onError`.
+- `subscribe` resolves once the SUBSCRIBE is done; while Redis is down it
+  waits for the connection instead of rejecting.
+- Two subscriptions to one channel on one client count as one subscriber in
+  `publish`'s result, since they share a connection.
 
 ```ts
 await using running = await subscribe(redis.client, userCreated, handle);
@@ -221,8 +236,7 @@ a `TypeError`, at definition time.
 
 ## Dynamic raw channels
 
-`subscribe` opens one Redis connection per channel and parses every message
-with a schema. When the names are known only at runtime (`room:42`) or the
+`subscribe` parses every message with a channel's schema. When the names are known only at runtime (`room:42`) or the
 messages have a codec of your own, use one shared subscriber and raw strings:
 
 ```ts
@@ -244,7 +258,7 @@ await room.close();       // the last close of a name sends UNSUBSCRIBE
 await subscriber.close(); // closes the one connection; idempotent
 ```
 
-- **One connection.** The first `subscribe()` duplicates the client once.
+- **One connection.** (`subscribe` shares one the same way, per client.) The first `subscribe()` duplicates the client once.
   Handlers of the same name share one SUBSCRIBE (counted); a name is
   unsubscribed when its last handler closes. The subscriber is
   `AsyncDisposable`, like each `Subscription`.

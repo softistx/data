@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { RedisClient } from 'bun';
 import { eventually, subscribed, useRedis } from '../../../test/fixtures';
+import { proxy } from '../../../test/proxy';
 import { publishRaw } from '../pubsub';
 import { createRawSubscriber } from './index';
 
@@ -13,32 +14,6 @@ async function dropSubscribers(): Promise<void> {
 
 function count(seen: Record<string, number>, name: string): void {
 	seen[name] = (seen[name] ?? 0) + 1;
-}
-
-/** A TCP proxy in front of the spec's Redis, to cut and restore the network. */
-function proxy(target: URL, port = 0) {
-	type Pipe = { upstream: Promise<Bun.Socket> };
-	return Bun.listen<Pipe>({
-		hostname: '127.0.0.1',
-		port,
-		socket: {
-			open(client) {
-				client.data = {
-					upstream: Bun.connect({
-						hostname: target.hostname,
-						port: Number(target.port),
-						socket: {
-							data: (_up, bytes) => void client.write(bytes),
-							close: () => void client.end(),
-						},
-					}),
-				};
-			},
-			data: (client, bytes) =>
-				void client.data.upstream.then((up) => up.write(bytes)),
-			close: (client) => void client.data.upstream.then((up) => up.end()),
-		},
-	});
 }
 
 describe('createRawSubscriber after a drop', () => {

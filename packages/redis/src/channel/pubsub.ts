@@ -2,6 +2,7 @@ import type { RedisClient } from 'bun';
 import type { z } from 'zod';
 import { RedisError } from '../errors/redis-error';
 import type { ChannelDefinition } from './define-channel';
+import { acquire } from './shared-subscriber';
 
 /** A running subscription. Closing it gives back the connection it took. */
 export interface Subscription extends AsyncDisposable {
@@ -69,9 +70,14 @@ export async function publishRaw(
  * ```
  *
  * A subscriber connection can run no other command, which is Redis's own
- * rule, so this **duplicates** the client and holds the copy. `close()` gives
- * that copy back; the client passed in is untouched, and is still the one to
- * `publish` with.
+ * rule, so this **duplicates** the client: one connection per client, shared
+ * by every `subscribe` on it (and by that client's wiring channels), through
+ * {@link createRawSubscriber}. It subscribes again after a Redis restart or
+ * an outage longer than Bun's reconnect budget; a message published while the
+ * connection is down is lost. The last `close()` closes the connection; the
+ * client passed in is untouched, and is still the one to `publish` with.
+ * Connection errors go to `console.error`, not to `onError`, which is about
+ * messages.
  */
 export async function subscribe<S extends z.ZodType>(
 	client: RedisClient,
@@ -89,23 +95,12 @@ export async function subscribe<S extends z.ZodType>(
 			);
 		});
 
-	const subscriber = await client.duplicate();
-	await subscriber.connect();
-
-	await subscriber.subscribe(channel.name, (raw: string) => {
-		void (async () => {
+	const { subscriber, release } = acquire(client);
+	let running: Subscription;
+	try {
+		running = subscriber.subscribe(channel.name, async (raw) => {
 			try {
-				const result = channel.schema.safeParse(JSON.parse(raw));
-				if (!result.success) {
-					throw new RedisError(
-						'INVALID',
-						channel.name,
-						`A message on "${channel.name}" does not match its schema: ` +
-							result.error.issues.map((issue) => issue.message).join('; '),
-						{ cause: result.error },
-					);
-				}
-				await handler(result.data as z.output<S>);
+				await handler(decode(channel, raw));
 			} catch (error) {
 				// A listener's throw has nowhere to go: Bun would see an
 				// unhandled rejection and end the process.
@@ -121,24 +116,46 @@ export async function subscribe<S extends z.ZodType>(
 					);
 				}
 			}
-		})();
-	});
+		});
+	} catch (error) {
+		await release();
+		throw error;
+	}
+	// Resolves once SUBSCRIBE went through; while Redis is down it waits for
+	// the connection, which the shared subscriber keeps retrying.
+	await subscriber.ready();
 
 	let closing: Promise<void> | undefined;
 	const close = () => {
 		closing ??= (async () => {
-			// Giving the connection back is the part that must always happen:
-			// were `unsubscribe` to reject — a server that went away mid
-			// shutdown — the duplicate would leak, and `closing` would hold
-			// that rejection for every later call, so nobody could retry.
+			// Giving the connection back is the part that must always happen,
+			// and a later call must be able to see it done.
 			try {
-				await subscriber.unsubscribe(channel.name);
+				await running.close();
 			} finally {
-				subscriber.close();
+				await release();
 			}
 		})();
 		return closing;
 	};
 
 	return { channel: channel.name, close, [Symbol.asyncDispose]: close };
+}
+
+/** Parses `raw` as JSON and checks it with the channel's schema. */
+function decode<S extends z.ZodType>(
+	channel: ChannelDefinition<S>,
+	raw: string,
+): z.output<S> {
+	const result = channel.schema.safeParse(JSON.parse(raw));
+	if (!result.success) {
+		throw new RedisError(
+			'INVALID',
+			channel.name,
+			`A message on "${channel.name}" does not match its schema: ` +
+				result.error.issues.map((issue) => issue.message).join('; '),
+			{ cause: result.error },
+		);
+	}
+	return result.data as z.output<S>;
 }

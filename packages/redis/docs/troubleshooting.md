@@ -678,14 +678,17 @@ const subscriber = createRawSubscriber(redis.client, { onError: log });
 
 ### Messages stop after a Redis restart
 
-**When:** a `subscribe()` on its own duplicate, or a hand-made subscriber
-connection, is listening when Redis restarts or the network drops.
+**When:** a hand-made subscriber connection, or a `subscribe()` /
+`redis.channels.<key>.subscribe` from before 0.22.1, is listening when Redis
+restarts or the network drops.
 **Why:** Bun reconnects but does not restore SUBSCRIBEs, so nothing arrives
-again and nothing is reported. `createRawSubscriber` subscribes again on
-every reconnect, and opens a new connection by itself when Bun gives up or
-Redis was down at the first subscribe. Messages published while it was down
-are lost (at most once).
-**Fix:** use `createRawSubscriber` for channels that must survive a drop.
+again and nothing is reported. `subscribe`, `channels.<key>.subscribe` and
+`createRawSubscriber` now share a subscriber that subscribes again on every
+reconnect, and opens a new connection by itself when Bun gives up or Redis was
+down at the first subscribe. Messages published while it was down are lost (at
+most once).
+**Fix:** update `@softistx/redis`; with your own subscriber connection, use
+`createRawSubscriber`.
 
 ### ``The lock "jobs:nightly" is held by somebody else, and this call did not wait for it — pass `wait` ``
 
@@ -2412,8 +2415,8 @@ const job = await redis.queues.mails.get('receipt:42');
 
 **When:** after the work is done — a script that hangs instead of exiting, or
 a long-running process whose `CLIENT LIST` on the server keeps growing.
-**Why:** every `subscribe` holds a **connection duplicated from the client**,
-and one nobody closes is a socket nobody gives back. `openRedis` records each
+**Why:** the subscriptions of a client share **one connection duplicated from
+it**, and one nobody closes keeps that socket open. `openRedis` records each
 subscription it starts, so `redis.close()` closes the ones nobody did, then the
 clients it opened — in that order, because unsubscribing on a closed client
 is an error nobody asked for. A subscription started on an object that is never

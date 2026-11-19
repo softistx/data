@@ -809,9 +809,12 @@ await using running = await subscribe(
 | `createRawSubscriber(client, { onError? })` | one shared, reconnecting subscriber connection for runtime channel names, raw strings. `subscribe(name, handler, { signal? })`, `ready()`, `close()`; `AsyncDisposable`. `onError(error, { channel?, raw? })` (below) |
 
 `subscribe` **duplicates** the client, because a subscriber connection can run
-most other commands no longer — Redis's own rule. `close()` gives that copy
-back; the client passed in is untouched and is still the one to `publish`
-with. Each subscription is one more connection.
+most other commands no longer — Redis's own rule. Every `subscribe` on a
+client, and every `redis.channels.<key>.subscribe`, shares one reconnecting
+connection (the one `createRawSubscriber` keeps): it subscribes again after a
+Redis restart, a message published while it is down is lost, and the last
+`close()` closes it. The client passed in is untouched and is still the one to
+`publish` with. Connection errors go to `console.error`.
 
 Dynamic raw channels, for a name known only at runtime (`room:42`) and a codec
 of your own: one duplicate of the client carries every SUBSCRIBE, counted per
