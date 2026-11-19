@@ -1091,7 +1091,8 @@ Each is a `@ts-expect-error` case in `test/types/redis.ts`.
   `load`, and the last one's value is what stays. Wrap it in `withLock` where
   loading is expensive or must happen once.
 - **Pub/sub is fire-and-forget.** `publish` gives the number of subscribers
-  Redis handed the message to — not a delivery guarantee. A subscriber that is
+  Redis handed the message to — not a delivery guarantee (two subscriptions to
+  one channel on one client share one connection, so they count once). A subscriber that is
   not connected at that instant never sees it, and nothing is replayed. Use a
   stream, or the [queue](#queue), where a message must not be lost.
 - **A handler's error never reaches your caller.** It goes to `onError`, which

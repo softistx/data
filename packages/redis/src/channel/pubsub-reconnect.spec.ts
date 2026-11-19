@@ -41,8 +41,8 @@ describe('typed subscribe after a drop', () => {
 			return seen.length > 0;
 		}, true);
 		// once per message: a restore must not leave two listeners
-		await eventually(() => publish(servers.redis.client, userCreated, ada), 1);
 		const before = seen.length;
+		await eventually(() => publish(servers.redis.client, userCreated, ada), 1);
 		await eventually(() => seen.length, before + 1);
 	});
 
@@ -173,6 +173,27 @@ describe('typed subscribe after a drop', () => {
 		} finally {
 			cut.stop(true);
 		}
+	});
+
+	test('aborting the signal after subscribe closes the subscription and its connection', async () => {
+		const count = async () =>
+			(
+				(await servers.redis.client.send('CLIENT', [
+					'LIST',
+					'TYPE',
+					'pubsub',
+				])) as string
+			)
+				.split('\n')
+				.filter(Boolean).length;
+		const base = await count();
+		const controller = new AbortController();
+		await subscribe(servers.redis.client, userCreated, () => {}, {
+			signal: controller.signal,
+		});
+		expect(await count()).toBe(base + 1);
+		controller.abort();
+		await eventually(count, base);
 	});
 
 	test('subscriptions on one client share one connection, closed with the last', async () => {

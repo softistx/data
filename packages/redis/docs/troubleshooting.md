@@ -796,7 +796,7 @@ const subscription = await subscribe(client, orders, handler, {
 ```
 
 Without `onError` it is written to `console.error`. The shared subscriber connection's own errors go to `onConnectionError`. An `onError` that throws
-is caught and reported the same way.
+is caught and reported to `console.error`.
 
 ### A published message never arrives
 

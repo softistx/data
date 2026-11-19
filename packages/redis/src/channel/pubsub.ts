@@ -148,7 +148,9 @@ export async function subscribe<S extends z.ZodType>(
 		throw error;
 	}
 	let closing: Promise<void> | undefined;
+	const onAbort = () => void close();
 	const close = () => {
+		signal?.removeEventListener('abort', onAbort);
 		closing ??= (async () => {
 			// Giving the connection back is the part that must always happen,
 			// and a later call must be able to see it done.
@@ -161,23 +163,34 @@ export async function subscribe<S extends z.ZodType>(
 		return closing;
 	};
 
+	const wait = abortion(signal);
 	try {
-		await Promise.race([subscriber.ready(), aborted(signal)]);
+		await Promise.race([subscriber.ready(), wait.promise]);
 	} catch (error) {
 		await close();
 		throw error;
+	} finally {
+		wait.dispose();
 	}
+	// After the wait: the raw handler goes with the signal, and so must the
+	// lease, the connection and the connection-error sink.
+	signal?.addEventListener('abort', onAbort, { once: true });
 	return { channel: channel.name, close, [Symbol.asyncDispose]: close };
 }
 
-/** Never resolves; rejects with the reason once `signal` aborts. */
-function aborted(signal: AbortSignal | undefined): Promise<never> {
-	return new Promise((_, reject) => {
+/** A promise that never resolves and rejects with the reason once `signal` aborts; `dispose` removes its listener. */
+function abortion(signal: AbortSignal | undefined): {
+	promise: Promise<never>;
+	dispose: () => void;
+} {
+	let fail = () => {};
+	const promise = new Promise<never>((_, reject) => {
 		if (!signal) return;
-		const fail = () => reject(signal.reason);
+		fail = () => reject(signal.reason);
 		if (signal.aborted) fail();
 		else signal.addEventListener('abort', fail, { once: true });
 	});
+	return { promise, dispose: () => signal?.removeEventListener('abort', fail) };
 }
 
 /** Parses `raw` as JSON and checks it with the channel's schema. */

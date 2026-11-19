@@ -26,7 +26,7 @@ page is about what the wiring adds.
 | Member | | |
 | --- | --- | --- |
 | `name` | `string` | the channel's name in Redis, prefix included — `myapp:prod:user.created` |
-| `publish(payload)` | `Promise<number>` | checks the payload against the schema, publishes it, and gives back the number of subscribers Redis handed it (two subscriptions to one channel on one client share one connection, so they count once) to |
+| `publish(payload)` | `Promise<number>` | checks the payload against the schema, publishes it, and gives back the number of subscribers Redis handed it to (two subscriptions to one channel on one client share one connection, so they count once) |
 | `subscribe(handler, options?)` | `Promise<Subscription>` | listens, each message parsed by the schema, and records the subscription |
 | `stream(key, options?)` | `AsyncGenerator<T>` | the messages whose `key` selector gives `key`; see [Keyed streams](#keyed-streams) |
 | `close()` | `Promise<void>` | stops every stream of the channel and closes their shared subscription |
