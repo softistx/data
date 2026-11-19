@@ -1,15 +1,81 @@
 import { $ } from 'bun';
 import { appendChangesetsOutput } from './changesets-output';
 import { isPublished, publishTo } from './registry';
-import { MIRROR, type Pkg, publishVerdict, registriesFor } from './targets';
+import {
+	MIRROR,
+	type Pkg,
+	publishVerdict,
+	type Registry,
+	registriesFor,
+} from './targets';
 
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 
-export type Outcome =
-	| 'published'
-	| 'failed'
-	| 'mirror-failed'
-	| 'up-to-date';
+export type Outcome = 'published' | 'failed' | 'mirror-failed' | 'up-to-date';
+
+export type Deps = {
+	isPublished: typeof isPublished;
+	publishTo: typeof publishTo;
+};
+
+const REAL_DEPS: Deps = { isPublished, publishTo };
+
+type Step = 'skip' | 'published' | 'mirror-failed' | 'failed';
+
+function logOutput(output: string): void {
+	console.error(
+		output
+			.trim()
+			.split('\n')
+			.map((l) => `            ${l}`)
+			.join('\n'),
+	);
+}
+
+/**
+ * One registry of one package: read, publish, verdict, log. A failure of the
+ * mirror (after npmjs succeeded) is `mirror-failed`, never a primary `failed`.
+ */
+async function publishStep(
+	pkg: Pkg,
+	registry: Registry,
+	configDir: string,
+	deps: Deps,
+): Promise<Step> {
+	const id = `${pkg.name}@${pkg.version} on ${registry.label}`;
+	const isMirror = registry === MIRROR;
+	try {
+		if (await deps.isPublished(pkg.name, pkg.version, registry)) {
+			console.log(`  skip      ${id} (already published)`);
+			return 'skip';
+		}
+	} catch (err) {
+		if (!isMirror) throw err;
+		console.error(
+			`  MIRROR FAILED ${id}: ${err instanceof Error ? err.message : err}`,
+		);
+		return 'mirror-failed';
+	}
+	const { ok, output } = await deps.publishTo(pkg, registry, configDir);
+	const verdict = publishVerdict(ok, output);
+	if (verdict === 'skipped') {
+		console.log(`  skipped   ${id} (already published, staged)`);
+		return 'skip';
+	}
+	if (verdict === 'failed') {
+		// A mirror failure leaves npmjs published: loud, and the rerun skips
+		// npmjs and retries only the mirror.
+		console.error(
+			isMirror
+				? `  MIRROR FAILED ${id} (npmjs is published; rerun to retry the mirror)`
+				: `  FAILED    ${id}`,
+		);
+		logOutput(output);
+		return isMirror ? 'mirror-failed' : 'failed';
+	}
+	console.log(`  published ${id}`);
+	return 'published';
+}
 
 /** Publishes one package to each registry its target names; tags it when something went out. */
 export async function publishPackage(
@@ -17,69 +83,17 @@ export async function publishPackage(
 	target: 'softistx' | 'npmjs',
 	configDir: string,
 	changesetsOutput = process.env.CHANGESETS_OUTPUT,
+	deps: Deps = REAL_DEPS,
 ): Promise<Outcome> {
 	let pkgPublished = false;
 	let mirrorFailed = false;
 
 	for (const registry of registriesFor(pkg, target)) {
-		const isMirror = registry === MIRROR;
-		let already: boolean;
-		try {
-			already = await isPublished(pkg.name, pkg.version, registry);
-		} catch (err) {
-			if (!isMirror) throw err;
-			mirrorFailed = true;
-			console.error(
-				`  MIRROR FAILED ${pkg.name}@${pkg.version} on ${registry.label}: ${err instanceof Error ? err.message : err}`,
-			);
-			continue;
-		}
-		if (already) {
-			console.log(
-				`  skip      ${pkg.name}@${pkg.version} on ${registry.label} (already published)`,
-			);
-			continue;
-		}
-		const { ok, output } = await publishTo(pkg, registry, configDir);
-		const verdict = publishVerdict(ok, output);
-		if (verdict === 'skipped') {
-			console.log(
-				`  skipped   ${pkg.name}@${pkg.version} on ${registry.label} (already published, staged)`,
-			);
-			continue;
-		}
-		if (verdict === 'failed' && isMirror) {
-			// npmjs already has the version: not a primary failure. Loud, and the
-			// rerun skips npmjs and retries only the mirror.
-			mirrorFailed = true;
-			console.error(
-				`  MIRROR FAILED ${pkg.name}@${pkg.version} on ${registry.label} (npmjs is published; rerun to retry the mirror)`,
-			);
-			console.error(
-				output
-					.trim()
-					.split('\n')
-					.map((l) => `            ${l}`)
-					.join('\n'),
-			);
-			continue;
-		}
-		if (verdict === 'failed') {
-			console.error(
-				`  FAILED    ${pkg.name}@${pkg.version} on ${registry.label}`,
-			);
-			console.error(
-				output
-					.trim()
-					.split('\n')
-					.map((l) => `            ${l}`)
-					.join('\n'),
-			);
-			// The primary failed: do not put the version on the mirror alone.
-			return 'failed';
-		}
-		pkgPublished = true;
-		console.log(`  published ${pkg.name}@${pkg.version} on ${registry.label}`);
+		const step = await publishStep(pkg, registry, configDir, deps);
+		// The primary failed: do not put the version on the mirror alone.
+		if (step === 'failed') return 'failed';
+		if (step === 'mirror-failed') mirrorFailed = true;
+		if (step === 'published') pkgPublished = true;
 	}
 	if (!pkgPublished) return mirrorFailed ? 'mirror-failed' : 'up-to-date';
 
