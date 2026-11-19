@@ -92,7 +92,13 @@ export function createRawSubscriber(
 			// A duplicate that opens after the wait above is closed when it does.
 			if (!redis)
 				void context.connection?.then(
-					(late) => late.close(),
+					(late) => {
+						try {
+							late.close();
+						} catch (error) {
+							report(context, error);
+						}
+					},
 					() => undefined,
 				);
 			try {
