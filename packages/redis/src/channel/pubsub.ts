@@ -46,6 +46,20 @@ export async function publish<S extends z.ZodType>(
 }
 
 /**
+ * Publishes `raw` as it is on a channel named at runtime: no schema, no
+ * JSON. For a consumer with its own codec, read by {@link createSubscriber}.
+ * Gives back the number of subscribers Redis handed it to, with the same
+ * caveat as {@link publish}.
+ */
+export async function publishRaw(
+	client: RedisClient,
+	name: string,
+	raw: string,
+): Promise<number> {
+	return await client.publish(name, raw);
+}
+
+/**
  * Listens to a channel, with each message parsed by its schema.
  *
  * ```ts

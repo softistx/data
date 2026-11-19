@@ -29,6 +29,11 @@ item shipped in is the only number on this page.
 - **Keyed channel streams** — `channel.stream(key)`, an async iterator per
   room, user or document over one shared subscription, in the next minor.
 
+- **Dynamic raw channels** — `createRawSubscriber(client)` and `publishRaw`:
+  one shared subscriber connection for channels named at runtime, raw strings
+  for a codec of your own, SUBSCRIBE counted per name, subscribed again after a
+  drop or an outage, in the next minor.
+
 ## Next
 
 - **Wire quotas through `defineRedis` and `openRedis`** — `quotas` in the

@@ -17,7 +17,15 @@ export { defineChannel } from './channel/define-channel';
 export type { LocalChannels } from './channel/local';
 export { localChannels } from './channel/local';
 export type { SubscribeOptions, Subscription } from './channel/pubsub';
-export { publish, subscribe } from './channel/pubsub';
+export { publish, publishRaw, subscribe } from './channel/pubsub';
+export type {
+	RawErrorInfo,
+	RawHandler,
+	RawSubscribeOptions,
+	RawSubscriber,
+	RawSubscriberOptions,
+} from './channel/raw-subscriber';
+export { createRawSubscriber } from './channel/raw-subscriber';
 export type {
 	BackgroundConnection,
 	BackgroundConnectOptions,

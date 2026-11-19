@@ -214,9 +214,63 @@ process.on('SIGTERM', () => {
 | `RedisErrorCode` | When | Where it surfaces |
 | --- | --- | --- |
 | `INVALID` | a payload does not match the channel's schema | thrown by `publish`; handed to `onError` on the subscribing side |
+| `CLOSED` | `subscribe()` on a closed `createRawSubscriber` | thrown by `subscriber.subscribe` |
 
 `error.key` is the channel's name. `defineChannel` refuses an empty name with
 a `TypeError`, at definition time.
+
+## Dynamic raw channels
+
+`subscribe` opens one Redis connection per channel and parses every message
+with a schema. When the names are known only at runtime (`room:42`) or the
+messages have a codec of your own, use one shared subscriber and raw strings:
+
+```ts
+import { createRawSubscriber, publishRaw } from '@softistx/redis';
+
+const subscriber = createRawSubscriber(redis.client, {
+	// drops Bun gave up on, refused SUBSCRIBEs, throwing or rejecting handlers
+	onError: (error, { channel, raw }) => log.warn({ channel, raw }, error),
+});
+
+const room = subscriber.subscribe(`room:${id}`, async (raw) => socket.send(raw), {
+	signal: request.signal, // closes the subscription when aborted
+});
+await subscriber.ready(); // the SUBSCRIBE and UNSUBSCRIBE commands issued so far are done
+
+await publishRaw(redis.client, `room:${id}`, myCodec.encode(event)); // a string, as is
+
+await room.close();       // the last close of a name sends UNSUBSCRIBE
+await subscriber.close(); // closes the one connection; idempotent
+```
+
+- **One connection.** The first `subscribe()` duplicates the client once.
+  Handlers of the same name share one SUBSCRIBE (counted); a name is
+  unsubscribed when its last handler closes. The subscriber is
+  `AsyncDisposable`, like each `Subscription`.
+- **Reconnects.** Bun reconnects a dropped connection but does not restore its
+  subscriptions: the subscriber subscribes every live name again when the
+  connection is back, once per message. When Bun gives up (its `maxRetries`
+  spent, about 30 s by default) or Redis was down at the first `subscribe()`,
+  the subscriber opens a new connection itself, after a backoff of 250 ms
+  doubling up to 10 s, until Redis answers; names added or closed meanwhile
+  are honoured. The timer is unref'd and `close()` clears it.
+- **At most once.** A message published while the connection is down is lost.
+  Nothing replays it.
+- **Errors.** `onError(error, { channel?, raw? })` receives the connection and
+  command errors (no `channel`), and what a handler throws or rejects with
+  (`channel` and `raw` set). A quick drop that Bun recovers by itself is not an
+  error: only a connection it gives up on is reported, and a failed attempt to
+  reopen may be reported more than once. The other handlers of the name still
+  hear the message. The default `onError` writes to `console.error`.
+- **`ready()`** resolves once the commands issued so far are done, a
+  `Subscription.close()` included (which itself waits at most one second); while
+  Redis is down it waits for the connection. It never rejects.
+- **Closing.** `subscribe()` on a closed subscriber throws a `RedisError` with
+  `code: 'CLOSED'`. The subscriber is not closed by `openRedis(...).close()`:
+  close it before the client.
+- `publishRaw(client, name, raw)` gives the number of subscribers Redis handed
+  the message to, like `publish`.
 
 ## Keyed streams
 

@@ -805,11 +805,30 @@ await using running = await subscribe(
 | `subscribe(client, channel, handler, options?)` | listens, each message parsed by the schema. Gives a `Subscription` |
 | `SubscribeOptions.onError` | `(error: unknown, raw: string) => void`, called **instead of** the handler for a message that does not parse or a handler that throws. Defaults to `console.error` |
 | `Subscription` | `{ channel, close() }`, also `AsyncDisposable`. `close()` is idempotent |
+| `publishRaw(client, name, raw)` | publishes a string as it is on a channel named at runtime: no schema, no JSON. Gives the number of subscribers |
+| `createRawSubscriber(client, { onError? })` | one shared, reconnecting subscriber connection for runtime channel names, raw strings. `subscribe(name, handler, { signal? })`, `ready()`, `close()`; `AsyncDisposable`. `onError(error, { channel?, raw? })` (below) |
 
 `subscribe` **duplicates** the client, because a subscriber connection can run
 most other commands no longer — Redis's own rule. `close()` gives that copy
 back; the client passed in is untouched and is still the one to `publish`
 with. Each subscription is one more connection.
+
+Dynamic raw channels, for a name known only at runtime (`room:42`) and a codec
+of your own: one duplicate of the client carries every SUBSCRIBE, counted per
+name, and subscribes again after a reconnect, an outage included
+([guide](docs/guide/channels.md#dynamic-raw-channels)). A handler may be async;
+its rejection goes to `onError`.
+
+```ts
+const subscriber = createRawSubscriber(redis.client, {
+	onError: (error, { channel }) => log.warn({ channel }, error),
+});
+const room = subscriber.subscribe(`room:${id}`, (raw) => send(raw)); // raw string
+await subscriber.ready(); // every SUBSCRIBE acknowledged
+await publishRaw(redis.client, `room:${id}`, 'hello');
+await room.close(); // the last close of a name sends UNSUBSCRIBE
+await subscriber.close();
+```
 
 **Keyed streams.** A channel defined with a `key(message)` selector gives
 `redis.channels.<name>.stream(key, { bufferSize? })`, an `AsyncGenerator` of the
@@ -937,9 +956,10 @@ if (error instanceof RedisError && error.code === 'LOCK_HELD') { … }
 | `LOCK_LOST` | the work finished, but the lock had already expired |
 | `INVALID` | a value does not match the schema it is stored or published under; also a raw cache's `ttlMs` that is not a whole number above zero |
 | `CONNECTION` | `closeRedis()` closed every client while this `connectRedis` was still connecting |
+| `CLOSED` | `subscribe()` on a `createRawSubscriber` that was closed |
 | `PING_TIMEOUT` | `ping` gave up waiting. **Returned** on `{ ok: false, error }`, never thrown |
 
-`key` is `''` for those last two — they are about the connection, not a key —
+`key` is `''` for `CONNECTION`, `CLOSED` and `PING_TIMEOUT` — they are about a connection, not a key —
 and it is never the URI, which may carry a password.
 
 **Some `TypeError`s come earlier, at definition time**, and normally at
@@ -1016,6 +1036,14 @@ Each is a `@ts-expect-error` case in `test/types/redis.ts`.
 
 ## Traps
 
+- **A raw subscriber is at most once, and `openRedis` does not close it.**
+  `createRawSubscriber` subscribes again after a drop, but a message published
+  while its connection is down is lost, and a handler that is slow or async is
+  not awaited before the next message. `openRedis(...).close()` closes the
+  clients it opened, not a subscriber you made from `redis.client`: close the
+  subscriber yourself, before the client. A handler's rejection is reported to
+  `onError`; a quick drop that Bun recovers on its own is silent, only a
+  connection it gives up on reaches `onError` — [more](docs/guide/channels.md#dynamic-raw-channels).
 - **The local fallback of a keyed channel is opt-in and local.** With
   `fallback: 'local'`, a `publish` that fails on the transport hands the parsed
   message to this process's open `stream()` iterators of its key and resolves
