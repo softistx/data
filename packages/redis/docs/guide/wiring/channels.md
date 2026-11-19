@@ -26,7 +26,7 @@ page is about what the wiring adds.
 | Member | | |
 | --- | --- | --- |
 | `name` | `string` | the channel's name in Redis, prefix included — `myapp:prod:user.created` |
-| `publish(payload)` | `Promise<number>` | checks the payload against the schema, publishes it, and gives back the number of subscribers Redis handed it to |
+| `publish(payload)` | `Promise<number>` | checks the payload against the schema, publishes it, and gives back the number of subscribers Redis handed it to (two subscriptions to one channel on one client share one connection, so they count once) |
 | `subscribe(handler, options?)` | `Promise<Subscription>` | listens, each message parsed by the schema, and records the subscription |
 | `stream(key, options?)` | `AsyncGenerator<T>` | the messages whose `key` selector gives `key`; see [Keyed streams](#keyed-streams) |
 | `close()` | `Promise<void>` | stops every stream of the channel and closes their shared subscription |
@@ -38,6 +38,8 @@ the message, and nothing is stored or replayed.
 | `SubscribeOptions` | Type | Default | Effect |
 | --- | --- | --- | --- |
 | `onError` | `(error: unknown, raw: string) => void` | `console.error` | called **instead of** the handler for a message the schema refuses, and for an error the handler throws |
+| `onConnectionError` | `(error: unknown) => void` | `console.error` | the shared subscriber connection's errors (a drop Bun gave up on, a refused SUBSCRIBE), for every subscription of the client |
+| `signal` | `AbortSignal` | none | bounds the wait for SUBSCRIBE and closes the subscription when aborted; `redis.close()` during a pending subscribe rejects it with `CLOSED` |
 
 ```ts
 await redis.channels.created.subscribe(

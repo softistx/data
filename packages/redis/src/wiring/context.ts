@@ -76,11 +76,18 @@ export interface WiringContext {
 	 *
 	 * Mutable, and deliberately: a subscription holds a connection duplicated
 	 * from the client, so one nobody closes is a leak that outlives the Redis.
-	 * `close()` empties this before it closes the clients.
+	 * `close()` empties this before it closes the clients. A subscription
+	 * still pending then is stopped through `abort`.
 	 */
 	readonly subscriptions: Set<Subscription>;
 	/** The first accepted `close()`'s promise, which every later call returns. Mutable, like `subscriptions`. */
 	closing?: Promise<void>;
+	/**
+	 * Aborted by the first `close()`, so a `subscribe` still waiting for its
+	 * connection stops and gives its subscriber back instead of outliving the
+	 * Redis. Mutable state, like `subscriptions`.
+	 */
+	readonly abort: AbortController;
 }
 
 /** The instance of a Redis object under `name`, or the reason there is none. */

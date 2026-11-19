@@ -801,17 +801,21 @@ await using running = await subscribe(
 
 | | |
 | --- | --- |
-| `publish(client, channel, payload)` | checks the payload, then publishes. Gives the number of subscribers Redis handed it to |
+| `publish(client, channel, payload)` | checks the payload, then publishes. Gives the number of subscribers Redis handed it to (two subscriptions to one channel on one client share one connection, so they count once) |
 | `subscribe(client, channel, handler, options?)` | listens, each message parsed by the schema. Gives a `Subscription` |
 | `SubscribeOptions.onError` | `(error: unknown, raw: string) => void`, called **instead of** the handler for a message that does not parse or a handler that throws. Defaults to `console.error` |
+| `SubscribeOptions.onConnectionError`, `SubscribeOptions.signal` | `(error: unknown) => void` for the shared connection's errors (default `console.error`); an `AbortSignal` that bounds the wait for SUBSCRIBE and closes the subscription |
 | `Subscription` | `{ channel, close() }`, also `AsyncDisposable`. `close()` is idempotent |
 | `publishRaw(client, name, raw)` | publishes a string as it is on a channel named at runtime: no schema, no JSON. Gives the number of subscribers |
 | `createRawSubscriber(client, { onError? })` | one shared, reconnecting subscriber connection for runtime channel names, raw strings. `subscribe(name, handler, { signal? })`, `ready()`, `close()`; `AsyncDisposable`. `onError(error, { channel?, raw? })` (below) |
 
 `subscribe` **duplicates** the client, because a subscriber connection can run
-most other commands no longer — Redis's own rule. `close()` gives that copy
-back; the client passed in is untouched and is still the one to `publish`
-with. Each subscription is one more connection.
+most other commands no longer — Redis's own rule. Every `subscribe` on a
+client, and every `redis.channels.<key>.subscribe`, shares one reconnecting
+connection (the one `createRawSubscriber` keeps): it subscribes again after a
+Redis restart, a message published while it is down is lost, and the last
+`close()` closes it. The client passed in is untouched and is still the one to
+`publish` with. Two subscriptions to one channel on one client share one connection, so they count once in `publish`'s result. Connection errors go to `onConnectionError` (default `console.error`).
 
 Dynamic raw channels, for a name known only at runtime (`room:42`) and a codec
 of your own: one duplicate of the client carries every SUBSCRIBE, counted per
@@ -1087,7 +1091,8 @@ Each is a `@ts-expect-error` case in `test/types/redis.ts`.
   `load`, and the last one's value is what stays. Wrap it in `withLock` where
   loading is expensive or must happen once.
 - **Pub/sub is fire-and-forget.** `publish` gives the number of subscribers
-  Redis handed the message to — not a delivery guarantee. A subscriber that is
+  Redis handed the message to — not a delivery guarantee (two subscriptions to
+  one channel on one client share one connection, so they count once). A subscriber that is
   not connected at that instant never sees it, and nothing is replayed. Use a
   stream, or the [queue](#queue), where a message must not be lost.
 - **A handler's error never reaches your caller.** It goes to `onError`, which

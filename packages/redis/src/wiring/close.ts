@@ -1,6 +1,16 @@
+import { RedisError } from '../errors/redis-error';
 import { closeLife } from '../queue/binding/life';
 import { durationMs } from '../queue/duration';
 import type { WiringContext } from './context';
+
+/** What a `channels.<key>.subscribe` reports when this Redis closed under it. */
+export function closedWhileSubscribing(name: string): RedisError {
+	return new RedisError(
+		'CLOSED',
+		name,
+		`channels subscribe on "${name}": this Redis was closed while subscribing`,
+	);
+}
 
 /**
  * Closes the queues, then the subscriptions, then the clients.
@@ -8,9 +18,10 @@ import type { WiringContext } from './context';
  * In that order, and not the other way: the queues' workers and pending
  * `finished` calls ride on the clients and the subscriptions, and a worker
  * given its `grace` must finish its jobs while the connections are still up.
- * A subscription holds a connection duplicated from the client, and
- * unsubscribing on a closed client is an error nobody asked for. A worker or
- * a subscription that fails to close still leaves the Redis closed: the first
+ * The subscriptions of a client share one connection duplicated from it, and
+ * unsubscribing on a closed client is an error nobody asked for. A `subscribe`
+ * still waiting for its connection is aborted first. A worker or a
+ * subscription that fails to close still leaves the Redis closed: the first
  * failure is thrown once everything is. `grace` is already checked;
  * `undefined` is each worker's default.
  */
@@ -61,6 +72,9 @@ export function closeRedis(
 			),
 		);
 	}
-	ctx.closing ??= closeAll(ctx, grace);
+	if (ctx.closing === undefined) {
+		ctx.abort.abort(closedWhileSubscribing(''));
+		ctx.closing = closeAll(ctx, grace);
+	}
 	return ctx.closing;
 }
