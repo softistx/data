@@ -9,7 +9,11 @@ import {
 import { slowPingErrorName } from '../../test/driver';
 import { rejectionMessage } from '../../test/rejection';
 import { startMongo, type TestServer } from '../../test/server';
-import { ConnectionError, DataError, UriConflictError } from '../errors/data-error';
+import {
+	ConnectionError,
+	DataError,
+	UriConflictError,
+} from '../errors/data-error';
 import { closeMongo, connectMongo } from './connect';
 
 let t: TestServer;
