@@ -91,7 +91,11 @@ describe('accessProblems', () => {
 		expect(
 			accessProblems({ name: '@softistx/redis', publishConfig: npmjs }),
 		).toEqual([]);
-		for (const name of ['@softistx/mongo', '@softistx/mongo-meilisearch']) {
+		for (const name of [
+			'@softistx/mongo',
+			'@softistx/meilisearch',
+			'@softistx/mongo-meilisearch',
+		]) {
 			expect(accessProblems({ name, publishConfig: npmjs })).toEqual([]);
 		}
 		expect(
@@ -115,6 +119,45 @@ describe('accessProblems', () => {
 		});
 		expect(problems).toHaveLength(1);
 		expect(problems[0]).toStartWith('@softistx/drizzle:');
+	});
+
+	test('refuses a public package that depends on or peers a private @softistx package', () => {
+		const npmjs = {
+			registry: 'https://registry.npmjs.org',
+			access: 'public',
+		};
+		const problems = accessProblems({
+			name: '@softistx/mongo-meilisearch',
+			publishConfig: npmjs,
+			peerDependencies: {
+				'@softistx/meilisearch': '^0.7.0',
+				'@softistx/drizzle': '^1.0.0',
+			},
+			dependencies: { '@softistx/backup': '^1.0.0', zod: '^4.0.0' },
+		});
+		expect(problems).toHaveLength(2);
+		expect(problems.join('\n')).toContain('@softistx/drizzle');
+		expect(problems.join('\n')).toContain('@softistx/backup');
+		expect(
+			accessProblems({
+				name: '@softistx/mongo-meilisearch',
+				publishConfig: npmjs,
+				peerDependencies: { '@softistx/mongo': '^0.30.0', mongodb: '>=7' },
+			}),
+		).toEqual([]);
+	});
+
+	test('a private package may depend on a public one', () => {
+		expect(
+			accessProblems({
+				name: '@softistx/drizzle-meilisearch',
+				publishConfig: {
+					registry: 'https://npm.softistx.com',
+					access: 'restricted',
+				},
+				peerDependencies: { '@softistx/meilisearch': '^0.7.0' },
+			}),
+		).toEqual([]);
 	});
 
 	test('refuses a package with no publishConfig', () => {

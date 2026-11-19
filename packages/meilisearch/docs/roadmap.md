@@ -37,6 +37,8 @@ _Nothing queued._
 
 ## Shipped
 
+- **Public on npmjs** — `bun add @softistx/meilisearch` with no registry setting
+  and no token.
 - **A uid is checked where it is defined** — `defineIndex` refuses a uid
   Meilisearch would refuse (empty, over 400 characters, or holding anything
   but ASCII letters, digits, `-` and `_`) with a `TypeError` that names the

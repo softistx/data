@@ -81,6 +81,8 @@ _Nothing queued._
 
 ## Shipped
 
+- **Public on npmjs** — `bun add @softistx/mongo` with no registry setting
+  and no token.
 - **`scopeToTenant()`, a tenant-bound repository** — `scopeToTenant(collection,
   tenantId)` filters every read and write on the tenant field, stamps it on
   create, checks ownership on writes by id, refuses patches that touch it and

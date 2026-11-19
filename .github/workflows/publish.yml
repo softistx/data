@@ -32,7 +32,11 @@ jobs:
   publish:
     name: Publish
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
-    timeout-minutes: 20
+    # The last real release took 1 h 52 min, and the first tag after the CI
+    # freeze carries a backlog of unpublished versions: generous on purpose, a
+    # publish killed half-way is worse than one waited on (a rerun finishes it,
+    # but the limit only has to stop a run that has hung).
+    timeout-minutes: 120
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

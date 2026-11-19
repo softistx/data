@@ -53,8 +53,8 @@ The peers each package adds, with their versions, are in
 needs `typescript` 6 or 7. The bridges peer the packages they join, so install
 both sides.
 
-`@softistx/redis`, `@softistx/mongo` and `@softistx/mongo-meilisearch` are
-public on npmjs: `bun add` needs no registry setting for them. The other
+`@softistx/redis`, `@softistx/mongo`, `@softistx/meilisearch` and
+`@softistx/mongo-meilisearch` are public on npmjs: `bun add` needs no registry setting for them. The other
 packages are private on `npm.softistx.com`: the app's `bunfig.toml` points
 the `@softistx` scope at `https://npm.softistx.com/` with the read token
 (`$NPM_REGISTRY_TOKEN`; npmjs packages are mirrored there, so the scope route

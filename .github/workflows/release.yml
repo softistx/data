@@ -26,11 +26,9 @@ jobs:
     name: Release
     # The runner comes from the org variable CI_RUNNER_LIBS.
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
-    # Measured on the 60 runs up to 2026-09-27: 3 to 7 minutes, most of it
-    # `bun install` before the setup action skipped redis-memory-server's
-    # postinstall. Generous on purpose: a publish killed half-way is worse
-    # than one waited on, and the concurrency group above never cancels one
-    # under way — this only stops a run that has hung.
+    # The job installs and opens the Version PR, nothing else (it publishes
+    # nothing and no longer builds): a few minutes, most of it `bun install`.
+    # The limit only stops a run that has hung.
     timeout-minutes: 20
     steps:
       - name: Checkout code

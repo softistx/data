@@ -208,7 +208,7 @@ describe('publish targets', () => {
 });
 
 describe('parseTarget', () => {
-	test('no flag is softistx', () => {
+	test('no flag is all', () => {
 		expect(parseTarget([])).toBe('all');
 		expect(parseTarget(['--other'])).toBe('all');
 	});
