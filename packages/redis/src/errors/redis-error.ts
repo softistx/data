@@ -15,6 +15,11 @@ export type RedisErrorCode =
 	 * caller unchanged; this is only what *this* package decides.
 	 */
 	| 'CONNECTION'
+	/**
+	 * A `createRawSubscriber` was used after `close()`. Never about Redis
+	 * itself, so its `key` is empty.
+	 */
+	| 'CLOSED'
 	/** `ping` gave up waiting. It is returned on the result, never thrown. */
 	| 'PING_TIMEOUT';
 

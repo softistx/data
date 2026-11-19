@@ -26,7 +26,7 @@ pages are under `guide/guard/`.
 | [Connections](guide/connections.md) | you are opening a client, sharing it between modules, checking its health, or closing it on shutdown |
 | [Caches](guide/cache.md) | you want a value kept for a while, keyed by what identifies it and checked against a schema both ways; or plain strings with a lifetime in milliseconds, with `defineRawCache` |
 | [Locks](guide/locks.md) | one job, one worker: a cron that must not run twice, a migration, anything that must happen once |
-| [Pub/sub](guide/channels.md) | one process publishes an event and others react to it, with the payload typed by a schema |
+| [Pub/sub](guide/channels.md) | one process publishes an event and others react to it, with the payload typed by a schema, or raw strings on runtime-named channels over one reconnecting subscriber |
 | [Presence](guide/presence.md) | you want to know who is currently at something — viewers of a document, users in a room — where each member expires on its own unless it keeps refreshing, with `definePresence`, `join`, `refresh`, `leave`, `list`, and `localPresence` without Redis |
 | [Unique counts](guide/unique-counts.md) | you want the approximate number of distinct users or clients per day or hour, cheaply, with `defineUniqueCounter`, `add`, `count` and `merge` |
 | [Streams](guide/streams.md) | you want an append-only log per room or job that late readers can replay and live readers can follow: `defineStream`, `append` under a cap, `range`, a blocking `read`, `follow`, `trim` and `expire` |
