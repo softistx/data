@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.21.1
+
+### Patch Changes
+
+- [#416](https://github.com/softistx/nxgt-data/pull/416) [`5bb5033`](https://github.com/softistx/nxgt-data/commit/5bb5033b40eaf23e7728d2d8d85dda5711eff1c8) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `@softistx/redis` is now public on npmjs (`publishConfig` points at `https://registry.npmjs.org`, `access: public`). Install it with `bun add @softistx/redis`; no registry setting or token is needed any more. The code and the API are unchanged.
+
 ## 0.21.0
 
 ### Minor Changes
