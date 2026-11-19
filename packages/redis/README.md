@@ -961,16 +961,17 @@ if (error instanceof RedisError && error.code === 'LOCK_HELD') { … }
 | `INVALID` | a value does not match the schema it is stored or published under; also a raw cache's `ttlMs` that is not a whole number above zero |
 | `CONNECTION` | `closeRedis()` closed every client while this `connectRedis` was still connecting |
 | `CLOSED` | `subscribe()` on a `createRawSubscriber` that was closed |
+| `URI_CONFLICT` | `connectRedis` for a URI already connected with other options |
 | `PING_TIMEOUT` | `ping` gave up waiting. **Returned** on `{ ok: false, error }`, never thrown |
 
-`key` is `''` for `CONNECTION`, `CLOSED` and `PING_TIMEOUT` — they are about a connection, not a key —
+`key` is `''` for `CONNECTION`, `CLOSED`, `URI_CONFLICT` and `PING_TIMEOUT` — they are about a connection, not a key —
 and it is never the URI, which may carry a password.
 
 **Some `TypeError`s come earlier, at definition time**, and normally at
 import: `defineCache` refuses an empty `name` and a `ttl` that is not a finite
 number above zero, and `defineChannel` and `defineRawCache` refuse an empty
 `name`.
-`connectRedis` throws a `TypeError` when a URI is already connected with other
+`connectRedis` throws a `RedisError` `URI_CONFLICT` when a URI is already connected with other
 options. Redis's own failures come back as they are, from Bun's client.
 
 `GuardError` is what the rate limits, quotas and idempotency throw, with a `code` and
@@ -1110,7 +1111,7 @@ Each is a `@ts-expect-error` case in `test/types/redis.ts`.
 
 - **…but then every other call for that URI must pass it too.** The options
   must match at each call, or `connectRedis` throws
-  `TypeError: this URI is already connected with other options` — and the
+  `RedisError` `URI_CONFLICT` (`this URI is already connected with other options`) — and the
   message withholds the URI, because it may carry a password. A startup check
   with `autoReconnect: false` and an application `connectRedis(url)` is the
   usual way to hit this: give the check its own URI, close it before the
