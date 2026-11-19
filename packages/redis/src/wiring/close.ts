@@ -23,7 +23,9 @@ export async function closeAll(
 		// In parallel: each close may wait out a Redis that is down.
 		const subscriptions = [...ctx.subscriptions];
 		ctx.subscriptions.clear();
-		await Promise.all(subscriptions.map((subscription) => subscription.close()));
+		await Promise.all(
+			subscriptions.map((subscription) => subscription.close()),
+		);
 		for (const instance of ctx.instances) {
 			instance.background?.stop();
 			await instance.connection?.close();
