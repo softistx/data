@@ -98,7 +98,7 @@ that disagrees is refused:
 ```ts
 await connectRedis(uri, { maxRetries: 3 });
 await connectRedis(uri, { maxRetries: 9 });
-// TypeError: connectRedis: this URI is already connected with other options.
+// RedisError (URI_CONFLICT): connectRedis: this URI is already connected with other options.
 ```
 
 The message never contains the URI: it may carry a password. See
@@ -197,7 +197,7 @@ gets this very client, not a second connection.
 
 | Thrown | `code` | When |
 | --- | --- | --- |
-| `TypeError` | — | a URI already connected with other options |
+| `RedisError` | `URI_CONFLICT` | a URI already connected with other options (`key` is `''`) |
 | `RedisError` | `CONNECTION` | `closeRedis()` ran while this connect was still connecting |
 | `RedisError` | `PING_TIMEOUT` | `ping` gave up waiting — **returned** on `{ ok: false, error }`, never thrown |
 

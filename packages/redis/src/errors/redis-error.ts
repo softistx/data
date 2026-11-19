@@ -20,6 +20,11 @@ export type RedisErrorCode =
 	 * itself, so its `key` is empty.
 	 */
 	| 'CLOSED'
+	/**
+	 * `connectRedis` for a URI that is already connected with other options.
+	 * Never about one key, so its `key` is empty, and never the URI.
+	 */
+	| 'URI_CONFLICT'
 	/** `ping` gave up waiting. It is returned on the result, never thrown. */
 	| 'PING_TIMEOUT';
 
@@ -34,7 +39,7 @@ export class RedisError extends Error {
 
 	/**
 	 * `key` is empty for the failures that are about the connection rather
-	 * than one key: `CONNECTION` and `PING_TIMEOUT`. It is never the URI — a
+	 * than one key: `CONNECTION`, `CLOSED`, `URI_CONFLICT` and `PING_TIMEOUT`. It is never the URI — a
 	 * connection string holds the password, and this package prints none.
 	 */
 	constructor(

@@ -61,6 +61,20 @@ describe('connectRedis', () => {
 		}
 	});
 
+	test('the refusal is a RedisError URI_CONFLICT with an empty key', async () => {
+		const one = await connectRedis(servers.redis.uri, { maxRetries: 3 });
+		try {
+			const error = await rejection(
+				connectRedis(servers.redis.uri, { maxRetries: 9 }),
+			);
+			expect(error).toBeInstanceOf(RedisError);
+			expect((error as RedisError).code).toBe('URI_CONFLICT');
+			expect((error as RedisError).key).toBe('');
+		} finally {
+			await one.close();
+		}
+	});
+
 	test('a URI is never in the refusal: it may carry a password', async () => {
 		const one = await connectRedis(servers.redis.uri, { maxRetries: 3 });
 		try {

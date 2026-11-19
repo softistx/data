@@ -60,7 +60,9 @@ function share(uri: string, options: RedisOptions): Shared {
 		// inside the options is compared by reference, which is what is wanted.
 		if (!Bun.deepEquals(found.options, options)) {
 			// The URI is not in the message: it may carry a password.
-			throw new TypeError(
+			throw new RedisError(
+				'URI_CONFLICT',
+				'',
 				'connectRedis: this URI is already connected with other options. ' +
 					'Pass the same options everywhere, or close the first connection.',
 			);
