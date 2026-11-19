@@ -4,6 +4,7 @@ import { MIRROR, NPMJS, type Pkg } from './targets';
 
 const published = new Set<string>();
 const attempts: string[] = [];
+const tags: string[] = [];
 let failOn: string | null = null;
 let throwOn: string | null = null;
 
@@ -18,6 +19,10 @@ const deps = {
 		published.add(r.label);
 		return { ok: true, output: '' };
 	},
+	tag: async (t: string) => {
+		tags.push(t);
+		return null;
+	},
 } as unknown as Deps;
 
 const pkg: Pkg = {
@@ -31,6 +36,7 @@ const pkg: Pkg = {
 beforeEach(() => {
 	published.clear();
 	attempts.length = 0;
+	tags.length = 0;
 	failOn = null;
 	throwOn = null;
 });
@@ -41,6 +47,7 @@ describe('publishPackage, npmjs target', () => {
 			'published',
 		);
 		expect(attempts).toEqual([NPMJS.label, MIRROR.label]);
+		expect(tags).toEqual(['@softistx/redis@1.0.0']);
 	});
 
 	test('skips each registry that already has the version', async () => {
@@ -57,6 +64,7 @@ describe('publishPackage, npmjs target', () => {
 		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
 			'mirror-failed',
 		);
+		expect(tags).toEqual(['@softistx/redis@1.0.0']);
 		expect(published.has(NPMJS.label)).toBe(true);
 		failOn = null;
 		attempts.length = 0;
@@ -79,5 +87,6 @@ describe('publishPackage, npmjs target', () => {
 			'failed',
 		);
 		expect(attempts).toEqual([NPMJS.label]);
+		expect(tags).toEqual([]);
 	});
 });

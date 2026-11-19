@@ -16,9 +16,18 @@ export type Outcome = 'published' | 'failed' | 'mirror-failed' | 'up-to-date';
 export type Deps = {
 	isPublished: typeof isPublished;
 	publishTo: typeof publishTo;
+	/** Creates the git tag; returns an error text when it could not. */
+	tag: (tag: string) => Promise<string | null>;
 };
 
-const REAL_DEPS: Deps = { isPublished, publishTo };
+const REAL_DEPS: Deps = {
+	isPublished,
+	publishTo,
+	tag: async (tag) => {
+		const r = await $`git tag --force ${tag}`.cwd(ROOT).quiet().nothrow();
+		return r.exitCode === 0 ? null : r.stderr.toString().trim();
+	},
+};
 
 type Step = 'skip' | 'published' | 'mirror-failed' | 'failed';
 
@@ -101,10 +110,10 @@ export async function publishPackage(
 	// way `changeset publish` would. `--force` because a re-run after a partial
 	// failure must not stop on a tag it already made.
 	const tag = `${pkg.name}@${pkg.version}`;
-	const tagged = await $`git tag --force ${tag}`.cwd(ROOT).quiet().nothrow();
-	if (tagged.exitCode !== 0) {
+	const tagError = await deps.tag(tag);
+	if (tagError !== null) {
 		console.error(`  warning   could not tag ${tag}`);
-		console.error(`            ${tagged.stderr.toString().trim()}`);
+		console.error(`            ${tagError}`);
 	}
 
 	// v1 parsed this stdout line; keep it so a leftover runner still creates
