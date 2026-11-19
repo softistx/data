@@ -6,9 +6,13 @@ import {
 	appendChangesetsOutput,
 	changesetsGitTagEvent,
 	inDependencyOrder,
+	isAlreadyPublishedError,
+	isNpmjsPackage,
 	isPublished,
 	type Pkg,
 	publishBunfig,
+	registriesFor,
+	NPMJS,
 	REGISTRIES,
 	type Registry,
 } from './publish';
@@ -157,5 +161,31 @@ describe('dual publish', () => {
 		const text = publishBunfig(REGISTRIES[0] as Registry);
 		expect(text).toContain('url = "https://npm.softistx.com/"');
 		expect(text).toContain('token = "$NPM_REGISTRY_PUBLISH_TOKEN"');
+	});
+});
+
+describe('publish targets', () => {
+	const npmjs = { registry: 'https://registry.npmjs.org' };
+	const priv = { registry: 'https://npm.softistx.com' };
+
+	test('a package whose publishConfig names npmjs goes to npmjs only, from publish.yml', () => {
+		expect(isNpmjsPackage(npmjs)).toBe(true);
+		expect(registriesFor(npmjs, 'npmjs')).toEqual([NPMJS]);
+		expect(registriesFor(npmjs, 'softistx')).toEqual([]);
+	});
+
+	test('every other package keeps the two registries, and publish.yml leaves it alone', () => {
+		expect(registriesFor(priv, 'softistx')).toEqual(REGISTRIES);
+		expect(registriesFor({}, 'softistx')).toEqual(REGISTRIES);
+		expect(registriesFor(priv, 'npmjs')).toEqual([]);
+	});
+
+	test('E409 "previously staged" counts as published', () => {
+		expect(
+			isAlreadyPublishedError(
+				'npm error code E409\nnpm error 409 Conflict - Cannot publish over previously staged version 1.0.0',
+			),
+		).toBe(true);
+		expect(isAlreadyPublishedError('npm error code E403')).toBe(false);
 	});
 });

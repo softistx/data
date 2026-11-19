@@ -27,6 +27,10 @@
  * `$GITHUB_TOKEN`). A version already on a registry is skipped there only, so
  * a re-run after a half-done publish completes the missing side.
  *
+ * `--target=npmjs` (publish.yml) publishes only the packages whose
+ * `publishConfig.registry` is npmjs, with `$NPM_TOKEN`; without it only the
+ * others, to the two registries above.
+ *
  * Credentials never touch disk: each publish gets a throwaway bunfig that
  * names the registry and reads its token from the environment
  * (`token = "$VAR"`). Nothing is written to `~/.npmrc`. `PUBLISH_DRY_RUN=1` adds
@@ -77,12 +81,52 @@ export const REGISTRIES: readonly Registry[] = [
 	},
 ];
 
+/**
+ * The public registry (owner, 2026-11-18): a package whose
+ * `publishConfig.registry` names it goes there only, from `publish.yml`
+ * (`--target=npmjs`, token `NPM_TOKEN`); the release workflow publishes every
+ * other package to `REGISTRIES` and leaves it alone.
+ */
+export const NPMJS: Registry = {
+	label: 'npmjs',
+	url: 'https://registry.npmjs.org',
+	tokenEnv: 'NPM_TOKEN',
+};
+
 export type Pkg = {
 	name: string;
 	version: string;
 	dir: string;
 	deps: Set<string>;
+	/** `publishConfig.registry`, when the manifest names one. */
+	registry?: string;
 };
+
+/** Whether the manifest sends this package to npmjs. */
+export function isNpmjsPackage(pkg: Pick<Pkg, 'registry'>): boolean {
+	return pkg.registry?.replace(/\/$/, '') === NPMJS.url;
+}
+
+/** The registries a package goes to in this run; none when the run is the other target's. */
+export function registriesFor(
+	pkg: Pick<Pkg, 'registry'>,
+	target: 'softistx' | 'npmjs',
+): readonly Registry[] {
+	if (target === 'npmjs') return isNpmjsPackage(pkg) ? [NPMJS] : [];
+	return isNpmjsPackage(pkg) ? [] : REGISTRIES;
+}
+
+/**
+ * npm answers E409 "Cannot publish over previously staged version" when the
+ * version was just published and is not yet visible (several tag runs of one
+ * commit): the version is on its way, not a failure.
+ */
+export function isAlreadyPublishedError(output: string): boolean {
+	return (
+		/E409|409 Conflict/i.test(output) &&
+		/previously staged version|cannot publish over/i.test(output)
+	);
+}
 
 async function readPackages(): Promise<Pkg[]> {
 	const pkgs: Pkg[] = [];
@@ -102,6 +146,7 @@ async function readPackages(): Promise<Pkg[]> {
 			version: m.version,
 			dir: join(ROOT, rel.replace(/\/package\.json$/, '')),
 			deps,
+			registry: m.publishConfig?.registry,
 		});
 	}
 	return pkgs;
@@ -193,7 +238,10 @@ async function publishTo(
 	};
 	try {
 		await writeFile(manifestPath, `${JSON.stringify(manifest, null, '\t')}\n`);
-		const flags = dryRun ? ['--dry-run'] : [];
+		const flags = [
+			...(dryRun ? ['--dry-run'] : []),
+			...(registry === NPMJS ? ['--access', 'public'] : []),
+		];
 		const result =
 			await $`bun publish --config=${config} --registry=${registry.url} ${flags}`
 				.cwd(pkg.dir)
@@ -209,7 +257,10 @@ async function publishTo(
 }
 
 async function main(): Promise<void> {
-	const packages = inDependencyOrder(await readPackages());
+	const target = process.argv.includes('--target=npmjs') ? 'npmjs' : 'softistx';
+	const packages = inDependencyOrder(await readPackages()).filter(
+		(p) => registriesFor(p, target).length > 0,
+	);
 	let published = 0;
 	let failed = 0;
 	const changesetsOutput = process.env.CHANGESETS_OUTPUT;
@@ -221,7 +272,7 @@ async function main(): Promise<void> {
 			let pkgFailed = false;
 			let pkgPublished = false;
 
-			for (const registry of REGISTRIES) {
+			for (const registry of registriesFor(pkg, target)) {
 				if (await isPublished(pkg.name, pkg.version, registry)) {
 					console.log(
 						`  skip      ${pkg.name}@${pkg.version} on ${registry.label} (already published)`,
@@ -229,6 +280,12 @@ async function main(): Promise<void> {
 					continue;
 				}
 				const { ok, output } = await publishTo(pkg, registry, configDir);
+				if (!ok && isAlreadyPublishedError(output)) {
+					console.log(
+						`  skipped   ${pkg.name}@${pkg.version} on ${registry.label} (already published, staged)`,
+					);
+					continue;
+				}
 				if (ok) {
 					pkgPublished = true;
 					console.log(
@@ -288,7 +345,8 @@ async function main(): Promise<void> {
 	if (failed > 0) {
 		console.error(
 			'\nA publish failed. A 401 or 403 means NPM_REGISTRY_PUBLISH_TOKEN\n' +
-				'(npm.softistx.com) or GITHUB_TOKEN (`packages: write`, GitHub\n' +
+				'(npm.softistx.com), NPM_TOKEN (npmjs, `--target=npmjs`)\n' +
+				'or GITHUB_TOKEN (`packages: write`, GitHub\n' +
 				'Packages) lacks access. See AGENTS.md.',
 		);
 		process.exit(1);

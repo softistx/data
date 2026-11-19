@@ -1,0 +1,43 @@
+name: Publish
+
+# Publishes the packages that are public on npmjs (publishConfig.registry =
+# https://registry.npmjs.org: @softistx/redis). The other packages go to
+# npm.softistx.com from release.yml. Versions are made by the Version PR; the
+# release owner then tags from an up-to-date `develop`
+# (`bunx changeset tag && git push --follow-tags`): a tag `v*` or
+# `<pkg>@<x.y.z>` publishes every npmjs package whose version is not on npm
+# yet. CI never tags. Several tags of one commit share the sha concurrency
+# group. scripts/publish.ts --target=npmjs skips versions already on npm (E409
+# "previously staged" counts as published).
+on:
+  push:
+    tags: ["v*", "**@*"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup
+        uses: ./.github/actions/setup
+      # Builds, checks the artifacts, then publishes (bun publish, token from
+      # the environment through a throwaway bunfig, nothing on disk).
+      - name: Publish
+        run: bun run changeset:publish:npm
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

@@ -5,7 +5,7 @@ Instructions for any coding agent working in `nxgt-data`.
 ## What this repository is
 
 The `@softistx/*` packages for data access, published to npm.softistx.com (and to GitHub Packages as well until 2026-12-14)
-(private; they were `@nxgt/*` on the public npm registry until 2026-11-04, when
+(private, except `@softistx/redis`, public on npmjs since 2026-11-18; they were `@nxgt/*` on the public npm registry until 2026-11-04, when
 the owner approved the move, and those npm versions are deprecated and get no
 new release):
 
@@ -243,7 +243,12 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   `{ registry: "https://npm.softistx.com", access: "restricted" }`
   (`accessProblems`): `scripts/publish.ts` runs `bun publish`, which never
   reads the changeset config's `access`, and a package left on npmjs's defaults
-  would be published where these packages must never go. And once the tarballs are installed, it reads
+  would be published where these packages must never go. The one exception is
+  `PUBLIC_PACKAGES` (`@softistx/redis`, public on npmjs since 2026-11-18, owner decision;
+  its code stays private): its `publishConfig` must be
+  `{ registry: "https://registry.npmjs.org", access: "public" }`, it is published only by
+  `publish.yml` (tag, release or dispatch; `bun run changeset:publish:npm`, org secret
+  `NPM_TOKEN`; `scripts/publish.ts --target=npmjs`), and `release.yml` skips it. And once the tarballs are installed, it reads
   every built import, the `.js` through Bun's own scanner and the `.d.ts`
   through `declarations.ts`, since a declaration file's imports are
   type-only and Bun's scanner drops those. It fails one that names a package

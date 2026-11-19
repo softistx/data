@@ -83,6 +83,25 @@ describe('accessProblems', () => {
 		).toEqual([]);
 	});
 
+	test('accepts a listed public package public on npmjs, and only it', () => {
+		const npmjs = {
+			registry: 'https://registry.npmjs.org',
+			access: 'public',
+		};
+		expect(
+			accessProblems({ name: '@softistx/redis', publishConfig: npmjs }),
+		).toEqual([]);
+		expect(
+			accessProblems({
+				name: '@softistx/redis',
+				publishConfig: {
+					registry: 'https://npm.softistx.com',
+					access: 'restricted',
+				},
+			}),
+		).toHaveLength(1);
+	});
+
 	test('refuses a package that would be published public on npmjs', () => {
 		expect(
 			accessProblems({
