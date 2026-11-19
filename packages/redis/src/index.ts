@@ -95,9 +95,11 @@ export type {
 	QuotaResult,
 } from './quota/types';
 export { bindRateLimit } from './rate-limit/bind-rate-limit';
+export { consumeRateLimit } from './rate-limit/consume-rate-limit';
 export { defineRateLimit } from './rate-limit/define-rate-limit';
 export type {
 	BoundRateLimit,
+	CallLimit,
 	LimitCallOptions,
 	LimitResult,
 	RateLimitDefinition,

@@ -232,6 +232,33 @@ remaining.
 A cost is often computed from a request, so a refusal is a `GuardError` with
 code `COST`, and the promise rejects — nothing is sent to Redis.
 
+## A policy given per call
+
+`consumeRateLimit` is for a caller whose limit is not known at import: a store
+behind a framework's `consume(key, { limit, windowMs })`, or a limit read from
+a plan at run time. Nothing is defined or bound; the key is the whole stored
+key, and the answer is the same `LimitResult` as `consume`, from the same
+script.
+
+```ts
+import { consumeRateLimit } from '@softistx/redis';
+
+const store = {
+	async consume(key: string, { limit, windowMs }: { limit: number; windowMs: number }) {
+		const r = await consumeRateLimit(client, { key: `fields:${key}`, limit, per: windowMs });
+		return { allowed: r.allowed, retryAfter: r.retryAfter };
+	},
+};
+```
+
+It takes `{ key, limit, per, burst?, cost?, timeoutMs?, name? }` (`per` in
+milliseconds; `cost` from 1 to the burst, default 1; `name` a label for errors, default `"per-call limit"`, never the key). Keep one `limit`, `per`
+and `burst` per key: the bucket stores a time, not its policy, so a changed
+policy reads the same state at another rate. A policy that could never work is
+a `TypeError`, a bad `cost` is `COST`, a spent deadline `TIMEOUT`; the errors
+name the call's optional `name` (a label for logs, default `'per-call limit'`), never the key. It takes a bare client and the whole stored key, so a `defineRedis` instance prefix is not applied: prefix the key yourself. For a limit fixed in code, prefer
+`defineRateLimit`, which also gives `enforce`, `peek` and `reset`.
+
 ## Four ways to ask
 
 ```ts
