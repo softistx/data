@@ -24,14 +24,27 @@ export const REGISTRIES: readonly Registry[] = [
 
 /**
  * The public registry (owner, 2026-11-18): a package whose
- * `publishConfig.registry` names it goes there only, from `publish.yml`
- * (`--target=npmjs`, token `NPM_TOKEN`); the release workflow publishes every
+ * `publishConfig.registry` names it goes there and then to `MIRROR`, from
+ * `publish.yml` (`--target=npmjs`, tokens `NPM_TOKEN` and `NPM_REGISTRY_PUBLISH_TOKEN`); the release workflow publishes every
  * other package to `REGISTRIES` and leaves it alone.
  */
 export const NPMJS: Registry = {
 	label: 'npmjs',
 	url: 'https://registry.npmjs.org',
 	tokenEnv: 'NPM_TOKEN',
+};
+
+/**
+ * npm.softistx.com as the mirror of an npmjs package (issue #419): consumers
+ * route the whole `@softistx` scope there, so a package public on npmjs must
+ * be on it too, as the same tarball. Authenticated with
+ * `$NPM_REGISTRY_PUBLISH_TOKEN` (the org secret with publish rights, which
+ * `publish.yml` passes; the install token `NPM_REGISTRY_TOKEN` cannot publish).
+ */
+export const MIRROR: Registry = {
+	label: 'npm.softistx.com (mirror)',
+	url: 'https://npm.softistx.com',
+	tokenEnv: 'NPM_REGISTRY_PUBLISH_TOKEN',
 };
 
 export type Pkg = {
@@ -48,12 +61,12 @@ export function isNpmjsPackage(pkg: Pick<Pkg, 'registry'>): boolean {
 	return pkg.registry?.replace(/\/$/, '') === NPMJS.url;
 }
 
-/** The registries a package goes to in this run; none when the run is the other target's. */
+/** The registries a package goes to in this run (an npmjs package: npmjs, then its mirror); none when the run is the other target's. */
 export function registriesFor(
 	pkg: Pick<Pkg, 'registry'>,
 	target: 'softistx' | 'npmjs',
 ): readonly Registry[] {
-	if (target === 'npmjs') return isNpmjsPackage(pkg) ? [NPMJS] : [];
+	if (target === 'npmjs') return isNpmjsPackage(pkg) ? [NPMJS, MIRROR] : [];
 	return isNpmjsPackage(pkg) ? [] : REGISTRIES;
 }
 

@@ -9,6 +9,7 @@ import {
 	isAlreadyPublishedError,
 	isNpmjsPackage,
 	isPublished,
+	MIRROR,
 	NPMJS,
 	type Pkg,
 	parseTarget,
@@ -171,10 +172,13 @@ describe('publish targets', () => {
 	const npmjs = { registry: 'https://registry.npmjs.org' };
 	const priv = { registry: 'https://npm.softistx.com' };
 
-	test('a package whose publishConfig names npmjs goes to npmjs only, from publish.yml', () => {
+	test('a package whose publishConfig names npmjs goes to npmjs, then to its npm.softistx.com mirror, from publish.yml', () => {
 		expect(isNpmjsPackage(npmjs)).toBe(true);
-		expect(registriesFor(npmjs, 'npmjs')).toEqual([NPMJS]);
+		expect(registriesFor(npmjs, 'npmjs')).toEqual([NPMJS, MIRROR]);
 		expect(registriesFor(npmjs, 'softistx')).toEqual([]);
+		expect(MIRROR.url).toBe('https://npm.softistx.com');
+		expect(MIRROR.tokenEnv).toBe('NPM_REGISTRY_PUBLISH_TOKEN');
+		expect(publishFlags(MIRROR, false)).toEqual([]);
 	});
 
 	test('every other package keeps the two registries, and publish.yml leaves it alone', () => {

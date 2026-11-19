@@ -1,11 +1,15 @@
 import { $ } from 'bun';
 import { appendChangesetsOutput } from './changesets-output';
 import { isPublished, publishTo } from './registry';
-import { type Pkg, publishVerdict, registriesFor } from './targets';
+import { MIRROR, type Pkg, publishVerdict, registriesFor } from './targets';
 
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 
-export type Outcome = 'published' | 'failed' | 'up-to-date';
+export type Outcome =
+	| 'published'
+	| 'failed'
+	| 'mirror-failed'
+	| 'up-to-date';
 
 /** Publishes one package to each registry its target names; tags it when something went out. */
 export async function publishPackage(
@@ -15,9 +19,22 @@ export async function publishPackage(
 	changesetsOutput = process.env.CHANGESETS_OUTPUT,
 ): Promise<Outcome> {
 	let pkgPublished = false;
+	let mirrorFailed = false;
 
 	for (const registry of registriesFor(pkg, target)) {
-		if (await isPublished(pkg.name, pkg.version, registry)) {
+		const isMirror = registry === MIRROR;
+		let already: boolean;
+		try {
+			already = await isPublished(pkg.name, pkg.version, registry);
+		} catch (err) {
+			if (!isMirror) throw err;
+			mirrorFailed = true;
+			console.error(
+				`  MIRROR FAILED ${pkg.name}@${pkg.version} on ${registry.label}: ${err instanceof Error ? err.message : err}`,
+			);
+			continue;
+		}
+		if (already) {
 			console.log(
 				`  skip      ${pkg.name}@${pkg.version} on ${registry.label} (already published)`,
 			);
@@ -28,6 +45,22 @@ export async function publishPackage(
 		if (verdict === 'skipped') {
 			console.log(
 				`  skipped   ${pkg.name}@${pkg.version} on ${registry.label} (already published, staged)`,
+			);
+			continue;
+		}
+		if (verdict === 'failed' && isMirror) {
+			// npmjs already has the version: not a primary failure. Loud, and the
+			// rerun skips npmjs and retries only the mirror.
+			mirrorFailed = true;
+			console.error(
+				`  MIRROR FAILED ${pkg.name}@${pkg.version} on ${registry.label} (npmjs is published; rerun to retry the mirror)`,
+			);
+			console.error(
+				output
+					.trim()
+					.split('\n')
+					.map((l) => `            ${l}`)
+					.join('\n'),
 			);
 			continue;
 		}
@@ -48,7 +81,7 @@ export async function publishPackage(
 		pkgPublished = true;
 		console.log(`  published ${pkg.name}@${pkg.version} on ${registry.label}`);
 	}
-	if (!pkgPublished) return 'up-to-date';
+	if (!pkgPublished) return mirrorFailed ? 'mirror-failed' : 'up-to-date';
 
 	// `changesets/action` pushes this tag straight after, so create it here the
 	// way `changeset publish` would. `--force` because a re-run after a partial
@@ -66,5 +99,5 @@ export async function publishPackage(
 	if (changesetsOutput) {
 		await appendChangesetsOutput(changesetsOutput, pkg.name, tag);
 	}
-	return 'published';
+	return mirrorFailed ? 'mirror-failed' : 'published';
 }
