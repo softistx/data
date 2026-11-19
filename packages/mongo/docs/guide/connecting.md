@@ -34,7 +34,7 @@ await b.close();         // now the client is closed
 ```
 
 - **Same options everywhere.** A second call with other options for a
-  connected URI throws; the message does not repeat the URI, which may hold a
+  connected URI is refused with a `UriConflictError` (`URI_CONFLICT`); the message does not repeat the URI, which may hold a
   password. Options are compared by value — a `serverApi` built again at each
   call is the same — except functions and class instances, which must be the
   same object. What the first call passed is kept, so changing that object

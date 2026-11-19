@@ -890,6 +890,7 @@ application never reads a numeric code:
 | `InvalidCursorError` | `INVALID_CURSOR` | a cursor this package did not write, or one written for another ordering or scope. The message names the call and the collection |
 | `InvalidIdError` | `INVALID_ID` | a value that is no `ObjectId`, nor the string of one — raised by `toObjectId`, `toObjectIds` and `objectIdParam`, and by `put({ id })`, where the id is the caller's own. Reading a string never throws: a malformed id on `findById`, `get`, `serve` or any other read matches nothing |
 | `CorruptFileError` | `CORRUPT_FILE` | a stored file is missing a chunk, or one of them is short, or one holds something that is not bytes — raised while its bytes are read, not when it is found, and naming the chunk, the file and the bucket |
+| `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (`TypeError` before 0.30.0). A mistake in the code, not a race: pass the same options everywhere. It carries no URI |
 | `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@softistx/mongo/migrations` |
 | `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` closed every client while this `connectMongo` was still connecting. It carries no URI: a connection string holds the password |
@@ -929,7 +930,7 @@ process.on('SIGTERM', () => closeMongo());   // yours to wire
   that closes its own does not cut the others off. `await using` closes it
   too.
 - **Same options everywhere.** A second call with other options for a
-  connected URI throws; the message does not repeat the URI, which may hold a
+  connected URI is refused with a `UriConflictError` (`URI_CONFLICT`); the message does not repeat the URI, which may hold a
   password. Options are compared by value — a `serverApi` built again at each
   call is the same — except functions and class instances, which must be the
   same object. What the first call passed is kept: changing its object

@@ -4,7 +4,7 @@ Every method turns a driver error into one of this package's own, so the
 heading is usually a `DataError` subclass's message: `ConflictError`,
 `ValidationError`, `NotFoundError`, `OptimisticLockError`, `InvalidIdError`,
 `InvalidCursorError`, `CorruptFileError`, `MigrationError`,
-`MigrationLockedError`, `ConnectionError`. Each carries a `code` you can
+`MigrationLockedError`, `ConnectionError`, `UriConflictError`. Each carries a `code` you can
 switch on, and the driver's error as `cause`. A mistake in a call — a field
 that is not in the schema, an option a collection does not have — is a
 `TypeError` instead: that is a bug in the code, not data. The wiring's own
@@ -1575,6 +1575,7 @@ lock for minutes.
 ### `connectMongo: this URI is already connected with other options.`
 
 **When:** a second `connectMongo` for the same URI with different options.
+It rejects with a `UriConflictError` (`code: 'URI_CONFLICT'`, an `instanceof DataError`; a `TypeError` before 0.30.0), not a `ConnectionError`: it is not a race to retry.
 **Why:** one client is shared per URI, and the options are compared by value.
 The URI is deliberately left out of the message: it may carry a password.
 **Fix:**
@@ -2291,7 +2292,7 @@ export const mongo = await openMongo(defineMongo({ client, collections }));
 
 **When:** `openMongo`, or a second `openMongo` in the same process.
 
-**Why:** `@softistx/mongo` shares one client per URI, and a shared client can only
+**Why:** (a `UriConflictError`, `code: 'URI_CONFLICT'`.) `@softistx/mongo` shares one client per URI, and a shared client can only
 have one set of options. Two databases on one URI with different
 `clientOptions` — or a test that builds a second Mongo with other options —
 ask for two.
