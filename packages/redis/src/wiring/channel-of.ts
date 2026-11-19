@@ -6,6 +6,7 @@ import {
 } from '../channel/pubsub';
 import { RedisError } from '../errors/redis-error';
 import { streamsFor } from './channel-streams';
+import { closedWhileSubscribing } from './close';
 import type { InstanceContext, WiringContext } from './context';
 import type { AnyChannel, BoundChannel } from './types';
 import { underPrefix } from './under-prefix';
@@ -23,12 +24,26 @@ export function channelOf(
 		handler: (payload: never) => void | Promise<void>,
 		options?: SubscribeOptions,
 	): Promise<Subscription> => {
-		const subscription = await subscribe(
-			instance.client,
-			prefixedDefinition,
-			handler as (payload: unknown) => void | Promise<void>,
-			options,
-		);
+		const signal = options?.signal
+			? AbortSignal.any([options.signal, ctx.abort.signal])
+			: ctx.abort.signal;
+		let subscription: Subscription;
+		try {
+			subscription = await subscribe(
+				instance.client,
+				prefixedDefinition,
+				handler as (payload: unknown) => void | Promise<void>,
+				{ ...options, signal },
+			);
+		} catch (error) {
+			if (ctx.closing && !options?.signal?.aborted)
+				throw closedWhileSubscribing(prefixedDefinition.name);
+			throw error;
+		}
+		if (ctx.closing) {
+			await subscription.close();
+			throw closedWhileSubscribing(prefixedDefinition.name);
+		}
 		// Recorded so `redis.close()` closes the ones nobody did. Closing it
 		// twice is safe: `@softistx/redis` memoises its `close`.
 		ctx.subscriptions.add(subscription);

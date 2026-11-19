@@ -679,7 +679,7 @@ const subscriber = createRawSubscriber(redis.client, { onError: log });
 ### Messages stop after a Redis restart
 
 **When:** a hand-made subscriber connection, or a `subscribe()` /
-`redis.channels.<key>.subscribe` from before 0.22.1, is listening when Redis
+`redis.channels.<key>.subscribe` from before 0.23.0, is listening when Redis
 restarts or the network drops.
 **Why:** Bun reconnects but does not restore SUBSCRIBEs, so nothing arrives
 again and nothing is reported. `subscribe`, `channels.<key>.subscribe` and
@@ -795,7 +795,7 @@ const subscription = await subscribe(client, orders, handler, {
 });
 ```
 
-Without `onError` it is written to `console.error`. An `onError` that throws
+Without `onError` it is written to `console.error`. The shared subscriber connection's own errors go to `onConnectionError`. An `onError` that throws
 is caught and reported the same way.
 
 ### A published message never arrives
@@ -803,7 +803,8 @@ is caught and reported the same way.
 **When:** `publish` resolves with `0`, or with a number smaller than the
 subscriber count you expected. There is no error.
 **Why:** Redis pub/sub is fire-and-forget. The number is how many subscribers
-Redis handed the message to, not a delivery guarantee: a subscriber that is
+Redis handed the message to, not a delivery guarantee (two subscriptions to one channel on one client
+share one connection, so they count once): a subscriber that is
 not connected at that instant never sees it, and nothing is replayed.
 **Fix:**
 

@@ -2,7 +2,7 @@ import type { RedisClient } from 'bun';
 import type { z } from 'zod';
 import { RedisError } from '../errors/redis-error';
 import type { ChannelDefinition } from './define-channel';
-import { acquire } from './shared-subscriber';
+import { acquire, defaultConnectionError } from './shared-subscriber';
 
 /** A running subscription. Closing it gives back the connection it took. */
 export interface Subscription extends AsyncDisposable {
@@ -19,6 +19,19 @@ export interface SubscribeOptions {
 	 * has nowhere to go, and dropping it silently is worse.
 	 */
 	onError?: (error: unknown, raw: string) => void;
+	/**
+	 * Receives the errors of the shared subscriber connection (a drop Bun gave
+	 * up on, a refused SUBSCRIBE). They belong to the connection, not to a
+	 * message, so they go to every subscription of the client. The default
+	 * writes to `console.error`.
+	 */
+	onConnectionError?: (error: unknown) => void;
+	/**
+	 * Bounds the wait for the SUBSCRIBE and closes the subscription when
+	 * aborted. An abort while waiting rejects `subscribe` with the signal's
+	 * reason.
+	 */
+	signal?: AbortSignal;
 }
 
 /**
@@ -48,7 +61,7 @@ export async function publish<S extends z.ZodType>(
 
 /**
  * Publishes `raw` as it is on a channel named at runtime: no schema, no
- * JSON. For a consumer with its own codec, read by {@link createSubscriber}.
+ * JSON. For a consumer with its own codec, read by {@link createRawSubscriber}.
  * Gives back the number of subscribers Redis handed it to, with the same
  * caveat as {@link publish}.
  */
@@ -76,8 +89,12 @@ export async function publishRaw(
  * an outage longer than Bun's reconnect budget; a message published while the
  * connection is down is lost. The last `close()` closes the connection; the
  * client passed in is untouched, and is still the one to `publish` with.
- * Connection errors go to `console.error`, not to `onError`, which is about
- * messages.
+ * Connection errors go to `onConnectionError` (default `console.error`), not
+ * to `onError`, which is about messages.
+ *
+ * Resolves once SUBSCRIBE went through, or once Bun's reconnect budget is
+ * spent (about 10–30 s with the default `maxRetries`); it then listens as
+ * soon as Redis is back. Pass `signal` to bound it.
  */
 export async function subscribe<S extends z.ZodType>(
 	client: RedisClient,
@@ -95,36 +112,41 @@ export async function subscribe<S extends z.ZodType>(
 			);
 		});
 
-	const { subscriber, release } = acquire(client);
+	const { signal } = options;
+	signal?.throwIfAborted();
+	const { subscriber, release } = acquire(
+		client,
+		options.onConnectionError ?? defaultConnectionError,
+	);
 	let running: Subscription;
 	try {
-		running = subscriber.subscribe(channel.name, async (raw) => {
-			try {
-				await handler(decode(channel, raw));
-			} catch (error) {
-				// A listener's throw has nowhere to go: Bun would see an
-				// unhandled rejection and end the process.
+		running = subscriber.subscribe(
+			channel.name,
+			async (raw) => {
 				try {
-					onError(error, raw);
-				} catch (fromOnError) {
-					// The last resort must not be able to throw either — a
-					// logger with a dead transport would otherwise end the
-					// process through the very handler that exists to stop that.
-					console.error(
-						`subscribe("${channel.name}"): onError threw`,
-						fromOnError,
-					);
+					await handler(decode(channel, raw));
+				} catch (error) {
+					// A listener's throw has nowhere to go: Bun would see an
+					// unhandled rejection and end the process.
+					try {
+						onError(error, raw);
+					} catch (fromOnError) {
+						// The last resort must not be able to throw either — a
+						// logger with a dead transport would otherwise end the
+						// process through the very handler that exists to stop that.
+						console.error(
+							`subscribe("${channel.name}"): onError threw`,
+							fromOnError,
+						);
+					}
 				}
-			}
-		});
+			},
+			{ signal },
+		);
 	} catch (error) {
 		await release();
 		throw error;
 	}
-	// Resolves once SUBSCRIBE went through; while Redis is down it waits for
-	// the connection, which the shared subscriber keeps retrying.
-	await subscriber.ready();
-
 	let closing: Promise<void> | undefined;
 	const close = () => {
 		closing ??= (async () => {
@@ -139,7 +161,23 @@ export async function subscribe<S extends z.ZodType>(
 		return closing;
 	};
 
+	try {
+		await Promise.race([subscriber.ready(), aborted(signal)]);
+	} catch (error) {
+		await close();
+		throw error;
+	}
 	return { channel: channel.name, close, [Symbol.asyncDispose]: close };
+}
+
+/** Never resolves; rejects with the reason once `signal` aborts. */
+function aborted(signal: AbortSignal | undefined): Promise<never> {
+	return new Promise((_, reject) => {
+		if (!signal) return;
+		const fail = () => reject(signal.reason);
+		if (signal.aborted) fail();
+		else signal.addEventListener('abort', fail, { once: true });
+	});
 }
 
 /** Parses `raw` as JSON and checks it with the channel's schema. */

@@ -33,8 +33,9 @@ export interface RawSubscriber extends AsyncDisposable {
 	): Subscription;
 	/**
 	 * Resolves once the SUBSCRIBE and UNSUBSCRIBE commands issued so far are
-	 * done, `Subscription.close()` included. While Redis is down it waits for
-	 * the connection. Never rejects.
+	 * done, `Subscription.close()` included, or once Bun's reconnect budget is
+	 * spent (about 10–30 s with default `maxRetries`); it then listens as soon
+	 * as Redis is back. Never rejects.
 	 */
 	ready(): Promise<void>;
 	/** Closes the connection and every subscription. Idempotent. */

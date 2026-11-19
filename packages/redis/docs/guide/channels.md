@@ -157,13 +157,15 @@ the connection; the client you passed in is untouched and is still the one to
 - A message is decoded and checked with the channel's schema before your
   handler runs; a decode or schema error, or a throwing handler, goes to the
   subscription's `onError(error, raw)`, never into the connection.
-- Connection errors have no subscription to go to: they are written to
-  `console.error`. Use `createRawSubscriber` when you need them in an
-  `onError`.
-- `subscribe` resolves once the SUBSCRIBE is done; while Redis is down it
-  waits for the connection instead of rejecting.
-- Two subscriptions to one channel on one client count as one subscriber in
-  `publish`'s result, since they share a connection.
+- Connection errors (a drop Bun gave up on, a refused SUBSCRIBE) have no
+  message to go with: they go to `onConnectionError(error)` of every
+  subscription of the client, `console.error` by default.
+- `subscribe` resolves once SUBSCRIBE went through, or once Bun's reconnect
+  budget is spent (about 10–30 s with the default `maxRetries`); it then
+  listens as soon as Redis is back. Pass `signal` to bound it: aborting
+  rejects with the signal's reason and closes the subscription.
+- Two subscriptions to one channel on one client share one connection, so they
+  count once in `publish`'s result.
 
 ```ts
 await using running = await subscribe(redis.client, userCreated, handle);
@@ -278,8 +280,9 @@ await subscriber.close(); // closes the one connection; idempotent
   reopen may be reported more than once. The other handlers of the name still
   hear the message. The default `onError` writes to `console.error`.
 - **`ready()`** resolves once the commands issued so far are done, a
-  `Subscription.close()` included (which itself waits at most one second); while
-  Redis is down it waits for the connection. It never rejects.
+  `Subscription.close()` included (which itself waits at most one second), or
+  once Bun's reconnect budget is spent (about 10–30 s with default
+  `maxRetries`); it then listens as soon as Redis is back. It never rejects.
 - **Closing.** `subscribe()` on a closed subscriber throws a `RedisError` with
   `code: 'CLOSED'`. The subscriber is not closed by `openRedis(...).close()`:
   close it before the client.
