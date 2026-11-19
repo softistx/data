@@ -41,6 +41,8 @@ jobs:
         uses: actions/checkout@v4
       - name: Setup
         uses: ./.github/actions/setup
+        with:
+          registry-token: ${{ secrets.NPM_REGISTRY_TOKEN }}
       # Every package's `exports` points at `./dist/*`: build first.
       - name: Build packages
         run: bun run build
@@ -93,6 +95,7 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
         with:
+          registry-token: ${{ secrets.NPM_REGISTRY_TOKEN }}
           # It installs versions bun.lock does not hold, so it restores the
           # Bun cache and never writes it.
           save-cache: 'false'

@@ -5,6 +5,9 @@ inputs:
   save-cache:
     description: 'Save the Bun cache at the end of the job. "false" for a job that installs versions bun.lock does not hold: it restores the cache and never writes it.'
     default: 'true'
+  registry-token:
+    description: 'Read token of npm.softistx.com for the @softistx/* dependencies. A composite action cannot read `secrets`, so each workflow passes `secrets.NPM_REGISTRY_TOKEN` here.'
+    required: true
 
 runs:
   using: 'composite'
@@ -61,4 +64,4 @@ runs:
       shell: bash
       env:
         REDISMS_DISABLE_POSTINSTALL: '1'
-        NPM_REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}
+        NPM_REGISTRY_TOKEN: ${{ inputs.registry-token }}
