@@ -80,7 +80,11 @@ export async function manifestProblems(
 }
 
 /** The packages the owner made public on npmjs (2026-11-18); every other one is private. */
-export const PUBLIC_PACKAGES: readonly string[] = ['@softistx/redis'];
+export const PUBLIC_PACKAGES: readonly string[] = [
+	'@softistx/redis',
+	'@softistx/mongo',
+	'@softistx/mongo-meilisearch',
+];
 
 /**
  * A package whose `publishConfig` does not send it where it belongs: restricted

@@ -185,6 +185,8 @@ describe('publish targets', () => {
 		expect(registriesFor(priv, 'softistx')).toEqual(REGISTRIES);
 		expect(registriesFor({}, 'softistx')).toEqual(REGISTRIES);
 		expect(registriesFor(priv, 'npmjs')).toEqual([]);
+		expect(registriesFor(priv, 'all')).toEqual(REGISTRIES);
+		expect(registriesFor(npmjs, 'all')).toEqual([NPMJS, MIRROR]);
 	});
 
 	test('E409 "previously staged" counts as published', () => {
@@ -207,8 +209,8 @@ describe('publish targets', () => {
 
 describe('parseTarget', () => {
 	test('no flag is softistx', () => {
-		expect(parseTarget([])).toBe('softistx');
-		expect(parseTarget(['--other'])).toBe('softistx');
+		expect(parseTarget([])).toBe('all');
+		expect(parseTarget(['--other'])).toBe('all');
 	});
 
 	test('accepts --target=npmjs and --target=softistx', () => {

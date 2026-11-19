@@ -7,6 +7,7 @@ import {
 	publishVerdict,
 	type Registry,
 	registriesFor,
+	type Target,
 } from './targets';
 
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
@@ -89,7 +90,7 @@ async function publishStep(
 /** Publishes one package to each registry its target names; tags it when something went out. */
 export async function publishPackage(
 	pkg: Pkg,
-	target: 'softistx' | 'npmjs',
+	target: Target,
 	configDir: string,
 	changesetsOutput = process.env.CHANGESETS_OUTPUT,
 	deps: Deps = REAL_DEPS,

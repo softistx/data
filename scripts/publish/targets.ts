@@ -25,8 +25,8 @@ export const REGISTRIES: readonly Registry[] = [
 /**
  * The public registry (owner, 2026-11-18): a package whose
  * `publishConfig.registry` names it goes there and then to `MIRROR`, from
- * `publish.yml` (`--target=npmjs`, tokens `NPM_TOKEN` and `NPM_REGISTRY_PUBLISH_TOKEN`); the release workflow publishes every
- * other package to `REGISTRIES` and leaves it alone.
+ * `publish.yml` (tokens `NPM_TOKEN` and `NPM_REGISTRY_PUBLISH_TOKEN`); every other package goes to
+ * `REGISTRIES`, from the same workflow.
  */
 export const NPMJS: Registry = {
 	label: 'npmjs',
@@ -64,10 +64,12 @@ export function isNpmjsPackage(pkg: Pick<Pkg, 'registry'>): boolean {
 /** The registries a package goes to in this run (an npmjs package: npmjs, then its mirror); none when the run is the other target's. */
 export function registriesFor(
 	pkg: Pick<Pkg, 'registry'>,
-	target: 'softistx' | 'npmjs',
+	target: Target,
 ): readonly Registry[] {
-	if (target === 'npmjs') return isNpmjsPackage(pkg) ? [NPMJS, MIRROR] : [];
-	return isNpmjsPackage(pkg) ? [] : REGISTRIES;
+	const npmjs = isNpmjsPackage(pkg);
+	if (target === 'npmjs') return npmjs ? [NPMJS, MIRROR] : [];
+	if (target === 'softistx') return npmjs ? [] : REGISTRIES;
+	return npmjs ? [NPMJS, MIRROR] : REGISTRIES;
 }
 
 /**
@@ -91,9 +93,12 @@ export function publishVerdict(
 	return isAlreadyPublishedError(output) ? 'skipped' : 'failed';
 }
 
-/** `--target=npmjs` or `--target=softistx`; no flag is `softistx`, anything else throws. */
-export function parseTarget(argv: readonly string[]): 'softistx' | 'npmjs' {
-	let target: 'softistx' | 'npmjs' = 'softistx';
+/** Which packages a run takes: `all` (no flag), only the npmjs ones, or only the others. */
+export type Target = 'all' | 'softistx' | 'npmjs';
+
+/** `--target=npmjs` or `--target=softistx`; no flag is `all`, anything else throws. */
+export function parseTarget(argv: readonly string[]): Target {
+	let target: Target = 'all';
 	for (const arg of argv) {
 		if (arg !== '--target' && !arg.startsWith('--target=')) continue;
 		const value = arg.slice('--target='.length);

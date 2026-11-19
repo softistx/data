@@ -74,7 +74,7 @@ describe('accessProblems', () => {
 	test('accepts a package restricted on npm.softistx.com', () => {
 		expect(
 			accessProblems({
-				name: '@softistx/mongo',
+				name: '@softistx/drizzle',
 				publishConfig: {
 					registry: 'https://npm.softistx.com',
 					access: 'restricted',
@@ -91,6 +91,9 @@ describe('accessProblems', () => {
 		expect(
 			accessProblems({ name: '@softistx/redis', publishConfig: npmjs }),
 		).toEqual([]);
+		for (const name of ['@softistx/mongo', '@softistx/mongo-meilisearch']) {
+			expect(accessProblems({ name, publishConfig: npmjs })).toEqual([]);
+		}
 		expect(
 			accessProblems({
 				name: '@softistx/redis',
@@ -104,17 +107,17 @@ describe('accessProblems', () => {
 
 	test('refuses, by name, a package outside PUBLIC_PACKAGES that would be published public on npmjs', () => {
 		const problems = accessProblems({
-			name: '@softistx/mongo',
+			name: '@softistx/drizzle',
 			publishConfig: {
 				registry: 'https://registry.npmjs.org',
 				access: 'public',
 			},
 		});
 		expect(problems).toHaveLength(1);
-		expect(problems[0]).toStartWith('@softistx/mongo:');
+		expect(problems[0]).toStartWith('@softistx/drizzle:');
 	});
 
 	test('refuses a package with no publishConfig', () => {
-		expect(accessProblems({ name: '@softistx/mongo' })).toHaveLength(1);
+		expect(accessProblems({ name: '@softistx/drizzle' })).toHaveLength(1);
 	});
 });

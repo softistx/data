@@ -38,18 +38,11 @@ does not hide it: the driver's own methods are on the very same object, so
 
 ## Install
 
-`@softistx/mongo` is a private package on the registry `npm.softistx.com`. It moved from
+`@softistx/mongo` is a public package on npm. It moved from
 `@nxgt/mongo` (npm), which gets no new version: replace the name in your imports
-and `package.json`. Tell your package manager where the scope lives and give it
-the read token (`NPM_REGISTRY_TOKEN`). With Bun, in `bunfig.toml`:
-
-```toml
-[install.scopes]
-"@softistx" = { url = "https://npm.softistx.com/", token = "$NPM_REGISTRY_TOKEN" }
-```
+and `package.json`.
 
 ```sh
-export NPM_REGISTRY_TOKEN=...   # the read token; CI passes the org secret of the same name
 bun add @softistx/mongo mongodb zod
 ```
 

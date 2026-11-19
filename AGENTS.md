@@ -5,7 +5,7 @@ Instructions for any coding agent working in `nxgt-data`.
 ## What this repository is
 
 The `@softistx/*` packages for data access, published to npm.softistx.com (and to GitHub Packages as well until 2026-12-14)
-(private, except `@softistx/redis`, public on npmjs since 2026-11-18 and published by `publish.yml`; they were `@nxgt/*` on the public npm registry until 2026-11-04, when
+(private, except `@softistx/redis` (public on npmjs since 2026-11-18), `@softistx/mongo` and `@softistx/mongo-meilisearch` (public on npmjs since 2026-11-19), which are published by `publish.yml`; they were `@nxgt/*` on the public npm registry until 2026-11-04, when
 the owner approved the move, and those npm versions are deprecated and get no
 new release):
 
@@ -244,11 +244,11 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   (`accessProblems`): `scripts/publish.ts` runs `bun publish`, which never
   reads the changeset config's `access`, and a package left on npmjs's defaults
   would be published where these packages must never go. The one exception is
-  `PUBLIC_PACKAGES` (`@softistx/redis`, public on npmjs since 2026-11-18, owner decision;
+  `PUBLIC_PACKAGES` (`@softistx/redis`, public on npmjs since 2026-11-18, `@softistx/mongo` and `@softistx/mongo-meilisearch` since 2026-11-19, owner decision;
   its code stays private): its `publishConfig` must be
   `{ registry: "https://registry.npmjs.org", access: "public" }`, it is published only by
-  `publish.yml` (tag, release or dispatch; `bun run changeset:publish:npm`, org secret
-  `NPM_TOKEN`; `scripts/publish.ts --target=npmjs`), which then mirrors the same version to npm.softistx.com (`NPM_REGISTRY_PUBLISH_TOKEN`; a mirror failure after npmjs succeeded is reported loudly and fails the run, and the rerun skips npmjs and retries the mirror; consumers route `@softistx` there; each step skipped when the version is already on that registry), and `release.yml` skips it. And once the tarballs are installed, it reads
+  `publish.yml` (tag, release or dispatch; `bun run changeset:publish`, org secret
+  `NPM_TOKEN`; `scripts/publish.ts` with no `--target` publishes every package, `--target=npmjs` or `--target=softistx` only one kind), which then mirrors the same version to npm.softistx.com (`NPM_REGISTRY_PUBLISH_TOKEN`; a mirror failure after npmjs succeeded is reported loudly and fails the run, and the rerun skips npmjs and retries the mirror; consumers route `@softistx` there; each step skipped when the version is already on that registry), and `release.yml` publishes nothing. And once the tarballs are installed, it reads
   every built import, the `.js` through Bun's own scanner and the `.d.ts`
   through `declarations.ts`, since a declaration file's imports are
   type-only and Bun's scanner drops those. It fails one that names a package
@@ -826,9 +826,11 @@ runs Biome instead.
 
 Changesets, with independent versions. `bun changeset` describes a change.
 Merging to `develop` opens a "Version packages" PR, and merging that PR
-publishes to npm. The release owner then tags from an up-to-date `develop`
-(`bunx changeset tag && git push --follow-tags`), which runs `publish.yml`
-for the npmjs packages.
+only bumps versions and publishes nothing (`release.yml` opens the Version PR
+and never publishes). The release owner then tags from an up-to-date `develop`
+(`bunx changeset tag && git push --follow-tags`), which runs `publish.yml`:
+the one workflow that publishes every package (npmjs ones to npmjs and the
+mirror, the others to npm.softistx.com and GitHub Packages).
 
 - **A change under `packages/` needs a changeset.** CI runs
   `changeset:status`, except on `changeset-release/develop`. A change that
@@ -849,11 +851,11 @@ for the npmjs packages.
   (tracking SteveGT96/nxgt-docker#58): `scripts/publish.ts` publishes each
   version to npm.softistx.com first (the primary, `publishConfig.registry`,
   `NPM_REGISTRY_PUBLISH_TOKEN`) and then to GitHub Packages (`GITHUB_TOKEN`,
-  the release job's `permissions: packages: write`), each `bun publish` with a
+  `publish.yml`'s `permissions: packages: write`), each `bun publish` with a
   throwaway bunfig that reads its token from the environment. `isPublished`
   reads the package document of each registry and skips the version there
-  only: a 404 means not published, a 401 or 403 throws. No npm environment, and no `NPM_TOKEN` in `release.yml`;
-  `publish.yml` uses the org secret `NPM_TOKEN` for npmjs and `NPM_REGISTRY_PUBLISH_TOKEN` for the npm.softistx.com mirror of its public packages. An install step that reads a @softistx package from the
+  only: a 404 means not published, a 401 or 403 throws. No npm environment; `release.yml` holds no publish token.
+  `publish.yml` uses the org secret `NPM_TOKEN` for npmjs and `NPM_REGISTRY_PUBLISH_TOKEN` for npm.softistx.com (primary and mirror). An install step that reads a @softistx package from the
   registry gets `NPM_REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}`; today
   every sibling is a workspace, so none does. The `@nxgt/openapi-*` devDependencies of the example
   still come from npm and need nothing.

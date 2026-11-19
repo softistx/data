@@ -27,10 +27,10 @@
  * `$GITHUB_TOKEN`). A version already on a registry is skipped there only, so
  * a re-run after a half-done publish completes the missing side.
  *
- * `--target=npmjs` (publish.yml) publishes only the packages whose
+ * With no `--target` (publish.yml) both kinds go out in one run. `--target=npmjs` publishes only the packages whose
  * `publishConfig.registry` is npmjs, to npmjs (`$NPM_TOKEN`) and then, as the
  * same package, to the mirror npm.softistx.com (`$NPM_REGISTRY_PUBLISH_TOKEN`), each
- * step skipped when the version is already there; without it only the others,
+ * step skipped when the version is already there; `--target=softistx` only the others,
  * to the two registries above.
  *
  * Credentials never touch disk: each publish gets a throwaway bunfig that
