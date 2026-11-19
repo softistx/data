@@ -109,7 +109,7 @@ redis.clients.cache === redis.clients.pubsub;   // true, when both name one URI
 `connectRedis` shares one client per URI and counts its holders, so two
 instances on one Redis are one socket, and it is given back when the last
 holder lets go. Their `clientOptions` must then be identical — the second hold
-on a client opened with other options is refused, and the message withholds
+on a client opened with other options is refused with `URI_CONFLICT`, and the message withholds
 the URI, which may carry a password.
 
 `redis.clients` is every client under its instance name, for a command that

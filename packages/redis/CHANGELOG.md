@@ -1,5 +1,13 @@
 # @softistx/redis
 
+## 0.24.0
+
+### Minor Changes
+
+- [#437](https://github.com/softistx/nxgt-data/pull/437) [`207f84e`](https://github.com/softistx/nxgt-data/commit/207f84e535e4105d3b14e57bd1a527f578f62d8e) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `connectRedis` now rejects with a `RedisError` of code `URI_CONFLICT` (empty `key`, the URI never in the message) when a URI is already connected with other options, instead of a plain `TypeError`, so a caller can check `error instanceof RedisError && error.code === 'URI_CONFLICT'` rather than match the message. The message is unchanged.
+  
+  Behaviour change: a catch that tests `instanceof TypeError` for this case no longer matches; test the code instead. Nothing else changes.
+
 ## 0.23.0
 
 ### Minor Changes
