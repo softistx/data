@@ -1,5 +1,15 @@
 # @softistx/redis
 
+## 0.22.0
+
+### Minor Changes
+
+- [#424](https://github.com/softistx/nxgt-data/pull/424) [`02255ea`](https://github.com/softistx/nxgt-data/commit/02255ea91a1491b145592a6c7906c1050ab6be8d) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `consumeRateLimit(client, { key, limit, per, burst?, cost?, timeoutMs?, name? })`, a rate limit consumed with its policy given per call, for a store whose limit comes with each call. It runs the same GCRA script as `bindRateLimit(…).consume` and answers the same `LimitResult`; `bindRateLimit` and it now share one implementation. The `CallLimit` type is exported.
+
+- [#425](https://github.com/softistx/nxgt-data/pull/425) [`17dd160`](https://github.com/softistx/nxgt-data/commit/17dd16035466b1b3c46c6bfaf004b447f7715b07) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add a raw string cache: `defineRawCache({ name })` and `bindRawCache(client, definition)` give `get` (the string, or `undefined`), `set(key, value, { ttlMs })` (`PX` when `ttlMs` is given, no expiry otherwise) and `delete`, under `<name>:<key>`. No schema and no JSON, so a plain string written by another writer reads as itself.
+
+- [#427](https://github.com/softistx/nxgt-data/pull/427) [`08f8d07`](https://github.com/softistx/nxgt-data/commit/08f8d079b6162686081446aa8ff492407d23378c) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add dynamic raw channels: `createRawSubscriber(client, { onError? })` gives one shared subscriber connection for channel names known at runtime, with ref-counted SUBSCRIBE/UNSUBSCRIBE, async handlers, `{ signal }`, subscribing again after a reconnect or an outage longer than Bun's retries, and connection errors reported to `onError(error, { channel?, raw? })`; `publishRaw(client, name, raw)` publishes a string as it is. A closed subscriber refuses `subscribe()` with the new `RedisError` code `CLOSED`.
+
 ## 0.21.1
 
 ### Patch Changes
