@@ -45,6 +45,8 @@ jobs:
           fetch-depth: 0
       - name: Setup
         uses: ./.github/actions/setup
+        with:
+          registry-token: ${{ secrets.NPM_REGISTRY_TOKEN }}
       - name: Build packages
         run: bun run build
       # No npmrc: `scripts/publish.ts` gives each `bun publish` a throwaway

@@ -41,6 +41,8 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/develop || { echo "::error::$GITHUB_SHA is not on develop"; exit 1; }
       - name: Setup
         uses: ./.github/actions/setup
+        with:
+          registry-token: ${{ secrets.NPM_REGISTRY_TOKEN }}
       # Builds, checks the artifacts, then publishes (bun publish, token from
       # the environment through a throwaway bunfig, nothing on disk).
       - name: Publish
