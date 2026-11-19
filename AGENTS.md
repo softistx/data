@@ -1075,13 +1075,18 @@ the file.
   they are answered separately.
   - *A code, or a bare `TypeError`?* A refusal at **definition or wiring
     time** — `defineCache('')`, `defineBucket({})`, a table with no primary
-    key, `connectRedis` called twice with different options — stays a bare
+    key — stays a bare
     `TypeError`: it cannot come from a request, and no handler should answer
     it. A refusal at **call time, on a value that could have come from a
     request** — a `where`, an `orderBy`, an `acl`, an `expiresIn` — carries a
     class with a `code`, so a handler answers 400 without matching message
     text.
-    `WiringError`, in `@softistx/mongo`, is the deliberate exception: almost every
+    A connect with conflicting options for a shared URI is a deliberate
+    exception the other way: it carries `URI_CONFLICT` (a `RedisError` in
+    `@softistx/redis`, a `UriConflictError` in `@softistx/mongo`), because
+    consumers detect it by class or code; it shipped as a 0.x minor with a
+    migration note.
+    `WiringError`, in `@softistx/mongo`, is another deliberate exception: almost every
     one of its refusals is wiring-time, and it still gives them codes, because
     it has eight distinct ones and a start-up script wants to tell them apart. The
     rule underneath is **a handful of refusals can be told apart by their
@@ -1092,6 +1097,10 @@ the file.
     `TypeError`; `DataError`, `RedisError` and `S3Error` never replaced one,
     so they extend `Error`. A class that extends `TypeError` must be tested
     for **before** any `TypeError` branch in a handler, and its docs say so.
+    `RedisError` and `UriConflictError` for `URI_CONFLICT` are a deliberate
+    exception to "extend the class the refusal replaces": accepted as a 0.x
+    minor with a migration note, so an `instanceof TypeError` catch stops
+    matching that one case.
   - `@softistx/mongo` has **no** `ArgumentError`: a refused argument to a
     collection method there is a bare `TypeError`, and
     `packages/mongo/docs/guide/errors.md` says so outright, because an

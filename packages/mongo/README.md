@@ -890,10 +890,10 @@ application never reads a numeric code:
 | `InvalidCursorError` | `INVALID_CURSOR` | a cursor this package did not write, or one written for another ordering or scope. The message names the call and the collection |
 | `InvalidIdError` | `INVALID_ID` | a value that is no `ObjectId`, nor the string of one — raised by `toObjectId`, `toObjectIds` and `objectIdParam`, and by `put({ id })`, where the id is the caller's own. Reading a string never throws: a malformed id on `findById`, `get`, `serve` or any other read matches nothing |
 | `CorruptFileError` | `CORRUPT_FILE` | a stored file is missing a chunk, or one of them is short, or one holds something that is not bytes — raised while its bytes are read, not when it is found, and naming the chunk, the file and the bucket |
-| `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (`TypeError` before 0.30.0). A mistake in the code, not a race: pass the same options everywhere. It carries no URI |
 | `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@softistx/mongo/migrations` |
 | `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` closed every client while this `connectMongo` was still connecting. It carries no URI: a connection string holds the password |
+| `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (`TypeError` before 0.30.0). A mistake in the code, not a race: pass the same options everywhere. It carries no URI |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` (match on that: `serverCodeName` is `undefined` on a write error, see [the errors guide](docs/guide/errors.md#what-they-carry)) — and the one answer MongoDB should never give: an `upsert` answered with no document, which says so and asks for a report |
 
 The wiring's refusals are not among these: they are a `WiringError`, a

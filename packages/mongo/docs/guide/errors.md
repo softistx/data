@@ -34,14 +34,16 @@ A driver error that is none of them reaches you untouched.
 | `CorruptFileError` | `CORRUPT_FILE` | a stored file is [missing a chunk, or one is short, or one holds something that is not bytes](gridfs.md#a-file-is-found-whole-and-only-reading-it-says-otherwise) — raised while its bytes are read, and naming the chunk, the file and the bucket |
 | `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@softistx/mongo/migrations` |
 | `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
-| `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (a `TypeError` before 0.30.0); no URI in the message |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` ran while this [`connectMongo`](connecting.md#a-connect-that-closemongo-interrupts) was still connecting |
+| `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (a `TypeError` before 0.30.0); no URI in the message |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` — and the one answer MongoDB should never give, an [`upsert` answered with no document](upsert.md#what-it-throws) |
 
-`ConnectionError` is the one that is not a server answer: MongoDB's own
+`ConnectionError` and `UriConflictError` are the two that are not a server answer: MongoDB's own
 refusal to connect — a host that does not answer, an auth failure — is the
 driver's error and reaches you unchanged. `CONNECTION` is only what *this*
-package decides, and it carries neither a URI nor a collection. See
+package decides, and they carry neither a URI nor a collection. `UriConflictError` is a
+mistake in the code, never retried: give every `connectMongo` for that URI the
+same options. See
 [Connecting](connecting.md#a-connect-that-closemongo-interrupts).
 
 All of them extend `DataError`, so one `catch` covers the lot:
@@ -155,6 +157,7 @@ const status: Partial<Record<DataErrorCode, number>> = {
 	INVALID_ID: 400,
 	INVALID_CURSOR: 400,
 	CONNECTION: 503,
+	// URI_CONFLICT is a code mistake: it falls through to 500.
 };
 
 app.onError((error, c) => {

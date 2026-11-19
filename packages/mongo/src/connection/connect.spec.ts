@@ -9,7 +9,7 @@ import {
 import { slowPingErrorName } from '../../test/driver';
 import { rejectionMessage } from '../../test/rejection';
 import { startMongo, type TestServer } from '../../test/server';
-import { ConnectionError, UriConflictError } from '../errors/data-error';
+import { ConnectionError, DataError, UriConflictError } from '../errors/data-error';
 import { closeMongo, connectMongo } from './connect';
 
 let t: TestServer;
@@ -70,6 +70,10 @@ describe('connectMongo', () => {
 			(e: unknown) => e as Error,
 		);
 		expect(error).toBeInstanceOf(UriConflictError);
+		expect(error).toBeInstanceOf(DataError);
+		expect(error).not.toBeInstanceOf(TypeError);
+		expect(error).not.toBeInstanceOf(ConnectionError);
+		expect((error as Error).name).toBe('UriConflictError');
 		expect(error).toHaveProperty('code', 'URI_CONFLICT');
 		expect((error as Error).message).toContain('other options');
 		expect((error as Error).message).not.toContain(t.uri);
