@@ -4,7 +4,10 @@ export type RedisErrorCode =
 	| 'LOCK_HELD'
 	/** A lock expired while its work was still running. */
 	| 'LOCK_LOST'
-	/** A value does not match the schema it is stored or published under. */
+	/**
+	 * A value does not match the schema it is stored or published under, or a
+	 * raw cache's `ttlMs` is not a whole number above zero.
+	 */
 	| 'INVALID'
 	/**
 	 * The shared client was closed while this `connectRedis` was still waiting

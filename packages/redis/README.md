@@ -744,6 +744,14 @@ a `RedisError` with `code: 'INVALID'`; leave it out for no expiry (a plain
 `set` also clears an earlier expiry). Values are stored untouched, so a plain
 string another writer left under the key reads as itself.
 
+A raw cache bound by hand has no wiring prefix and is not reachable as
+`redis.*`; put the prefix in its `name`.
+
+| Type | |
+| --- | --- |
+| `RawCacheDefinition` | what `defineRawCache` takes and gives back: `{ name }` |
+| `BoundRawCache` | what `bindRawCache` gives back: `definition`, `keyFor(key)`, `get`, `set`, `delete` |
+
 ### Locks
 
 ```ts
@@ -926,16 +934,17 @@ if (error instanceof RedisError && error.code === 'LOCK_HELD') { … }
 | --- | --- |
 | `LOCK_HELD` | `wait` ran out and somebody else still holds it |
 | `LOCK_LOST` | the work finished, but the lock had already expired |
-| `INVALID` | a value does not match the schema it is stored or published under |
+| `INVALID` | a value does not match the schema it is stored or published under; also a raw cache's `ttlMs` that is not a whole number above zero |
 | `CONNECTION` | `closeRedis()` closed every client while this `connectRedis` was still connecting |
 | `PING_TIMEOUT` | `ping` gave up waiting. **Returned** on `{ ok: false, error }`, never thrown |
 
 `key` is `''` for those last two — they are about the connection, not a key —
 and it is never the URI, which may carry a password.
 
-**Three `TypeError`s come earlier, at definition time**, and normally at
+**Some `TypeError`s come earlier, at definition time**, and normally at
 import: `defineCache` refuses an empty `name` and a `ttl` that is not a finite
-number above zero, and `defineChannel` refuses an empty `name`.
+number above zero, and `defineChannel` and `defineRawCache` refuse an empty
+`name`.
 `connectRedis` throws a `TypeError` when a URI is already connected with other
 options. Redis's own failures come back as they are, from Bun's client.
 
@@ -1026,7 +1035,7 @@ Each is a `@ts-expect-error` case in `test/types/redis.ts`.
   loader, does not compile — see
   [troubleshooting](docs/troubleshooting.md#types).
 - **`ttl` is seconds for a cache and milliseconds for a lock.** A cache's is
-  Redis's `EX`; a lock's is its `PX`, because a lock's deadline is usually
+  Redis's `EX`; a lock's is its `PX` (a raw cache's `ttlMs` is milliseconds too), because a lock's deadline is usually
   well under a second's resolution.
 - **A lock's `ttl` is a deadline for the work, not a hint.** Whatever is still
   running when it passes is no longer protected, and `withLock` then throws

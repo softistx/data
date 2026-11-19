@@ -229,6 +229,8 @@ pages.keyFor('home');         // 'page:home'
 - A `set` without `ttlMs` clears any earlier expiry of that key.
 - `ttlMs` of `0`, a negative, a fraction or `NaN` throws a `RedisError`
   (`INVALID`) before anything is written; a typo cannot turn into "forever".
+- A raw cache bound by hand has no wiring prefix and is not reachable as
+  `redis.*`; put the prefix in its `name`.
 - Use a name of its own: a `defineCache` and a raw cache sharing a name would
   read each other's keys.
 

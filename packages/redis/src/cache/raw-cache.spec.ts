@@ -62,6 +62,12 @@ describe('a bound raw cache', () => {
 		expect(await cache.get('later')).toBe('w');
 	});
 
+	test('treats ttlMs: undefined as left out, so no expiry', async () => {
+		const cache = bound();
+		await cache.set('maybe', 'v', { ttlMs: undefined });
+		expect(await servers.redis.client.pttl('page:maybe')).toBe(-1);
+	});
+
 	test('refuses a ttlMs that is not a positive whole number, and writes nothing', async () => {
 		const cache = bound();
 		for (const ttlMs of [0, -5, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {

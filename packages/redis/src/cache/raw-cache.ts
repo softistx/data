@@ -23,7 +23,11 @@ export interface BoundRawCache {
 	 * **milliseconds** (`PX`); without, it never expires and replaces any
 	 * earlier expiry.
 	 */
-	set(key: string, value: string, options?: { ttlMs?: number }): Promise<void>;
+	set(
+		key: string,
+		value: string,
+		options?: { ttlMs?: number | undefined },
+	): Promise<void>;
 	/** Forgets it. `true` when something was there. */
 	delete(key: string): Promise<boolean>;
 }
@@ -62,7 +66,7 @@ export function bindRawCache(
 		},
 		async set(key, value, options) {
 			const full = keyFor(key);
-			const ttlMs = options?.ttlMs;
+			const ttlMs = options?.ttlMs; // `undefined` is left out: no expiry
 			if (ttlMs === undefined) {
 				await client.set(full, value);
 				return;
