@@ -46,6 +46,9 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/develop || { echo "::error::$GITHUB_SHA is not on develop"; exit 1; }
       - name: Setup
         uses: ./.github/actions/setup
+        with:
+          # The post-setup cache save hangs and shows a good publish as cancelled.
+          save-cache: 'false'
       # Builds, checks the artifacts, then publishes (bun publish, token from
       # the environment through a throwaway bunfig, nothing on disk).
       - name: Publish
