@@ -20,26 +20,36 @@ export function closedWhileSubscribing(name: string): RedisError {
  * given its `grace` must finish its jobs while the connections are still up.
  * The subscriptions of a client share one connection duplicated from it, and
  * unsubscribing on a closed client is an error nobody asked for. A `subscribe`
- * still waiting for its connection is aborted first. The last two
- * sit in a `finally`: a worker error `closeLife` rethrows still leaves the
- * Redis closed. `grace` is already checked; `undefined` is each worker's default.
+ * still waiting for its connection is aborted first. A worker or a
+ * subscription that fails to close still leaves the Redis closed: the first
+ * failure is thrown once everything is. `grace` is already checked;
+ * `undefined` is each worker's default.
  */
 export async function closeAll(
 	ctx: WiringContext,
 	grace: number | undefined,
 ): Promise<void> {
+	// The first failure is thrown once everything is closed: a worker or a
+	// subscription that fails to close must not leave the clients open.
+	let failure: { reason: unknown } | undefined;
 	try {
 		await closeLife(ctx.life, grace);
-	} finally {
-		for (const subscription of [...ctx.subscriptions]) {
-			ctx.subscriptions.delete(subscription);
-			await subscription.close();
-		}
-		for (const instance of ctx.instances) {
-			instance.background?.stop();
-			await instance.connection?.close();
-		}
+	} catch (reason) {
+		failure = { reason };
 	}
+	// In parallel: each close may wait out a Redis that is down.
+	const subscriptions = [...ctx.subscriptions];
+	ctx.subscriptions.clear();
+	const settled = await Promise.allSettled(
+		subscriptions.map((subscription) => subscription.close()),
+	);
+	const rejected = settled.find((result) => result.status === 'rejected');
+	if (rejected) failure ??= { reason: rejected.reason };
+	for (const instance of ctx.instances) {
+		instance.background?.stop();
+		await instance.connection?.close();
+	}
+	if (failure) throw failure.reason;
 }
 
 /**

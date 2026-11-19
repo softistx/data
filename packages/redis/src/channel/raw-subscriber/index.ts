@@ -90,6 +90,18 @@ export function createRawSubscriber(
 				context.connection?.catch(() => undefined),
 				wait(CLOSE_WAIT_MS),
 			]);
+			// A duplicate that opens after the wait above is closed when it does.
+			if (!redis)
+				void context.connection?.then(
+					(late) => {
+						try {
+							late.close();
+						} catch (error) {
+							report(context, error);
+						}
+					},
+					() => undefined,
+				);
 			try {
 				(redis as RedisClient | undefined)?.close();
 			} catch (error) {

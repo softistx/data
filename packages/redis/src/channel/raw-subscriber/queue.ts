@@ -26,6 +26,8 @@ export function subscribeName(context: RawContext, name: string): void {
 		if (!context.handlers.has(name)) return;
 		if (context.live.get(name) === context.generation) return;
 		context.live.set(name, context.generation);
+		// The listener lives on this connection: a restore on it replaces it.
+		context.current = redis;
 		try {
 			await redis.subscribe(name, context.listener);
 		} catch (error) {
