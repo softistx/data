@@ -46,18 +46,10 @@ below describe.
 
 ## Install
 
-`@softistx/redis` is a private package on the registry `npm.softistx.com`. It moved from
-`@nxgt/redis` (npm), which gets no new version: replace the name in your imports
-and `package.json`. Tell your package manager where the scope lives and give it
-the read token (`NPM_REGISTRY_TOKEN`). With Bun, in `bunfig.toml`:
-
-```toml
-[install.scopes]
-"@softistx" = { url = "https://npm.softistx.com/", token = "$NPM_REGISTRY_TOKEN" }
-```
+`@softistx/redis` is a public package on npm. It moved from `@nxgt/redis`,
+which gets no new version: replace the name in your imports and `package.json`.
 
 ```sh
-export NPM_REGISTRY_TOKEN=...   # the read token; CI passes the org secret of the same name
 bun add @softistx/redis zod typescript @types/bun
 ```
 

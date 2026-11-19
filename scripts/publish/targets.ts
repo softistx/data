@@ -1,0 +1,93 @@
+/** Where each package is published: the registries, and which target (publish.ts run) takes which package. */
+
+export type Registry = {
+	/** Label for logs. */
+	label: string;
+	url: string;
+	/** Environment variable holding the token that reads and publishes. */
+	tokenEnv: string;
+};
+
+/** The primary first: a version is never on GitHub Packages alone. */
+export const REGISTRIES: readonly Registry[] = [
+	{
+		label: 'npm.softistx.com',
+		url: 'https://npm.softistx.com',
+		tokenEnv: 'NPM_REGISTRY_PUBLISH_TOKEN',
+	},
+	{
+		label: 'GitHub Packages',
+		url: 'https://npm.pkg.github.com',
+		tokenEnv: 'GITHUB_TOKEN',
+	},
+];
+
+/**
+ * The public registry (owner, 2026-11-18): a package whose
+ * `publishConfig.registry` names it goes there only, from `publish.yml`
+ * (`--target=npmjs`, token `NPM_TOKEN`); the release workflow publishes every
+ * other package to `REGISTRIES` and leaves it alone.
+ */
+export const NPMJS: Registry = {
+	label: 'npmjs',
+	url: 'https://registry.npmjs.org',
+	tokenEnv: 'NPM_TOKEN',
+};
+
+export type Pkg = {
+	name: string;
+	version: string;
+	dir: string;
+	deps: Set<string>;
+	/** `publishConfig.registry`, when the manifest names one. */
+	registry?: string;
+};
+
+/** Whether the manifest sends this package to npmjs. */
+export function isNpmjsPackage(pkg: Pick<Pkg, 'registry'>): boolean {
+	return pkg.registry?.replace(/\/$/, '') === NPMJS.url;
+}
+
+/** The registries a package goes to in this run; none when the run is the other target's. */
+export function registriesFor(
+	pkg: Pick<Pkg, 'registry'>,
+	target: 'softistx' | 'npmjs',
+): readonly Registry[] {
+	if (target === 'npmjs') return isNpmjsPackage(pkg) ? [NPMJS] : [];
+	return isNpmjsPackage(pkg) ? [] : REGISTRIES;
+}
+
+/**
+ * npm answers E409 "Cannot publish over previously staged version" when the
+ * version was just published and is not yet visible (several tag runs of one
+ * commit): the version is on its way, not a failure.
+ */
+export function isAlreadyPublishedError(output: string): boolean {
+	return (
+		/E409|409 Conflict/i.test(output) &&
+		/previously staged version|cannot publish over/i.test(output)
+	);
+}
+
+/** What a `bun publish` run counts as: the E409 "staged" answer is a skip, never a failure. */
+export function publishVerdict(
+	ok: boolean,
+	output: string,
+): 'published' | 'skipped' | 'failed' {
+	if (ok) return 'published';
+	return isAlreadyPublishedError(output) ? 'skipped' : 'failed';
+}
+
+/** `--target=npmjs` or `--target=softistx`; no flag is `softistx`, anything else throws. */
+export function parseTarget(argv: readonly string[]): 'softistx' | 'npmjs' {
+	let target: 'softistx' | 'npmjs' = 'softistx';
+	for (const arg of argv) {
+		if (arg !== '--target' && !arg.startsWith('--target=')) continue;
+		const value = arg.slice('--target='.length);
+		if (value !== 'npmjs' && value !== 'softistx') {
+			throw new Error(`unknown --target ${JSON.stringify(arg.slice(9))}`);
+		}
+		target = value;
+	}
+	return target;
+}

@@ -83,16 +83,35 @@ describe('accessProblems', () => {
 		).toEqual([]);
 	});
 
-	test('refuses a package that would be published public on npmjs', () => {
+	test('accepts a listed public package public on npmjs, and only it', () => {
+		const npmjs = {
+			registry: 'https://registry.npmjs.org',
+			access: 'public',
+		};
+		expect(
+			accessProblems({ name: '@softistx/redis', publishConfig: npmjs }),
+		).toEqual([]);
 		expect(
 			accessProblems({
-				name: '@softistx/mongo',
+				name: '@softistx/redis',
 				publishConfig: {
-					registry: 'https://registry.npmjs.org',
-					access: 'public',
+					registry: 'https://npm.softistx.com',
+					access: 'restricted',
 				},
 			}),
 		).toHaveLength(1);
+	});
+
+	test('refuses, by name, a package outside PUBLIC_PACKAGES that would be published public on npmjs', () => {
+		const problems = accessProblems({
+			name: '@softistx/mongo',
+			publishConfig: {
+				registry: 'https://registry.npmjs.org',
+				access: 'public',
+			},
+		});
+		expect(problems).toHaveLength(1);
+		expect(problems[0]).toStartWith('@softistx/mongo:');
 	});
 
 	test('refuses a package with no publishConfig', () => {

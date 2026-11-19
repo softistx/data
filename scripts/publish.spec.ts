@@ -6,11 +6,18 @@ import {
 	appendChangesetsOutput,
 	changesetsGitTagEvent,
 	inDependencyOrder,
+	isAlreadyPublishedError,
+	isNpmjsPackage,
 	isPublished,
+	NPMJS,
 	type Pkg,
+	parseTarget,
 	publishBunfig,
+	publishFlags,
+	publishVerdict,
 	REGISTRIES,
 	type Registry,
+	registriesFor,
 } from './publish';
 
 describe('changesets/action@v2 output', () => {
@@ -157,5 +164,83 @@ describe('dual publish', () => {
 		const text = publishBunfig(REGISTRIES[0] as Registry);
 		expect(text).toContain('url = "https://npm.softistx.com/"');
 		expect(text).toContain('token = "$NPM_REGISTRY_PUBLISH_TOKEN"');
+	});
+});
+
+describe('publish targets', () => {
+	const npmjs = { registry: 'https://registry.npmjs.org' };
+	const priv = { registry: 'https://npm.softistx.com' };
+
+	test('a package whose publishConfig names npmjs goes to npmjs only, from publish.yml', () => {
+		expect(isNpmjsPackage(npmjs)).toBe(true);
+		expect(registriesFor(npmjs, 'npmjs')).toEqual([NPMJS]);
+		expect(registriesFor(npmjs, 'softistx')).toEqual([]);
+	});
+
+	test('every other package keeps the two registries, and publish.yml leaves it alone', () => {
+		expect(registriesFor(priv, 'softistx')).toEqual(REGISTRIES);
+		expect(registriesFor({}, 'softistx')).toEqual(REGISTRIES);
+		expect(registriesFor(priv, 'npmjs')).toEqual([]);
+	});
+
+	test('E409 "previously staged" counts as published', () => {
+		expect(
+			isAlreadyPublishedError(
+				'npm error code E409\nnpm error 409 Conflict - Cannot publish over previously staged version 1.0.0',
+			),
+		).toBe(true);
+		expect(isAlreadyPublishedError('npm error code E403')).toBe(false);
+	});
+
+	test('an E409 "previously staged" answer is skipped, not failed', () => {
+		const staged =
+			'npm error code E409\nnpm error 409 Conflict - Cannot publish over previously staged version 1.0.0';
+		expect(publishVerdict(false, staged)).toBe('skipped');
+		expect(publishVerdict(false, 'npm error code E403')).toBe('failed');
+		expect(publishVerdict(true, '')).toBe('published');
+	});
+});
+
+describe('parseTarget', () => {
+	test('no flag is softistx', () => {
+		expect(parseTarget([])).toBe('softistx');
+		expect(parseTarget(['--other'])).toBe('softistx');
+	});
+
+	test('accepts --target=npmjs and --target=softistx', () => {
+		expect(parseTarget(['--target=npmjs'])).toBe('npmjs');
+		expect(parseTarget(['--target=softistx'])).toBe('softistx');
+	});
+
+	test('any other value throws', () => {
+		expect(() => parseTarget(['--target=npm'])).toThrow('unknown --target');
+	});
+
+	test('--target without a value throws', () => {
+		expect(() => parseTarget(['--target'])).toThrow('unknown --target');
+		expect(() => parseTarget(['--target='])).toThrow('unknown --target');
+	});
+});
+
+describe('publishFlags', () => {
+	test('a private registry takes no access flag', () => {
+		for (const registry of REGISTRIES) {
+			expect(publishFlags(registry, false)).toEqual([]);
+		}
+	});
+
+	test('npmjs publishes public', () => {
+		expect(publishFlags(NPMJS, false)).toEqual(['--access', 'public']);
+	});
+
+	test('a dry run adds --dry-run', () => {
+		expect(publishFlags(NPMJS, true)).toEqual([
+			'--dry-run',
+			'--access',
+			'public',
+		]);
+		expect(publishFlags(REGISTRIES[0] as Registry, true)).toEqual([
+			'--dry-run',
+		]);
 	});
 });

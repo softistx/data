@@ -20,7 +20,8 @@ concurrency:
 # Every version is published to npm.softistx.com (the primary, with the org
 # secret NPM_REGISTRY_PUBLISH_TOKEN) and, until 2026-12-14, to GitHub Packages
 # as well: `packages: write` lets the job's GITHUB_TOKEN do that; no npm
-# environment is involved.
+# environment is involved. Every package except @softistx/redis, which
+# publish.yml publishes (npmjs, from a tag).
 permissions:
   contents: write
   pull-requests: write

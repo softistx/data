@@ -40,7 +40,8 @@ import { type Tarball, tarballProblems } from './tarball';
  *     `<subject>.fixtures.*` file.
  *   - a **package not published privately to npm.softistx.com**: its
  *     `publishConfig` must name `https://npm.softistx.com` and
- *     `access: "restricted"`. `bun publish` reads the manifest, not the
+ *     `access: "restricted"` (a `PUBLIC_PACKAGES` entry names npmjs and
+ *     `access: "public"` instead). `bun publish` reads the manifest, not the
  *     changeset config's `access`, and a package left on npmjs's defaults
  *     would be published where these packages must never go.
  */
@@ -78,14 +79,27 @@ export async function manifestProblems(
 	return problems;
 }
 
+/** The packages the owner made public on npmjs (2026-11-18); every other one is private. */
+export const PUBLIC_PACKAGES: readonly string[] = ['@softistx/redis'];
+
 /**
- * A package whose `publishConfig` does not send it, restricted, to
- * npm.softistx.com (GitHub Packages receives a second copy from
- * `scripts/publish.ts`, not from the manifest).
+ * A package whose `publishConfig` does not send it where it belongs: restricted
+ * to npm.softistx.com (GitHub Packages receives a second copy from
+ * `scripts/publish.ts`, not from the manifest), or, for a `PUBLIC_PACKAGES`
+ * entry only, public on npmjs.
  */
 export function accessProblems(manifest: Record<string, unknown>): string[] {
 	const name = manifest.name as string;
 	const config = manifest.publishConfig as Record<string, unknown> | undefined;
+	if (PUBLIC_PACKAGES.includes(name)) {
+		return config?.registry === 'https://registry.npmjs.org' &&
+			config.access === 'public'
+			? []
+			: [
+					`${name}: publishConfig must be { registry: "https://registry.npmjs.org", access: "public" }; ` +
+						'this package is public on npmjs',
+				];
+	}
 	return config?.registry === 'https://npm.softistx.com' &&
 		config.access === 'restricted'
 		? []
