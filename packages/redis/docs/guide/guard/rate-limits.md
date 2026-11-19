@@ -251,8 +251,8 @@ const store = {
 };
 ```
 
-It takes `{ key, limit, per, burst?, cost?, timeoutMs? }` (`per` in
-milliseconds; `cost` from 1 to the burst, default 1). Keep one `limit`, `per`
+It takes `{ key, limit, per, burst?, cost?, timeoutMs?, name? }` (`per` in
+milliseconds; `cost` from 1 to the burst, default 1; `name` a label for errors, default `"per-call limit"`, never the key). Keep one `limit`, `per`
 and `burst` per key: the bucket stores a time, not its policy, so a changed
 policy reads the same state at another rate. A policy that could never work is
 a `TypeError`, a bad `cost` is `COST`, a spent deadline `TIMEOUT`; the errors
