@@ -41,7 +41,7 @@ A driver error that is none of them reaches you untouched.
 `ConnectionError` and `UriConflictError` are the two that are not a server answer: MongoDB's own
 refusal to connect — a host that does not answer, an auth failure — is the
 driver's error and reaches you unchanged. `CONNECTION` is only what *this*
-package decides, and they carry neither a URI nor a collection. `UriConflictError` is a
+package decides, and both carry neither a URI nor a collection. `UriConflictError` is a
 mistake in the code, never retried: give every `connectMongo` for that URI the
 same options. See
 [Connecting](connecting.md#a-connect-that-closemongo-interrupts).
