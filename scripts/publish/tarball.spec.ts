@@ -49,7 +49,7 @@ describe('remoteIntegrity', () => {
 });
 
 describe('packPackage and publishTo against local mock registries', () => {
-	test('both registries receive the bytes of the one tarball', async () => {
+	test('publishTo sends the bytes of the packed file, to each registry it is given', async () => {
 		const root = await mkdtemp(join(tmpdir(), 'tarball-spec-'));
 		const servers: ReturnType<typeof Bun.serve>[] = [];
 		try {

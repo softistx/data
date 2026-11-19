@@ -30,8 +30,9 @@
  * that file. Two packs of one version differ in mtimes and file order, hence in
  * sha512, which broke lockfiles when a version lived on several registries; it
  * stays so that a re-run or a mirror that proxies npmjs sees one set of bytes.
- * After a publish (or an E409 "staged" answer) the tarball's sha512 is compared
- * with npmjs's `dist.integrity`; a difference is a warning, never a failure.
+ * After a publish the tarball's sha512 is compared with npmjs's
+ * `dist.integrity`; a difference is a warning, never a failure (an E409
+ * "staged" skip is not compared: another run's pack differs by mtime).
  *
  * Credentials never touch disk: each publish gets a throwaway bunfig that
  * names the registry and reads its token from the environment

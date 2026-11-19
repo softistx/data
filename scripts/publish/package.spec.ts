@@ -139,7 +139,7 @@ describe('publishPackage, integrity check', () => {
 		expect(errors.join('\n')).toContain('sha512-other');
 	});
 
-	test('an E409 skip with a different integrity warns without failing', async () => {
+	test('an E409 skip is not compared: no warning', async () => {
 		publishOutput = {
 			ok: false,
 			output: 'E409 Conflict - Cannot publish over previously staged version',
@@ -148,7 +148,18 @@ describe('publishPackage, integrity check', () => {
 		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe(
 			'up-to-date',
 		);
-		expect(errors.some((e) => e.includes('warning'))).toBe(true);
+		expect(errors.some((e) => e.includes('warning'))).toBe(false);
+	});
+
+	test('PUBLISH_DRY_RUN=1 skips the integrity check', async () => {
+		remote = 'sha512-other';
+		process.env.PUBLISH_DRY_RUN = '1';
+		try {
+			await publishPackage(pkg, '/tmp', undefined, deps);
+		} finally {
+			delete process.env.PUBLISH_DRY_RUN;
+		}
+		expect(errors.some((e) => e.includes('warning'))).toBe(false);
 	});
 
 	test('the same integrity, or an unreadable one, says nothing', async () => {
@@ -157,5 +168,35 @@ describe('publishPackage, integrity check', () => {
 		remote = null;
 		await publishPackage(pkg, '/tmp', undefined, deps);
 		expect(errors.filter((e) => e.includes('warning'))).toEqual([]);
+	});
+});
+
+describe('publishPackage, pack and tag errors', () => {
+	test('a pack that throws rejects and leaves no temp dir', async () => {
+		const failing = {
+			...deps,
+			pack: async (_p: Pkg, dir: string) => {
+				packDirs.push(dir);
+				throw new Error('pack boom');
+			},
+		} as unknown as Deps;
+		await expect(
+			publishPackage(pkg, '/tmp', undefined, failing),
+		).rejects.toThrow('pack boom');
+		expect(packDirs).toHaveLength(1);
+		expect(existsSync(packDirs[0] as string)).toBe(false);
+		expect(attempts).toEqual([]);
+	});
+
+	test('a tag error warns and the result is still published', async () => {
+		const tagFails = {
+			...deps,
+			tag: async () => 'fatal: tag boom',
+		} as unknown as Deps;
+		expect(await publishPackage(pkg, '/tmp', undefined, tagFails)).toBe(
+			'published',
+		);
+		expect(errors.join('\n')).toContain('could not tag');
+		expect(errors.join('\n')).toContain('tag boom');
 	});
 });

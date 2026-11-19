@@ -330,7 +330,7 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   (packages and examples) holding a changed file, plus every member that needs
   one of them, transitively. A file outside `packages/` and `examples/` that can
   change any result (`bun.lock`, root manifests, tsconfigs, `biome.json`,
-  `build.ts`, `bunfig.toml`, `.github/`, `scripts/`), or a path under them no
+  `build.ts`, `.github/`, `scripts/`), or a path under them no
   member owns, selects every member; docs, changesets and root notes select
   none. Type checking and tests run the selected members only, in the order
   `waves()` gives, then `bun test ./scripts/`. Each server starts only when a
@@ -833,7 +833,6 @@ and never publishes). The release owner then tags from an up-to-date `develop`
 (`bunx changeset tag && git push --follow-tags`), which runs `publish.yml`:
 the one workflow that publishes every package, to npmjs.
 
-
 - **A change under `packages/` needs a changeset.** CI runs
   `changeset:status`, except on `changeset-release/develop`. A change that
   reaches a consumer takes one naming the package; a change that cannot —
@@ -853,17 +852,19 @@ the one workflow that publishes every package, to npmjs.
   secret `NPM_TOKEN` and holds no other token (`release.yml`, `ci.yml` and
   `nightly.yml` need none). Until 2026-11-19 most packages were private on
   npm.softistx.com (and on GitHub Packages): a consumer that still routes the
-  `@softistx` scope there in its own `bunfig.toml` keeps working only while
-  npm.softistx.com proxies npmjs, and drops the route when it bumps.
+  `@softistx` scope there in its own `bunfig.toml` keeps that route: it works
+  because npm.softistx.com proxies npmjs, and other `@softistx` packages are
+  not on npmjs yet. Every app switches the scope to npmjs once, together, when
+  the monitoring session says so.
 - **One tarball per package** (#444): `scripts/publish.ts` runs `bun pm pack` once
   into a temp directory and `bun publish <tarball> --registry=<url>` sends that
-  file (measured on Bun 1.4.4: `--registry` wins over the manifest's
-  `publishConfig.registry`, so no manifest is rewritten), then deletes it.
+  file, then deletes it.
   Two packs of one version differ in mtimes and file order, hence in sha512,
   which broke lockfiles while a version lived on two registries. After a
-  publish, or an E409 "staged" answer, the script compares the tarball's sha512
-  with npmjs's `dist.integrity`: a difference is a warning, never a failure. A
-  version already on npmjs is not packed. `isPublished` reads the package
+  publish the script compares the tarball's sha512 with npmjs's
+  `dist.integrity`: a difference is a warning, never a failure. A version
+  already on npmjs is not packed, and an E409 "staged" skip is not compared
+  (another run's pack differs by mtime). `isPublished` reads the package
   document and skips the version: a 404 means not published, a 401 or 403
   throws. The throwaway bunfig reads `NPM_TOKEN` from the environment, nothing
   on disk. No npm environment; `release.yml` holds no publish token.

@@ -54,8 +54,10 @@ needs `typescript` 6 or 7. The bridges peer the packages they join, so install
 both sides.
 
 Every `@softistx/*` package is public on npmjs: `bun add` needs no registry
-setting, no `bunfig.toml` route and no token. An app that still routes the
-`@softistx` scope to npm.softistx.com drops that route.
+setting and no token. An app that routes the `@softistx` scope to
+npm.softistx.com keeps that route for now (it proxies npmjs, and other
+`@softistx` packages are not on npmjs yet); every app switches the scope to
+npmjs once, together, when the monitoring session says so.
 
 ## 2. The wiring path
 

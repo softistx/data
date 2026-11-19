@@ -33,11 +33,6 @@ const REAL_DEPS: Deps = {
 	},
 };
 
-/** The pack of a package, made when npmjs first needs it. */
-type Tarballs = {
-	get: () => Promise<Tarball>;
-};
-
 /**
  * Compares the tarball's sha512 with npmjs's `dist.integrity`. A mismatch is a
  * warning, never a failure: a version published earlier from another pack
@@ -70,9 +65,8 @@ function logOutput(output: string): void {
  * Publishes one package to npmjs and tags it when something went out. The
  * package is packed once, only when npmjs does not have the version yet, and
  * that tarball is what `bun publish` sends; it is deleted after. An E409
- * "previously staged" answer is a skip, with the integrity check on the
- * tarball just packed (a skip because npmjs already had the version packs
- * nothing: a fresh pack differs by mtime alone and would warn on every run).
+ * "previously staged" answer is a skip with no integrity check (another run's
+ * pack differs by mtime alone and would warn every time).
  */
 export async function publishPackage(
 	pkg: Pkg,
@@ -82,17 +76,6 @@ export async function publishPackage(
 ): Promise<Outcome> {
 	const id = `${pkg.name}@${pkg.version} on ${NPMJS.label}`;
 	let packDir: string | null = null;
-	let packed: Promise<Tarball> | null = null;
-	const tarballs: Tarballs = {
-		get: () => {
-			packed ??= (async () => {
-				packDir = await mkdtemp(join(tmpdir(), 'publish-pack-'));
-				return deps.pack(pkg, packDir);
-			})();
-			return packed;
-		},
-	};
-
 	try {
 		try {
 			if (await deps.isPublished(pkg.name, pkg.version, NPMJS)) {
@@ -105,7 +88,8 @@ export async function publishPackage(
 			);
 			return 'failed';
 		}
-		const tarball = await tarballs.get();
+		packDir = await mkdtemp(join(tmpdir(), 'publish-pack-'));
+		const tarball = await deps.pack(pkg, packDir);
 		const { ok, output } = await deps.publishTo(
 			pkg,
 			NPMJS,
@@ -115,7 +99,6 @@ export async function publishPackage(
 		const verdict = publishVerdict(ok, output);
 		if (verdict === 'skipped') {
 			console.log(`  skipped   ${id} (already published, staged)`);
-			await checkIntegrity(pkg, tarball, deps);
 			return 'up-to-date';
 		}
 		if (verdict === 'failed') {
