@@ -1,5 +1,23 @@
 # @softistx/redis
 
+## 0.23.0
+
+### Minor Changes
+
+- [#430](https://github.com/softistx/nxgt-data/pull/430) [`307bbfc`](https://github.com/softistx/nxgt-data/commit/307bbfcca5cdfec76f0a3efb9182d746d6c6c9a3) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Fix `subscribe` and `redis.channels.<key>.subscribe` no longer delivering after a Redis restart or an outage longer than Bun's reconnect budget. They now go through the shared, reconnecting subscriber behind `createRawSubscriber`: one connection per client, SUBSCRIBE again after a drop, each message decoded and checked with the channel's schema before the handler, decode errors and handler throws to `onError(error, raw)`.
+  
+  New `SubscribeOptions`: `onConnectionError(error)` receives the shared connection's errors (default `console.error`), and `signal` bounds the wait for SUBSCRIBE and closes the subscription when aborted. `redis.close()` during a pending `channels.<key>.subscribe` rejects it with a `CLOSED` `RedisError`.
+  
+  Behaviour changes:
+  
+  - A boot that used to fail because Redis was down now resolves: `subscribe` resolves once SUBSCRIBE went through, or once Bun's reconnect budget is spent (about 10–30 s with the default `maxRetries`), then listens as soon as Redis is back. Pass `signal` to bound it.
+  - `publish`'s count drops: two subscriptions to one channel on one client share one connection and count once.
+  - Connection errors are reported through `onConnectionError`.
+
+### Patch Changes
+
+- [#434](https://github.com/softistx/nxgt-data/pull/434) [`9732e34`](https://github.com/softistx/nxgt-data/commit/9732e3475b77a073474b1c74a8003d66b605d2be) Thanks [@SteveGT96](https://github.com/SteveGT96)! - fix(redis): the raw subscriber keeps one listener per channel after its first restore. The first `onconnect` restore subscribed again without dropping the first listener, which stayed on the connection, inert, with one extra SUBSCRIBE per channel. `close()` also closes a connection that opens after its one-second wait, and `redis.close()` closes the subscriptions in parallel, so N channels no longer take about N seconds while Redis is down.
+
 ## 0.22.0
 
 ### Minor Changes
