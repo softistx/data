@@ -9,12 +9,12 @@ import {
 	isAlreadyPublishedError,
 	isNpmjsPackage,
 	isPublished,
+	NPMJS,
 	type Pkg,
 	publishBunfig,
-	registriesFor,
-	NPMJS,
 	REGISTRIES,
 	type Registry,
+	registriesFor,
 } from './publish';
 
 describe('changesets/action@v2 output', () => {
