@@ -1,5 +1,11 @@
 # @softistx/meilisearch
 
+## 0.7.1
+
+### Patch Changes
+
+- [#442](https://github.com/softistx/nxgt-data/pull/442) [`4e84325`](https://github.com/softistx/nxgt-data/commit/4e84325dafe9459eb6a2073ab7fbfcb888f7f1dc) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `@softistx/meilisearch` is now public on npmjs (`publishConfig` points at `https://registry.npmjs.org`, `access: public`), because the public `@softistx/mongo-meilisearch` requires it as a peer. Install it with `bun add @softistx/meilisearch`; no registry setting or token is needed any more. The code and the API are unchanged.
+
 ## 0.7.0
 
 ### Minor Changes

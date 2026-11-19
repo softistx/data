@@ -1,5 +1,14 @@
 # @softistx/mongo-meilisearch
 
+## 0.6.4
+
+### Patch Changes
+
+- [#442](https://github.com/softistx/nxgt-data/pull/442) [`4e84325`](https://github.com/softistx/nxgt-data/commit/4e84325dafe9459eb6a2073ab7fbfcb888f7f1dc) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `@softistx/mongo` and `@softistx/mongo-meilisearch` are now public on npmjs (`publishConfig` points at `https://registry.npmjs.org`, `access: public`). Install them with `bun add @softistx/mongo`; no registry setting or token is needed any more. The code and the API are unchanged. The previous versions (`@softistx/mongo` 0.30.0, `@softistx/mongo-meilisearch` 0.6.3) were never published to a registry, so this is the first npmjs release carrying the `UriConflictError` change.
+- Updated dependencies [[`4e84325`](https://github.com/softistx/nxgt-data/commit/4e84325dafe9459eb6a2073ab7fbfcb888f7f1dc), [`4e84325`](https://github.com/softistx/nxgt-data/commit/4e84325dafe9459eb6a2073ab7fbfcb888f7f1dc)]:
+  - @softistx/meilisearch@0.7.1
+  - @softistx/mongo@0.30.1
+
 ## 0.6.3
 
 ### Patch Changes
