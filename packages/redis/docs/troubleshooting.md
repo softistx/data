@@ -664,6 +664,26 @@ in time, not that the client is gone.
 
 ## Runtime
 
+### `This subscriber is closed: create another one to listen again.`
+
+**When:** `subscriber.subscribe(name, handler)` after `subscriber.close()`.
+**Why:** a `RedisError` with `code: 'CONNECTION'`. A closed `createSubscriber`
+has dropped its connection and its channels for good.
+**Fix:** create a new subscriber, or keep one for the process's lifetime and
+close its `Subscription`s, not the subscriber.
+
+```ts
+const subscriber = createSubscriber(redis.client, { onError: log });
+```
+
+### Messages stop after a Redis restart
+
+**When:** a `subscribe()` of a duplicated client with no reconnect handling.
+**Why:** Bun reconnects but does not restore SUBSCRIBEs. `createSubscriber`
+subscribes again on every reconnect, and reports the drop to `onError`;
+messages published while it was down are lost (at most once).
+**Fix:** use `createSubscriber` for channels that must survive a drop.
+
 ### ``The lock "jobs:nightly" is held by somebody else, and this call did not wait for it — pass `wait` ``
 
 **When:** `withLock` with no `wait` (the default), while another holder has

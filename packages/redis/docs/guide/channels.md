@@ -214,9 +214,47 @@ process.on('SIGTERM', () => {
 | `RedisErrorCode` | When | Where it surfaces |
 | --- | --- | --- |
 | `INVALID` | a payload does not match the channel's schema | thrown by `publish`; handed to `onError` on the subscribing side |
+| `CONNECTION` | `subscribe()` on a closed `createSubscriber` | thrown by `subscriber.subscribe` |
 
 `error.key` is the channel's name. `defineChannel` refuses an empty name with
 a `TypeError`, at definition time.
+
+## Dynamic raw channels
+
+`subscribe` opens one Redis connection per channel and parses every message
+with a schema. When the names are known only at runtime (`room:42`) or the
+messages have a codec of your own, use one shared subscriber and raw strings:
+
+```ts
+import { createSubscriber, publishRaw } from '@softistx/redis';
+
+const subscriber = createSubscriber(redis.client, {
+	onError: (error) => log.warn(error), // drops, refused SUBSCRIBEs, throwing handlers
+});
+
+const room = subscriber.subscribe(`room:${id}`, (raw) => socket.send(raw));
+await subscriber.ready(); // every SUBSCRIBE and UNSUBSCRIBE issued so far is done
+
+await publishRaw(redis.client, `room:${id}`, myCodec.encode(event)); // a string, as is
+
+await room.close();       // the last close of a name sends UNSUBSCRIBE
+await subscriber.close(); // closes the one connection; idempotent
+```
+
+- **One connection.** The first `subscribe()` duplicates the client once. Handlers of
+  the same name share one SUBSCRIBE (counted); a name is unsubscribed when its
+  last handler closes.
+- **Reconnects.** Bun reconnects a dropped connection but does not restore its
+  subscriptions; the subscriber subscribes every live name again when the
+  connection is back. Delivery is at most once: a message published while the
+  connection is down is lost.
+- **Errors.** Connection and command errors, and an error a handler throws, go
+  to `onError` (default `console.error`), never into a caller. The other
+  handlers of the name still hear the message.
+- **Closed.** `subscribe()` on a closed subscriber throws a `RedisError` with
+  `code: 'CONNECTION'`.
+- `publishRaw(client, name, raw)` gives the number of subscribers Redis handed
+  the message to, like `publish`.
 
 ## Keyed streams
 

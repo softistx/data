@@ -805,11 +805,26 @@ await using running = await subscribe(
 | `subscribe(client, channel, handler, options?)` | listens, each message parsed by the schema. Gives a `Subscription` |
 | `SubscribeOptions.onError` | `(error: unknown, raw: string) => void`, called **instead of** the handler for a message that does not parse or a handler that throws. Defaults to `console.error` |
 | `Subscription` | `{ channel, close() }`, also `AsyncDisposable`. `close()` is idempotent |
+| `publishRaw(client, name, raw)` | publishes a string as it is on a channel named at runtime: no schema, no JSON. Gives the number of subscribers |
+| `createSubscriber(client, { onError? })` | one shared, reconnecting subscriber connection for runtime channel names (below) |
 
 `subscribe` **duplicates** the client, because a subscriber connection can run
 most other commands no longer — Redis's own rule. `close()` gives that copy
 back; the client passed in is untouched and is still the one to `publish`
 with. Each subscription is one more connection.
+
+Dynamic raw channels, for a name known only at runtime (`room:42`) and a codec
+of your own: one duplicate of the client carries every SUBSCRIBE, counted per
+name, and listens again after a reconnect.
+
+```ts
+const subscriber = createSubscriber(redis.client, { onError: (e) => log.warn(e) });
+const room = subscriber.subscribe(`room:${id}`, (raw) => send(raw)); // raw string
+await subscriber.ready(); // every SUBSCRIBE acknowledged
+await publishRaw(redis.client, `room:${id}`, 'hello');
+await room.close(); // the last close of a name sends UNSUBSCRIBE
+await subscriber.close();
+```
 
 **Keyed streams.** A channel defined with a `key(message)` selector gives
 `redis.channels.<name>.stream(key, { bufferSize? })`, an `AsyncGenerator` of the
