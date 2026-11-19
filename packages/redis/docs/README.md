@@ -24,7 +24,7 @@ pages are under `guide/guard/`.
 | [Wiring: locks and health](guide/wiring/locks-and-health.md) | a job must run once, or a health route has to say whether Redis answers |
 | [Wiring: instances and closing](guide/wiring/instances.md) | an application talks to more than one Redis, or you are deciding who closes which client |
 | [Connections](guide/connections.md) | you are opening a client, sharing it between modules, checking its health, or closing it on shutdown |
-| [Caches](guide/cache.md) | you want a value kept for a while, keyed by what identifies it and checked against a schema both ways |
+| [Caches](guide/cache.md) | you want a value kept for a while, keyed by what identifies it and checked against a schema both ways; or plain strings with a lifetime in milliseconds, with `defineRawCache` |
 | [Locks](guide/locks.md) | one job, one worker: a cron that must not run twice, a migration, anything that must happen once |
 | [Pub/sub](guide/channels.md) | one process publishes an event and others react to it, with the payload typed by a schema |
 | [Presence](guide/presence.md) | you want to know who is currently at something — viewers of a document, users in a room — where each member expires on its own unless it keeps refreshing, with `definePresence`, `join`, `refresh`, `leave`, `list`, and `localPresence` without Redis |

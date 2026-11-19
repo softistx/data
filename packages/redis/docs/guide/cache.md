@@ -199,6 +199,41 @@ await redis.client.set('user:u1', JSON.stringify({ id: 'u1' })); // an old shape
 await users.get('u1'); // undefined, and the key is gone
 ```
 
+## Raw string caches
+
+`defineCache` stores JSON, validates it with a schema and expires in whole
+seconds. For a generic key/value store — a plain string, a lifetime in
+milliseconds per call, or none — use `defineRawCache` and `bindRawCache`:
+
+```ts
+import { bindRawCache, connectRedis, defineRawCache } from '@softistx/redis';
+
+const pageCache = defineRawCache({ name: 'page' });
+const redis = await connectRedis(process.env.REDIS_URL!);
+const pages = bindRawCache(redis.client, pageCache);
+
+await pages.set('home', '<html>…</html>', { ttlMs: 1_500 }); // SET … PX 1500
+await pages.set('config', 'v1');                              // no expiry
+await pages.get('home');      // '<html>…</html>', or undefined once it expires
+await pages.delete('config'); // true
+pages.keyFor('home');         // 'page:home'
+```
+
+| Option | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `ttlMs` (on `set`) | `number` | none: never expires | milliseconds this one value lives (`PX`); a whole number above zero |
+
+- There is no schema, no JSON and no `remember`: a value is the string you
+  gave, a stale shape does not exist, and nothing is deleted on read. Plain
+  strings that other writers left under `<name>:<key>` read as themselves.
+- A `set` without `ttlMs` clears any earlier expiry of that key.
+- `ttlMs` of `0`, a negative, a fraction or `NaN` throws a `RedisError`
+  (`INVALID`) before anything is written; a typo cannot turn into "forever".
+- A raw cache bound by hand has no wiring prefix and is not reachable as
+  `redis.*`; put the prefix in its `name`.
+- Use a name of its own: a `defineCache` and a raw cache sharing a name would
+  read each other's keys.
+
 ## `remember`: load on a miss
 
 ```ts

@@ -25,6 +25,8 @@ application can handle.
   - [`Argument of type 'Date' is not assignable to parameter of type 'string'.`](#argument-of-type-date-is-not-assignable-to-parameter-of-type-string)
 - **Configuration**
   - [`defineCache: a cache needs a name, for its keys`](#definecache-a-cache-needs-a-name-for-its-keys)
+  - [`defineRawCache: a cache needs a name, for its keys`](#definerawcache-a-cache-needs-a-name-for-its-keys)
+  - [`INVALID: ttlMs is 0; it is a whole number of milliseconds above zero`](#invalid-ttlms-is-0-it-is-a-whole-number-of-milliseconds-above-zero)
   - [`definePresence: a presence needs a name, for its keys`](#definepresence-a-presence-needs-a-name-for-its-keys)
   - [`definePresence: "viewers" has a ttl of 0; it must be at least 1 millisecond`](#definepresence-viewers-has-a-ttl-of-0-it-must-be-at-least-1-millisecond)
   - [`presence "…": a member is a non-empty string`](#presence--a-member-is-a-non-empty-string)
@@ -414,6 +416,30 @@ stream here reads the key; without the fallback there is nothing to drop to.
 
 ```ts
 defineChannel({ name: 'run.event', schema, key, fallback: 'local', onNoLocalReader: 'drop' });
+```
+
+### `defineRawCache: a cache needs a name, for its keys`
+
+**When:** at `defineRawCache`, with an empty `name`.
+**Why:** the name prefixes every key (`<name>:<key>`), as for `defineCache`.
+**Fix:**
+
+```ts
+export const pages = defineRawCache({ name: 'page' });
+```
+
+### `INVALID: ttlMs is 0; it is a whole number of milliseconds above zero`
+
+**When:** at `set` on a raw cache, as a `RedisError` with `code: 'INVALID'`;
+nothing is written.
+**Why:** `ttlMs` is Redis's `PX`: milliseconds, a whole number above zero.
+`0`, a negative, a fraction and `NaN` are refused rather than becoming an
+entry that never expires.
+**Fix:** pass milliseconds, or leave `ttlMs` out for no expiry:
+
+```ts
+await pages.set('home', html, { ttlMs: 60_000 }); // one minute
+await pages.set('config', 'v1');                  // never expires
 ```
 
 ### `definePresence: a presence needs a name, for its keys`
