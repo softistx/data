@@ -33,6 +33,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Only a commit already on develop publishes: a tag on a feature branch
+      # (or a workflow_dispatch of one) is refused before anything runs.
+      - name: Require a commit on develop
+        run: |
+          git fetch --no-tags origin develop
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/develop || { echo "::error::$GITHUB_SHA is not on develop"; exit 1; }
       - name: Setup
         uses: ./.github/actions/setup
       # Builds, checks the artifacts, then publishes (bun publish, token from

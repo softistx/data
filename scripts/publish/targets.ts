@@ -68,3 +68,26 @@ export function isAlreadyPublishedError(output: string): boolean {
 		/previously staged version|cannot publish over/i.test(output)
 	);
 }
+
+/** What a `bun publish` run counts as: the E409 "staged" answer is a skip, never a failure. */
+export function publishVerdict(
+	ok: boolean,
+	output: string,
+): 'published' | 'skipped' | 'failed' {
+	if (ok) return 'published';
+	return isAlreadyPublishedError(output) ? 'skipped' : 'failed';
+}
+
+/** `--target=npmjs` or `--target=softistx`; no flag is `softistx`, anything else throws. */
+export function parseTarget(argv: readonly string[]): 'softistx' | 'npmjs' {
+	let target: 'softistx' | 'npmjs' = 'softistx';
+	for (const arg of argv) {
+		if (arg !== '--target' && !arg.startsWith('--target=')) continue;
+		const value = arg.slice('--target='.length);
+		if (value !== 'npmjs' && value !== 'softistx') {
+			throw new Error(`unknown --target ${JSON.stringify(arg.slice(9))}`);
+		}
+		target = value;
+	}
+	return target;
+}

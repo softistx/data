@@ -102,16 +102,16 @@ describe('accessProblems', () => {
 		).toHaveLength(1);
 	});
 
-	test('refuses a package that would be published public on npmjs', () => {
-		expect(
-			accessProblems({
-				name: '@softistx/mongo',
-				publishConfig: {
-					registry: 'https://registry.npmjs.org',
-					access: 'public',
-				},
-			}),
-		).toHaveLength(1);
+	test('refuses, by name, a package outside PUBLIC_PACKAGES that would be published public on npmjs', () => {
+		const problems = accessProblems({
+			name: '@softistx/mongo',
+			publishConfig: {
+				registry: 'https://registry.npmjs.org',
+				access: 'public',
+			},
+		});
+		expect(problems).toHaveLength(1);
+		expect(problems[0]).toStartWith('@softistx/mongo:');
 	});
 
 	test('refuses a package with no publishConfig', () => {

@@ -42,6 +42,14 @@ export function publishBunfig(registry: Registry): string {
 	return `[install.scopes]\n"@softistx" = { url = "${registry.url}/", token = "$${registry.tokenEnv}" }\n`;
 }
 
+/** The flags of one `bun publish`: npmjs is public, the private registries take none. */
+export function publishFlags(registry: Registry, dryRun: boolean): string[] {
+	return [
+		...(dryRun ? ['--dry-run'] : []),
+		...(registry.url === NPMJS.url ? ['--access', 'public'] : []),
+	];
+}
+
 /**
  * `bun publish` for one package on one registry, with `publishConfig.registry`
  * pointed at it while the call runs (`--registry` alone is ignored when the

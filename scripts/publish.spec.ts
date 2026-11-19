@@ -11,7 +11,10 @@ import {
 	isPublished,
 	NPMJS,
 	type Pkg,
+	parseTarget,
 	publishBunfig,
+	publishFlags,
+	publishVerdict,
 	REGISTRIES,
 	type Registry,
 	registriesFor,
@@ -187,5 +190,57 @@ describe('publish targets', () => {
 			),
 		).toBe(true);
 		expect(isAlreadyPublishedError('npm error code E403')).toBe(false);
+	});
+
+	test('an E409 "previously staged" answer is skipped, not failed', () => {
+		const staged =
+			'npm error code E409\nnpm error 409 Conflict - Cannot publish over previously staged version 1.0.0';
+		expect(publishVerdict(false, staged)).toBe('skipped');
+		expect(publishVerdict(false, 'npm error code E403')).toBe('failed');
+		expect(publishVerdict(true, '')).toBe('published');
+	});
+});
+
+describe('parseTarget', () => {
+	test('no flag is softistx', () => {
+		expect(parseTarget([])).toBe('softistx');
+		expect(parseTarget(['--other'])).toBe('softistx');
+	});
+
+	test('accepts --target=npmjs and --target=softistx', () => {
+		expect(parseTarget(['--target=npmjs'])).toBe('npmjs');
+		expect(parseTarget(['--target=softistx'])).toBe('softistx');
+	});
+
+	test('any other value throws', () => {
+		expect(() => parseTarget(['--target=npm'])).toThrow('unknown --target');
+	});
+
+	test('--target without a value throws', () => {
+		expect(() => parseTarget(['--target'])).toThrow('unknown --target');
+		expect(() => parseTarget(['--target='])).toThrow('unknown --target');
+	});
+});
+
+describe('publishFlags', () => {
+	test('a private registry takes no access flag', () => {
+		for (const registry of REGISTRIES) {
+			expect(publishFlags(registry, false)).toEqual([]);
+		}
+	});
+
+	test('npmjs publishes public', () => {
+		expect(publishFlags(NPMJS, false)).toEqual(['--access', 'public']);
+	});
+
+	test('a dry run adds --dry-run', () => {
+		expect(publishFlags(NPMJS, true)).toEqual([
+			'--dry-run',
+			'--access',
+			'public',
+		]);
+		expect(publishFlags(REGISTRIES[0] as Registry, true)).toEqual([
+			'--dry-run',
+		]);
 	});
 });

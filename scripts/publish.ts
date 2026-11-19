@@ -41,7 +41,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { publishPackage } from './publish/package';
-import { type Pkg, registriesFor } from './publish/targets';
+import { type Pkg, parseTarget, registriesFor } from './publish/targets';
 
 export {
 	appendChangesetsOutput,
@@ -50,12 +50,15 @@ export {
 export {
 	isPublished,
 	publishBunfig,
+	publishFlags,
 } from './publish/registry';
 export {
 	isAlreadyPublishedError,
 	isNpmjsPackage,
 	NPMJS,
 	type Pkg,
+	parseTarget,
+	publishVerdict,
 	REGISTRIES,
 	type Registry,
 	registriesFor,
@@ -111,7 +114,7 @@ export function inDependencyOrder(pkgs: Pkg[]): Pkg[] {
 }
 
 async function main(): Promise<void> {
-	const target = process.argv.includes('--target=npmjs') ? 'npmjs' : 'softistx';
+	const target = parseTarget(process.argv.slice(2));
 	const packages = inDependencyOrder(await readPackages()).filter(
 		(p) => registriesFor(p, target).length > 0,
 	);

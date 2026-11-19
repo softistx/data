@@ -1,7 +1,7 @@
 import { $ } from 'bun';
 import { appendChangesetsOutput } from './changesets-output';
 import { isPublished, publishTo } from './registry';
-import { isAlreadyPublishedError, type Pkg, registriesFor } from './targets';
+import { type Pkg, publishVerdict, registriesFor } from './targets';
 
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 
@@ -24,13 +24,14 @@ export async function publishPackage(
 			continue;
 		}
 		const { ok, output } = await publishTo(pkg, registry, configDir);
-		if (!ok && isAlreadyPublishedError(output)) {
+		const verdict = publishVerdict(ok, output);
+		if (verdict === 'skipped') {
 			console.log(
 				`  skipped   ${pkg.name}@${pkg.version} on ${registry.label} (already published, staged)`,
 			);
 			continue;
 		}
-		if (!ok) {
+		if (verdict === 'failed') {
 			console.error(
 				`  FAILED    ${pkg.name}@${pkg.version} on ${registry.label}`,
 			);
