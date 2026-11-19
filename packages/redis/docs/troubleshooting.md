@@ -2,8 +2,8 @@
 
 This package throws three errors of its own. `QueueError` is the queue's, in [its own part](#queues) of this page. `GuardError` is the rate limits', quotas' and idempotency's (`TIMEOUT` among its codes, for a call given `timeoutMs`), in
 [its own part](#rate-limits-and-idempotency) of this page. `RedisError`, for everything else, has a `code` of
-`LOCK_HELD`, `LOCK_LOST`, `INVALID`, `CONNECTION`, `URI_CONFLICT` or `PING_TIMEOUT`, and the
-key or channel it happened on as `key` — never the value. `CONNECTION`, `URI_CONFLICT` and
+`LOCK_HELD`, `LOCK_LOST`, `INVALID`, `CONNECTION`, `CLOSED`, `URI_CONFLICT` or `PING_TIMEOUT`, and the
+key or channel it happened on as `key` — never the value. `CONNECTION`, `CLOSED`, `URI_CONFLICT` and
 `PING_TIMEOUT` are about the client rather than one key, so their `key` is
 the empty string; it is never the URI, because a connection string holds the
 password. Everything else comes from Bun's `RedisClient` as it is.
@@ -11,8 +11,8 @@ password. Everything else comes from Bun's `RedisClient` as it is.
 `defineCache`, `defineChannel`, `defineRedis` and `openRedis` check their
 arguments before anything connects (the last two are
 [their own part](#wiring-defineredis-and-openredis) of this page), and a URI already connected with other options is a `RedisError` `URI_CONFLICT`
-(not a `TypeError` since the release that added it): those are mistakes in the code, not something a running
-application can handle.
+(a `TypeError` before 0.24.0): the first three are mistakes in the code, not something a running
+application can handle, and the conflict is one too, to fix rather than to retry.
 
 - **Install and import**
   - [`Cannot find package 'bun'`](#cannot-find-package-bun)
@@ -527,7 +527,7 @@ await withLock(client, 'invoices:nightly', work, { ttl: 60_000 }); // 60 seconds
 
 **When:** a second `connectRedis` for the same URI with different options.
 It rejects with a `RedisError` of code `URI_CONFLICT` and an empty `key`
-(`error instanceof RedisError && error.code === 'URI_CONFLICT'`); it used to be a `TypeError`.
+(`error instanceof RedisError && error.code === 'URI_CONFLICT'`); it was a `TypeError` before 0.24.0.
 **Why:** one client is shared per URI, and the options are compared by value.
 The URI is deliberately left out of the message: it may carry a password.
 The usual way in is a start-up health check with `autoReconnect: false` beside

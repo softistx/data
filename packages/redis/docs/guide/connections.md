@@ -99,6 +99,8 @@ that disagrees is refused:
 await connectRedis(uri, { maxRetries: 3 });
 await connectRedis(uri, { maxRetries: 9 });
 // RedisError (URI_CONFLICT): connectRedis: this URI is already connected with other options.
+
+// in a catch: error instanceof RedisError && error.code === 'URI_CONFLICT'
 ```
 
 The message never contains the URI: it may carry a password. See
