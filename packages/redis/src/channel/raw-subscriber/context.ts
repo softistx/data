@@ -21,6 +21,12 @@ export interface RawSubscriberOptions {
 	onError?: ((error: unknown, info: RawErrorInfo) => void) | undefined;
 }
 
+/** Options of `RawSubscriber.subscribe`. */
+export interface RawSubscribeOptions {
+	/** Closes the subscription when aborted. */
+	signal?: AbortSignal | undefined;
+}
+
 /** The state the files of a raw subscriber share. */
 export interface RawContext {
 	readonly client: RedisClient;
@@ -38,7 +44,6 @@ export interface RawContext {
 	closed: boolean;
 	retry: ReturnType<typeof setTimeout> | undefined;
 	attempt: number;
-	open(): Promise<RedisClient>;
 }
 
 /** Hands `error` to `onError`, whose own failure must not end the process. */
@@ -53,3 +58,7 @@ export function report(
 		console.error('createRawSubscriber: onError threw', fromOnError);
 	}
 }
+
+/** The longest a close waits for commands still in flight. */
+export const CLOSE_WAIT_MS = 1000;
+export const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));

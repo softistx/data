@@ -1,5 +1,6 @@
 import type { RedisClient } from 'bun';
 import { type RawContext, report } from './context';
+import { open } from './restore';
 
 /** Runs `command` after the ones before it, on the open connection. Never rejects. */
 export function enqueue(
@@ -9,7 +10,7 @@ export function enqueue(
 	context.queue = context.queue.then(async () => {
 		if (context.closed) return;
 		try {
-			await command(await context.open());
+			await command(await open(context));
 		} catch (error) {
 			report(context, error);
 		}

@@ -24,7 +24,12 @@ async function create(context: RawContext): Promise<RedisClient> {
 	const redis = await context.client.duplicate();
 	redis.onconnect = () => enqueue(context, (r) => restore(context, r));
 	redis.onclose = (error) => lost(context, redis, error);
-	await redis.connect();
+	try {
+		await redis.connect();
+	} catch (error) {
+		redis.close();
+		throw error;
+	}
 	return redis;
 }
 
@@ -42,7 +47,12 @@ async function restore(context: RawContext, redis: RedisClient): Promise<void> {
 	for (const name of [...context.handlers.keys()]) {
 		if (context.live.get(name) === context.generation) continue;
 		context.live.set(name, context.generation);
-		await redis.subscribe(name, context.listener);
+		try {
+			await redis.subscribe(name, context.listener);
+		} catch (error) {
+			context.live.delete(name);
+			throw error;
+		}
 		if (reused) await redis.unsubscribe(name, previous);
 	}
 }

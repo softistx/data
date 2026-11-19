@@ -1,27 +1,23 @@
 import type { RedisClient } from 'bun';
-import { RedisError } from '../../errors/redis-error';
 import type { Subscription } from '../pubsub';
 import {
+	CLOSE_WAIT_MS,
 	type RawContext,
 	type RawHandler,
+	type RawSubscribeOptions,
 	type RawSubscriberOptions,
 	report,
+	wait,
 } from './context';
 import { listen } from './dispatch';
-import { subscribeName, unsubscribeName } from './queue';
-import { open } from './restore';
+import { subscribeTo } from './subscribe';
 
 export type {
 	RawErrorInfo,
 	RawHandler,
+	RawSubscribeOptions,
 	RawSubscriberOptions,
 } from './context';
-
-/** Options of `RawSubscriber.subscribe`. */
-export interface RawSubscribeOptions {
-	/** Closes the subscription when aborted. */
-	signal?: AbortSignal | undefined;
-}
 
 /** One connection that listens to any number of channels named at runtime. */
 export interface RawSubscriber extends AsyncDisposable {
@@ -44,10 +40,6 @@ export interface RawSubscriber extends AsyncDisposable {
 	/** Closes the connection and every subscription. Idempotent. */
 	close(): Promise<void>;
 }
-
-/** The longest a close waits for commands still in flight. */
-const CLOSE_WAIT_MS = 1000;
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /**
  * One shared, reconnecting subscriber connection for channels known only at
@@ -81,47 +73,9 @@ export function createRawSubscriber(
 		closed: false,
 		retry: undefined,
 		attempt: 0,
-		open: () => open(context),
 	};
 	context.listener = listen(context, 0);
 	let closing: Promise<void> | undefined;
-
-	function subscribe(
-		name: string,
-		handler: RawHandler,
-		subscribeOptions: RawSubscribeOptions = {},
-	): Subscription {
-		if (context.closed) {
-			throw new RedisError(
-				'CLOSED',
-				'',
-				'subscriber.subscribe: this createRawSubscriber was closed; create another one to listen again',
-			);
-		}
-		let set = context.handlers.get(name);
-		if (!set) {
-			set = new Set();
-			context.handlers.set(name, set);
-			subscribeName(context, name);
-		}
-		const own: RawHandler = (raw) => handler(raw);
-		set.add(own);
-		const { signal } = subscribeOptions;
-		const close = async (): Promise<void> => {
-			signal?.removeEventListener('abort', onAbort);
-			const current = context.handlers.get(name);
-			if (!current?.delete(own) || current.size > 0) return;
-			context.handlers.delete(name);
-			unsubscribeName(context, name);
-			await Promise.race([context.queue, wait(CLOSE_WAIT_MS)]);
-		};
-		function onAbort(): void {
-			void close();
-		}
-		if (signal?.aborted) void close();
-		else signal?.addEventListener('abort', onAbort, { once: true });
-		return { channel: name, close, [Symbol.asyncDispose]: close };
-	}
 
 	function close(): Promise<void> {
 		closing ??= (async () => {
@@ -145,7 +99,8 @@ export function createRawSubscriber(
 	}
 
 	return {
-		subscribe,
+		subscribe: (name, handler, subscribeOptions) =>
+			subscribeTo(context, name, handler, subscribeOptions),
 		ready: () => context.queue,
 		close,
 		[Symbol.asyncDispose]: close,
