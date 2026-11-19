@@ -37,8 +37,6 @@ jobs:
           fetch-depth: 0
       - name: Setup
         uses: ./.github/actions/setup
-        with:
-          registry-token: ${{ secrets.NPM_REGISTRY_TOKEN }}
       - name: Open the Version PR
         uses: changesets/action@v2
         with:
@@ -50,4 +48,3 @@ jobs:
         env:
           # changelog-github reads GITHUB_TOKEN while versioning.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_REGISTRY_TOKEN: ${{ secrets.NPM_REGISTRY_TOKEN }}

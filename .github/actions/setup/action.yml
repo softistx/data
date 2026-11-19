@@ -5,9 +5,6 @@ inputs:
   save-cache:
     description: 'Save the Bun cache at the end of the job. "false" for a job that installs versions bun.lock does not hold: it restores the cache and never writes it.'
     default: 'true'
-  registry-token:
-    description: 'Read token of npm.softistx.com for the @softistx/* dependencies. A composite action cannot read `secrets`, so each workflow passes `secrets.NPM_REGISTRY_TOKEN` here.'
-    required: true
 
 runs:
   using: 'composite'
@@ -44,12 +41,8 @@ runs:
         restore-keys: |
           bun-${{ runner.os }}-
     - name: Install dependencies
-      # bunfig.toml reads NPM_REGISTRY_TOKEN for the @softistx scope
-      # (npm.softistx.com, private). Every @softistx package is a workspace
-      # here, so nothing is fetched from it today; a composite action cannot
-      # read `secrets`, so a job that installs a @softistx package from the
-      # registry passes the org secret NPM_REGISTRY_TOKEN itself.
-      # @nxgt/* still come from npmjs and need nothing.
+      # Every @softistx package is a workspace here, and the third-party ones
+      # come from npmjs: no registry route and no token.
       #
       # Without REDISMS_DISABLE_POSTINSTALL this step took 226 s on develop's
       # last run. redis-memory-server is on Bun's default trusted list, so its
@@ -64,4 +57,3 @@ runs:
       shell: bash
       env:
         REDISMS_DISABLE_POSTINSTALL: '1'
-        NPM_REGISTRY_TOKEN: ${{ inputs.registry-token }}

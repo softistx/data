@@ -1,17 +1,15 @@
 name: Publish
 
-# The one workflow that publishes (owner, 2026-11-19), for every package. A
-# package whose publishConfig.registry is https://registry.npmjs.org
-# (@softistx/redis, @softistx/mongo, @softistx/mongo-meilisearch) goes to npmjs
-# and is then mirrored to npm.softistx.com (consumers route @softistx there);
-# every other package goes to npm.softistx.com and, until 2026-12-14, to GitHub
-# Packages. release.yml only opens the Version PR. Versions are made by that PR;
-# the release owner then tags from an up-to-date `develop`
-# (`bunx changeset tag && git push --follow-tags`): a tag `v*` or
-# `<pkg>@<x.y.z>` publishes every package whose version is not on its registry
-# yet. CI never tags. Several tags of one commit share the sha concurrency
-# group. scripts/publish.ts skips a version already on a registry, so a rerun
-# does nothing (E409 "previously staged" counts as published).
+# The one workflow that publishes (owner, 2026-11-19), for every package: each
+# is public on npmjs (publishConfig registry https://registry.npmjs.org, access
+# public), with the org secret NPM_TOKEN, and goes nowhere else (no
+# npm.softistx.com, no GitHub Packages). release.yml only opens the Version PR.
+# Versions are made by that PR; the release owner then tags from an up-to-date
+# `develop` (`bunx changeset tag && git push --follow-tags`): a tag `v*` or
+# `<pkg>@<x.y.z>` publishes every package whose version is not on npmjs yet.
+# CI never tags. Several tags of one commit share the sha concurrency group.
+# scripts/publish.ts skips a version already on npmjs, so a rerun does nothing
+# (E409 "previously staged" counts as published).
 on:
   push:
     tags: ["v*", "**@*"]
@@ -25,8 +23,6 @@ concurrency:
 
 permissions:
   contents: read
-  # GitHub Packages (dual publish until 2026-12-14) takes the job's GITHUB_TOKEN.
-  packages: write
 
 jobs:
   publish:
@@ -50,13 +46,9 @@ jobs:
           git merge-base --is-ancestor "$GITHUB_SHA" origin/develop || { echo "::error::$GITHUB_SHA is not on develop"; exit 1; }
       - name: Setup
         uses: ./.github/actions/setup
-        with:
-          registry-token: ${{ secrets.NPM_REGISTRY_TOKEN }}
       # Builds, checks the artifacts, then publishes (bun publish, token from
       # the environment through a throwaway bunfig, nothing on disk).
       - name: Publish
         run: bun run changeset:publish
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_REGISTRY_PUBLISH_TOKEN: ${{ secrets.NPM_REGISTRY_PUBLISH_TOKEN }}

@@ -13,21 +13,15 @@ const pkg = (name: string, ...deps: string[]): Pkg => ({
 describe('publishAll', () => {
 	test('an error on one package counts it as failed and the next one still runs', async () => {
 		const ran: string[] = [];
-		const counts = await publishAll(
-			[pkg('a'), pkg('b')],
-			'all',
-			'/tmp',
-			async (p) => {
-				ran.push(p.name);
-				if (p.name === 'a') throw new Error('boom');
-				return 'published';
-			},
-		);
+		const counts = await publishAll([pkg('a'), pkg('b')], '/tmp', async (p) => {
+			ran.push(p.name);
+			if (p.name === 'a') throw new Error('boom');
+			return 'published';
+		});
 		expect(ran).toEqual(['a', 'b']);
 		expect(counts).toEqual({
 			published: 1,
 			failed: 1,
-			mirrorFailed: 0,
 			upToDate: 0,
 		});
 	});
@@ -40,7 +34,6 @@ describe('publishAll', () => {
 		};
 		const counts = await publishAll(
 			[pkg('a'), pkg('b', 'a'), pkg('c', 'b'), pkg('d')],
-			'all',
 			'/tmp',
 			async (p) => {
 				ran.push(p.name);
@@ -51,23 +44,7 @@ describe('publishAll', () => {
 		expect(counts).toEqual({
 			published: 0,
 			failed: 3,
-			mirrorFailed: 0,
 			upToDate: 1,
-		});
-	});
-
-	test('a mirror failure does not block its consumers', async () => {
-		const counts = await publishAll(
-			[pkg('a'), pkg('b', 'a')],
-			'all',
-			'/tmp',
-			async (p) => (p.name === 'a' ? 'mirror-failed' : 'published'),
-		);
-		expect(counts).toEqual({
-			published: 1,
-			failed: 0,
-			mirrorFailed: 1,
-			upToDate: 0,
 		});
 	});
 });

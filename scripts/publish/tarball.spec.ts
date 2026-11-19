@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { publishTo } from './registry';
 import { packPackage, remoteIntegrity, sha512Integrity } from './tarball';
-import { MIRROR, type Pkg, type Registry } from './targets';
+import { NPMJS, type Pkg, type Registry } from './targets';
 
 describe('sha512Integrity', () => {
 	test('is the sha512 of the bytes in the dist.integrity form', () => {
@@ -24,26 +24,26 @@ describe('remoteIntegrity', () => {
 			})) as unknown as typeof fetch;
 
 	test('reads dist.integrity of the version', async () => {
-		process.env[MIRROR.tokenEnv] = 'token';
+		process.env[NPMJS.tokenEnv] = 'token';
 		const fetcher = reply({
 			versions: { '1.0.0': { dist: { integrity: 'sha512-abc' } } },
 		});
-		expect(await remoteIntegrity('@softistx/x', '1.0.0', MIRROR, fetcher)).toBe(
+		expect(await remoteIntegrity('@softistx/x', '1.0.0', NPMJS, fetcher)).toBe(
 			'sha512-abc',
 		);
-		expect(await remoteIntegrity('@softistx/x', '2.0.0', MIRROR, fetcher)).toBe(
+		expect(await remoteIntegrity('@softistx/x', '2.0.0', NPMJS, fetcher)).toBe(
 			null,
 		);
 	});
 
 	test('is null on a 404 or without a token', async () => {
-		process.env[MIRROR.tokenEnv] = 'token';
+		process.env[NPMJS.tokenEnv] = 'token';
 		expect(
-			await remoteIntegrity('@softistx/x', '1.0.0', MIRROR, reply({}, 404)),
+			await remoteIntegrity('@softistx/x', '1.0.0', NPMJS, reply({}, 404)),
 		).toBe(null);
-		delete process.env[MIRROR.tokenEnv];
+		delete process.env[NPMJS.tokenEnv];
 		expect(
-			await remoteIntegrity('@softistx/x', '1.0.0', MIRROR, reply({})),
+			await remoteIntegrity('@softistx/x', '1.0.0', NPMJS, reply({})),
 		).toBe(null);
 	});
 });

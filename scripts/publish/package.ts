@@ -5,18 +5,11 @@ import { $ } from 'bun';
 import { appendChangesetsOutput } from './changesets-output';
 import { isPublished, publishTo } from './registry';
 import { packPackage, remoteIntegrity, type Tarball } from './tarball';
-import {
-	MIRROR,
-	type Pkg,
-	publishVerdict,
-	type Registry,
-	registriesFor,
-	type Target,
-} from './targets';
+import { NPMJS, type Pkg, publishVerdict } from './targets';
 
 const ROOT = new URL('../..', import.meta.url).pathname.replace(/\/$/, '');
 
-export type Outcome = 'published' | 'failed' | 'mirror-failed' | 'up-to-date';
+export type Outcome = 'published' | 'failed' | 'up-to-date';
 
 export type Deps = {
 	isPublished: typeof isPublished;
@@ -40,27 +33,20 @@ const REAL_DEPS: Deps = {
 	},
 };
 
-/** The one pack of a package: made when a registry first needs it, then reused. */
+/** The pack of a package, made when npmjs first needs it. */
 type Tarballs = {
 	get: () => Promise<Tarball>;
-	/** The pack when one was already made in this run, else null. */
-	made: () => Promise<Tarball | null>;
 };
 
 /**
- * Compares the tarball's sha512 with the registry's `dist.integrity`. A
- * mismatch is a warning, never a failure: a version published earlier from
- * another pack legitimately differs, and nothing here can change it.
+ * Compares the tarball's sha512 with npmjs's `dist.integrity`. A mismatch is a
+ * warning, never a failure: a version published earlier from another pack
+ * legitimately differs, and nothing here can change it.
  */
-async function checkIntegrity(
-	pkg: Pkg,
-	registry: Registry,
-	tarball: Tarball,
-	deps: Deps,
-): Promise<void> {
-	const id = `${pkg.name}@${pkg.version} on ${registry.label}`;
+async function checkIntegrity(pkg: Pkg, tarball: Tarball, deps: Deps) {
+	const id = `${pkg.name}@${pkg.version} on ${NPMJS.label}`;
 	try {
-		const remote = await deps.remoteIntegrity(pkg.name, pkg.version, registry);
+		const remote = await deps.remoteIntegrity(pkg.name, pkg.version, NPMJS);
 		if (remote === null || remote === tarball.integrity) return;
 		console.error(
 			`  warning   ${id}: integrity ${remote} differs from this pack's ${tarball.integrity}`,
@@ -69,8 +55,6 @@ async function checkIntegrity(
 		// An unreadable registry says nothing about the bytes.
 	}
 }
-
-type Step = 'skip' | 'published' | 'mirror-failed' | 'failed';
 
 function logOutput(output: string): void {
 	console.error(
@@ -83,83 +67,20 @@ function logOutput(output: string): void {
 }
 
 /**
- * One registry of one package: read, publish, verdict, log. A failure of the
- * mirror (after npmjs succeeded) is `mirror-failed`, never a primary `failed`.
- */
-async function publishStep(
-	pkg: Pkg,
-	registry: Registry,
-	configDir: string,
-	tarballs: Tarballs,
-	deps: Deps,
-): Promise<Step> {
-	const id = `${pkg.name}@${pkg.version} on ${registry.label}`;
-	const isMirror = registry === MIRROR;
-	try {
-		if (await deps.isPublished(pkg.name, pkg.version, registry)) {
-			console.log(`  skip      ${id} (already published)`);
-			// Compared only against a pack already made in this run (a sibling
-			// registry took it): a fresh pack of an up-to-date package would
-			// differ by mtime alone and warn on every run.
-			const made = await tarballs.made();
-			if (made) await checkIntegrity(pkg, registry, made, deps);
-			return 'skip';
-		}
-	} catch (err) {
-		const reason = err instanceof Error ? err.message : err;
-		if (!isMirror) {
-			console.error(`  FAILED    ${id}: ${reason}`);
-			return 'failed';
-		}
-		console.error(`  MIRROR FAILED ${id}: ${reason}`);
-		return 'mirror-failed';
-	}
-	const tarball = await tarballs.get();
-	const { ok, output } = await deps.publishTo(
-		pkg,
-		registry,
-		configDir,
-		tarball.path,
-	);
-	const verdict = publishVerdict(ok, output);
-	if (verdict === 'skipped') {
-		console.log(`  skipped   ${id} (already published, staged)`);
-		await checkIntegrity(pkg, registry, tarball, deps);
-		return 'skip';
-	}
-	if (verdict === 'failed') {
-		// A mirror failure leaves npmjs published: loud, and the rerun skips
-		// npmjs and retries only the mirror.
-		console.error(
-			isMirror
-				? `  MIRROR FAILED ${id} (npmjs is published; rerun to retry the mirror)`
-				: `  FAILED    ${id}`,
-		);
-		logOutput(output);
-		return isMirror ? 'mirror-failed' : 'failed';
-	}
-	console.log(`  published ${id}`);
-	if (process.env.PUBLISH_DRY_RUN !== '1') {
-		await checkIntegrity(pkg, registry, tarball, deps);
-	}
-	return 'published';
-}
-
-/**
- * Publishes one package to each registry its target names; tags it when
- * something went out. The package is packed once, when the first registry
- * needs it, and that one tarball goes to every registry; it is deleted after.
+ * Publishes one package to npmjs and tags it when something went out. The
+ * package is packed once, only when npmjs does not have the version yet, and
+ * that tarball is what `bun publish` sends; it is deleted after. An E409
+ * "previously staged" answer is a skip, with the integrity check on the
+ * tarball just packed (a skip because npmjs already had the version packs
+ * nothing: a fresh pack differs by mtime alone and would warn on every run).
  */
 export async function publishPackage(
 	pkg: Pkg,
-	target: Target,
 	configDir: string,
 	changesetsOutput = process.env.CHANGESETS_OUTPUT,
 	deps: Deps = REAL_DEPS,
 ): Promise<Outcome> {
-	let pkgPublished = false;
-	let mirrorFailed = false;
-
+	const id = `${pkg.name}@${pkg.version} on ${NPMJS.label}`;
 	let packDir: string | null = null;
 	let packed: Promise<Tarball> | null = null;
 	const tarballs: Tarballs = {
@@ -170,21 +91,45 @@ export async function publishPackage(
 			})();
 			return packed;
 		},
-		made: async () => (packed ? await packed : null),
 	};
 
 	try {
-		for (const registry of registriesFor(pkg, target)) {
-			const step = await publishStep(pkg, registry, configDir, tarballs, deps);
-			// The primary failed: do not put the version on the mirror alone.
-			if (step === 'failed') return 'failed';
-			if (step === 'mirror-failed') mirrorFailed = true;
-			if (step === 'published') pkgPublished = true;
+		try {
+			if (await deps.isPublished(pkg.name, pkg.version, NPMJS)) {
+				console.log(`  skip      ${id} (already published)`);
+				return 'up-to-date';
+			}
+		} catch (err) {
+			console.error(
+				`  FAILED    ${id}: ${err instanceof Error ? err.message : err}`,
+			);
+			return 'failed';
+		}
+		const tarball = await tarballs.get();
+		const { ok, output } = await deps.publishTo(
+			pkg,
+			NPMJS,
+			configDir,
+			tarball.path,
+		);
+		const verdict = publishVerdict(ok, output);
+		if (verdict === 'skipped') {
+			console.log(`  skipped   ${id} (already published, staged)`);
+			await checkIntegrity(pkg, tarball, deps);
+			return 'up-to-date';
+		}
+		if (verdict === 'failed') {
+			console.error(`  FAILED    ${id}`);
+			logOutput(output);
+			return 'failed';
+		}
+		console.log(`  published ${id}`);
+		if (process.env.PUBLISH_DRY_RUN !== '1') {
+			await checkIntegrity(pkg, tarball, deps);
 		}
 	} finally {
 		if (packDir !== null) await rm(packDir, { recursive: true, force: true });
 	}
-	if (!pkgPublished) return mirrorFailed ? 'mirror-failed' : 'up-to-date';
 
 	// Kept for a manual run (the changesets/action machinery no workflow uses
 	// any more): the tag `changeset publish` would make. `--force` because a
@@ -202,5 +147,5 @@ export async function publishPackage(
 	if (changesetsOutput) {
 		await appendChangesetsOutput(changesetsOutput, pkg.name, tag);
 	}
-	return mirrorFailed ? 'mirror-failed' : 'published';
+	return 'published';
 }

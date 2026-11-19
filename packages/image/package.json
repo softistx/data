@@ -47,8 +47,8 @@
 		"directory": "packages/image"
 	},
 	"publishConfig": {
-		"registry": "https://npm.softistx.com",
-		"access": "restricted"
+		"registry": "https://registry.npmjs.org",
+		"access": "public"
 	},
 	"engines": {
 		"bun": ">=1.4.1"

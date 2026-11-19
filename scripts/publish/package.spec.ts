@@ -1,22 +1,22 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { type Deps, publishPackage } from './package';
-import { MIRROR, NPMJS, type Pkg, REGISTRIES } from './targets';
+import { NPMJS, type Pkg } from './targets';
 
-const published = new Set<string>();
+let onNpmjs = false;
 const attempts: string[] = [];
 const tags: string[] = [];
 const tarballsSeen: string[] = [];
 const packDirs: string[] = [];
 let packs = 0;
 let remote: string | null = null;
-let failOn: string | null = null;
-let throwOn: string | null = null;
+let publishOutput: { ok: boolean; output: string } = { ok: true, output: '' };
+let readError = false;
 
 const deps = {
-	isPublished: async (_n: string, _v: string, r: { label: string }) => {
-		if (throwOn === r.label) throw new Error('403 lacks publish access');
-		return published.has(r.label);
+	isPublished: async () => {
+		if (readError) throw new Error('403 lacks publish access');
+		return onNpmjs;
 	},
 	pack: async (_p: Pkg, dir: string) => {
 		packs++;
@@ -33,9 +33,7 @@ const deps = {
 	) => {
 		attempts.push(r.label);
 		tarballsSeen.push(tarball);
-		if (failOn === r.label) return { ok: false, output: 'E500 boom' };
-		published.add(r.label);
-		return { ok: true, output: '' };
+		return publishOutput;
 	},
 	tag: async (t: string) => {
 		tags.push(t);
@@ -48,178 +46,116 @@ const pkg: Pkg = {
 	version: '1.0.0',
 	dir: '/nonexistent',
 	deps: new Set(),
-	registry: NPMJS.url,
 };
 
+const errors: string[] = [];
+let spy: ReturnType<typeof spyOn>;
+
 beforeEach(() => {
-	published.clear();
+	onNpmjs = false;
 	attempts.length = 0;
 	tags.length = 0;
 	tarballsSeen.length = 0;
 	packDirs.length = 0;
+	errors.length = 0;
 	packs = 0;
 	remote = null;
-	failOn = null;
-	throwOn = null;
+	publishOutput = { ok: true, output: '' };
+	readError = false;
+	spy = spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
+		errors.push(a.join(' '));
+	});
 });
+afterEach(() => spy.mockRestore());
 
-describe('publishPackage, npmjs target', () => {
-	test('publishes to npmjs, then mirrors to npm.softistx.com', async () => {
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
+describe('publishPackage', () => {
+	test('publishes to npmjs only, packs once, and tags', async () => {
+		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe(
 			'published',
 		);
-		expect(attempts).toEqual([NPMJS.label, MIRROR.label]);
+		expect(attempts).toEqual([NPMJS.label]);
+		expect(packs).toBe(1);
 		expect(tags).toEqual(['@softistx/redis@1.0.0']);
 	});
 
-	test('skips each registry that already has the version', async () => {
-		published.add(NPMJS.label);
-		published.add(MIRROR.label);
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
+	test('a version already on npmjs is up to date: nothing packed, published or tagged', async () => {
+		onNpmjs = true;
+		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe(
 			'up-to-date',
 		);
 		expect(attempts).toEqual([]);
+		expect(packs).toBe(0);
+		expect(tags).toEqual([]);
 	});
 
-	test('a mirror failure after npmjs succeeded is not a primary failure; the rerun retries only the mirror', async () => {
-		failOn = MIRROR.label;
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
-			'mirror-failed',
-		);
-		expect(tags).toEqual(['@softistx/redis@1.0.0']);
-		expect(published.has(NPMJS.label)).toBe(true);
-		failOn = null;
-		attempts.length = 0;
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
-			'published',
-		);
-		expect(attempts).toEqual([MIRROR.label]);
+	test('a failed publish is a failure and tags nothing', async () => {
+		publishOutput = { ok: false, output: 'E500 boom' };
+		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe('failed');
+		expect(tags).toEqual([]);
 	});
 
-	test('a mirror read error (token) is a mirror failure too', async () => {
-		throwOn = MIRROR.label;
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
-			'mirror-failed',
-		);
+	test('a failed read of npmjs is a failure of that package, not a throw', async () => {
+		readError = true;
+		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe('failed');
+		expect(attempts).toEqual([]);
 	});
 
-	test('an npmjs failure stays a primary failure and nothing is mirrored', async () => {
-		failOn = NPMJS.label;
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
-			'failed',
+	test('E409 "previously staged" counts as published: up to date, no tag', async () => {
+		publishOutput = {
+			ok: false,
+			output:
+				'npm error code E409\nnpm error 409 Conflict - Cannot publish over previously staged version 1.0.0',
+		};
+		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe(
+			'up-to-date',
 		);
-		expect(attempts).toEqual([NPMJS.label]);
 		expect(tags).toEqual([]);
 	});
 });
 
-describe('publishPackage, a primary read error', () => {
-	test('a failed isPublished read on the primary is a failure of that package, not a throw', async () => {
-		throwOn = NPMJS.label;
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
-			'failed',
-		);
-		expect(attempts).toEqual([]);
-	});
-});
-
-describe('publishPackage, all target', () => {
-	const privatePkg: Pkg = {
-		name: '@softistx/drizzle',
-		version: '1.0.0',
-		dir: '/nonexistent',
-		deps: new Set(),
-		registry: 'https://npm.softistx.com',
-	};
-
-	test('an npmjs package goes to npmjs then its mirror', async () => {
-		expect(await publishPackage(pkg, 'all', '/tmp', undefined, deps)).toBe(
-			'published',
-		);
-		expect(attempts).toEqual([NPMJS.label, MIRROR.label]);
-	});
-
-	test('a private package goes to the two private registries and never to npmjs', async () => {
-		expect(
-			await publishPackage(privatePkg, 'all', '/tmp', undefined, deps),
-		).toBe('published');
-		expect(attempts).toEqual(REGISTRIES.map((r) => r.label));
-		expect(attempts).not.toContain(NPMJS.label);
-	});
-});
-
 describe('publishPackage, one tarball', () => {
-	test('packs once and gives the same tarball to every registry', async () => {
-		await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps);
-		expect(packs).toBe(1);
-		expect(tarballsSeen).toHaveLength(2);
-		expect(new Set(tarballsSeen).size).toBe(1);
-
-		tarballsSeen.length = 0;
-		published.clear();
-		await publishPackage(
-			{ ...pkg, registry: 'https://npm.softistx.com' },
-			'all',
-			'/tmp',
-			undefined,
-			deps,
-		);
-		expect(tarballsSeen).toHaveLength(2);
-		expect(new Set(tarballsSeen).size).toBe(1);
+	test('publishes the tarball it packed', async () => {
+		await publishPackage(pkg, '/tmp', undefined, deps);
+		expect(tarballsSeen).toHaveLength(1);
+		expect(tarballsSeen[0]).toBe(`${packDirs[0]}/package.tgz`);
 	});
 
 	test('deletes the temp tarball afterwards, also after a failure', async () => {
-		await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps);
-		failOn = NPMJS.label;
-		published.clear();
-		await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps);
+		await publishPackage(pkg, '/tmp', undefined, deps);
+		publishOutput = { ok: false, output: 'E500 boom' };
+		await publishPackage(pkg, '/tmp', undefined, deps);
 		expect(packDirs).toHaveLength(2);
 		for (const dir of packDirs) expect(existsSync(dir)).toBe(false);
-	});
-
-	test('packs nothing when every registry already has the version', async () => {
-		published.add(NPMJS.label);
-		published.add(MIRROR.label);
-		await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps);
-		expect(packs).toBe(0);
 	});
 });
 
 describe('publishPackage, integrity check', () => {
-	const errors: string[] = [];
-	let spy: ReturnType<typeof spyOn>;
-	beforeEach(() => {
-		errors.length = 0;
-		spy = spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
-			errors.push(a.join(' '));
-		});
-	});
-	afterEach(() => spy.mockRestore());
-
-	test('a registry whose integrity differs gets a warning, and the publish still succeeds', async () => {
+	test('an integrity that differs from npmjs gets a warning, and the publish still succeeds', async () => {
 		remote = 'sha512-other';
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
+		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe(
 			'published',
 		);
-		expect(errors.filter((e) => e.includes('warning'))).toHaveLength(2);
+		expect(errors.filter((e) => e.includes('warning'))).toHaveLength(1);
 		expect(errors.join('\n')).toContain('sha512-other');
 	});
 
-	test('a version npmjs already had, differing from the pack, warns on the mirror run without failing', async () => {
-		published.add(NPMJS.label);
+	test('an E409 skip with a different integrity warns without failing', async () => {
+		publishOutput = {
+			ok: false,
+			output: 'E409 Conflict - Cannot publish over previously staged version',
+		};
 		remote = 'sha512-other';
-		expect(await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps)).toBe(
-			'published',
+		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe(
+			'up-to-date',
 		);
 		expect(errors.some((e) => e.includes('warning'))).toBe(true);
 	});
 
 	test('the same integrity, or an unreadable one, says nothing', async () => {
 		remote = 'sha512-local';
-		await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps);
-		published.clear();
+		await publishPackage(pkg, '/tmp', undefined, deps);
 		remote = null;
-		await publishPackage(pkg, 'npmjs', '/tmp', undefined, deps);
+		await publishPackage(pkg, '/tmp', undefined, deps);
 		expect(errors.filter((e) => e.includes('warning'))).toEqual([]);
 	});
 });

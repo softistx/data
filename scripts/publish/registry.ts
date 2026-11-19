@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { $ } from 'bun';
-import { NPMJS, type Pkg, type Registry } from './targets';
+import type { Pkg, Registry } from './targets';
 
 /**
  * Already on this registry at this exact version? Then there is nothing to do
@@ -36,17 +36,14 @@ export async function isPublished(
 	return doc?.versions?.[version] !== undefined;
 }
 
-/** The throwaway bunfig that points the `@softistx` scope at one registry. */
+/** The throwaway bunfig that points the `@softistx` scope at the registry and reads its token from the environment. */
 export function publishBunfig(registry: Registry): string {
 	return `[install.scopes]\n"@softistx" = { url = "${registry.url}/", token = "$${registry.tokenEnv}" }\n`;
 }
 
-/** The flags of one `bun publish`: npmjs is public, the private registries take none. */
-export function publishFlags(registry: Registry, dryRun: boolean): string[] {
-	return [
-		...(dryRun ? ['--dry-run'] : []),
-		...(registry.url === NPMJS.url ? ['--access', 'public'] : []),
-	];
+/** The flags of one `bun publish`: every package is public. */
+export function publishFlags(dryRun: boolean): string[] {
+	return [...(dryRun ? ['--dry-run'] : []), '--access', 'public'];
 }
 
 /**
@@ -66,7 +63,7 @@ export async function publishTo(
 ): Promise<{ ok: boolean; output: string }> {
 	const config = join(dir, `${registry.tokenEnv}.bunfig.toml`);
 	await Bun.write(config, publishBunfig(registry));
-	const flags = publishFlags(registry, dryRun);
+	const flags = publishFlags(dryRun);
 	const result =
 		await $`bun publish ${tarball} --config=${config} --registry=${registry.url} ${flags}`
 			.cwd(pkg.dir)
