@@ -1,5 +1,5 @@
 import { type Db, MongoClient, type MongoClientOptions } from 'mongodb';
-import { ConnectionError } from '../errors/data-error';
+import { ConnectionError, UriConflictError } from '../errors/data-error';
 
 /** What `ping` found. It never throws: a health check reports, it does not fail. */
 export type PingResult =
@@ -65,7 +65,7 @@ function share(uri: string, options: MongoClientOptions): Shared {
 	if (found) {
 		if (!sameValue(found.options, options)) {
 			// The URI is not in the message: it may carry a password.
-			throw new TypeError(
+			throw new UriConflictError(
 				'connectMongo: this URI is already connected with other options. ' +
 					'Pass the same options everywhere, or close the first connection.',
 			);

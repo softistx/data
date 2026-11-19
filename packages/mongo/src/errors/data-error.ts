@@ -10,7 +10,8 @@ export type DataErrorCode =
 	| 'CORRUPT_FILE'
 	| 'MIGRATION'
 	| 'MIGRATION_LOCKED'
-	| 'CONNECTION';
+	| 'CONNECTION'
+	| 'URI_CONFLICT';
 
 /** One reason a document failed the collection's `$jsonSchema` validator. */
 export interface ValidationIssue {
@@ -216,6 +217,28 @@ export class ConnectionError extends DataError {
 	override readonly code = 'CONNECTION' as const;
 
 	constructor(message = 'Connection lost', options: DataErrorOptions = {}) {
+		super(message, options);
+	}
+}
+
+/**
+ * `connectMongo` for a URI that is already connected with other options.
+ *
+ * One client is shared per URI, and it can only have one set of options, so
+ * the second call is refused instead of silently getting a client built with
+ * options it did not ask for. It is a mistake in the code, to fix rather than
+ * retry, which is why it is not a `ConnectionError` (the shutdown race, where
+ * calling again is the answer). It carries no URI: a connection string holds
+ * the password.
+ */
+export class UriConflictError extends DataError {
+	override name = 'UriConflictError';
+	override readonly code = 'URI_CONFLICT' as const;
+
+	constructor(
+		message = 'This URI is already connected with other options',
+		options: DataErrorOptions = {},
+	) {
 		super(message, options);
 	}
 }

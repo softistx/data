@@ -177,6 +177,7 @@ export {
 	InvalidIdError,
 	NotFoundError,
 	OptimisticLockError,
+	UriConflictError,
 	ValidationError,
 	type ValidationIssue,
 } from './errors/data-error';
