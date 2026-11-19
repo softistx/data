@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/image",
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"description": "Avatar and photo uploads on Bun's own Bun.Image: checked by magic bytes, cropped square, resized to WebP with every metadata stripped",
 	"license": "MIT",
 	"type": "module",

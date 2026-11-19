@@ -1,5 +1,13 @@
 # @softistx/mongo-backup
 
+## 0.4.1
+
+### Patch Changes
+
+- [#445](https://github.com/softistx/nxgt-data/pull/445) [`5a4bebb`](https://github.com/softistx/nxgt-data/commit/5a4bebb28fd1d746c6a07b43566a83ff4684b85f) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Published publicly on npmjs: every package is now public on the npm registry, so `bun add @softistx/<name>` needs no registry setting and no token. Each README install section says so. Each version is packed once and that tarball is what is published.
+- Updated dependencies [[`5a4bebb`](https://github.com/softistx/nxgt-data/commit/5a4bebb28fd1d746c6a07b43566a83ff4684b85f)]:
+  - @softistx/backup@0.7.1
+
 ## 0.4.0
 
 ### Minor Changes
