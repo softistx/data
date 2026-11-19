@@ -36,18 +36,11 @@ index. [The roadmap](docs/roadmap.md) says why.
 
 ## Install
 
-`@softistx/drizzle-meilisearch` is a private package on the registry `npm.softistx.com`. It moved from
+`@softistx/drizzle-meilisearch` is public on npm, with no registry setting and no token. It moved from
 `@nxgt/drizzle-meilisearch` (npm), which gets no new version: replace the name in your imports
-and `package.json`. Tell your package manager where the scope lives and give it
-the read token (`NPM_REGISTRY_TOKEN`). With Bun, in `bunfig.toml`:
-
-```toml
-[install.scopes]
-"@softistx" = { url = "https://npm.softistx.com/", token = "$NPM_REGISTRY_TOKEN" }
-```
+and `package.json`.
 
 ```sh
-export NPM_REGISTRY_TOKEN=...   # the read token; CI passes the org secret of the same name
 bun add @softistx/drizzle-meilisearch @softistx/drizzle @softistx/meilisearch drizzle-orm@rc meilisearch typescript
 ```
 

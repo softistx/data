@@ -1,18 +1,13 @@
 import { type Outcome, publishPackage } from './package';
-import type { Pkg, Target } from './targets';
+import type { Pkg } from './targets';
 
 export type Counts = {
 	published: number;
 	failed: number;
-	mirrorFailed: number;
 	upToDate: number;
 };
 
-type PublishOne = (
-	pkg: Pkg,
-	target: Target,
-	configDir: string,
-) => Promise<Outcome>;
+type PublishOne = (pkg: Pkg, configDir: string) => Promise<Outcome>;
 
 /**
  * Publishes the packages in the order given (dependencies first). An error on
@@ -22,14 +17,12 @@ type PublishOne = (
  */
 export async function publishAll(
 	packages: readonly Pkg[],
-	target: Target,
 	configDir: string,
 	publishOne: PublishOne = publishPackage,
 ): Promise<Counts> {
 	const counts: Counts = {
 		published: 0,
 		failed: 0,
-		mirrorFailed: 0,
 		upToDate: 0,
 	};
 	const failedNames = new Set<string>();
@@ -45,7 +38,7 @@ export async function publishAll(
 		}
 		let outcome: Outcome;
 		try {
-			outcome = await publishOne(pkg, target, configDir);
+			outcome = await publishOne(pkg, configDir);
 		} catch (err) {
 			console.error(
 				`  FAILED    ${pkg.name}@${pkg.version}: ${err instanceof Error ? err.message : err}`,
@@ -55,8 +48,7 @@ export async function publishAll(
 		if (outcome === 'failed') {
 			counts.failed++;
 			failedNames.add(pkg.name);
-		} else if (outcome === 'mirror-failed') counts.mirrorFailed++;
-		else if (outcome === 'published') counts.published++;
+		} else if (outcome === 'published') counts.published++;
 		else counts.upToDate++;
 	}
 	return counts;

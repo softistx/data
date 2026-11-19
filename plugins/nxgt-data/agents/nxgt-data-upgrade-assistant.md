@@ -24,9 +24,7 @@ Done when you have, for every `@softistx/*` data package the app depends on
 (`version` in `node_modules/@softistx/<pkg>/package.json`, the lockfile as a
 fallback; the range in `package.json` is not the version) and the **target**
 (what the caller names, else `bun info @softistx/<pkg> version` run in the
-app, which reads `bunfig.toml` and `$NPM_REGISTRY_TOKEN`; the public
-packages, `redis`, `mongo`, `meilisearch` and `mongo-meilisearch`, need
-neither bunfig nor a token). `bun info
+app; every package is public on npmjs, so it needs neither bunfig nor a token). `bun info
 @softistx/<pkg> versions` lists every version between. Also list the peers the
 target declares (`bun info @softistx/<pkg>@<target> peerDependencies`): a
 raised range (`mongodb`, `zod`, `drizzle-orm`, `meilisearch`, `typescript`,

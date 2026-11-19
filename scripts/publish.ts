@@ -20,29 +20,31 @@
  * kept for a manual run, where `$CHANGESETS_OUTPUT` still receives one NDJSON
  * `git-tag` event per package.
  *
- * Dual publish (owner, 2026-11-14, until 2026-12-14): every version goes to the
- * self-hosted registry https://npm.softistx.com first (the primary, token
- * `$NPM_REGISTRY_PUBLISH_TOKEN`) and to GitHub Packages as well (token
- * `$GITHUB_TOKEN`). A version already on a registry is skipped there only, so
- * a re-run after a half-done publish completes the missing side.
+ * Every package is public on npmjs (owner, 2026-11-19) and goes to npmjs only,
+ * from `publish.yml` with the token `$NPM_TOKEN`. A version already on npmjs is
+ * skipped, so a re-run after a half-done publish completes the missing
+ * packages.
  *
- * With no `--target` (publish.yml) both kinds go out in one run. `--target=npmjs` publishes only the packages whose
- * `publishConfig.registry` is npmjs, to npmjs (`$NPM_TOKEN`) and then, as the
- * same package, to the mirror npm.softistx.com (`$NPM_REGISTRY_PUBLISH_TOKEN`), each
- * step skipped when the version is already there; `--target=softistx` only the others,
- * to the two registries above.
+ * One tarball (issue #444): each package is packed once with `bun pm pack`
+ * into a temp directory (deleted afterwards) and `bun publish <tarball>` sends
+ * that file. Two packs of one version differ in mtimes and file order, hence in
+ * sha512, which broke lockfiles when a version lived on several registries; it
+ * stays so that a re-run or a mirror that proxies npmjs sees one set of bytes.
+ * After a publish the tarball's sha512 is compared with npmjs's
+ * `dist.integrity`; a difference is a warning, never a failure (an E409
+ * "staged" skip is not compared: another run's pack differs by mtime).
  *
  * Credentials never touch disk: each publish gets a throwaway bunfig that
  * names the registry and reads its token from the environment
  * (`token = "$VAR"`). Nothing is written to `~/.npmrc`. `PUBLISH_DRY_RUN=1` adds
- * `--dry-run` to every `bun publish`.
+ * `--dry-run` to every `bun publish` (the pack still happens).
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type Counts, publishAll } from './publish/run';
-import { type Pkg, parseTarget, registriesFor } from './publish/targets';
+import type { Pkg } from './publish/targets';
 
 export {
 	appendChangesetsOutput,
@@ -55,15 +57,10 @@ export {
 } from './publish/registry';
 export {
 	isAlreadyPublishedError,
-	isNpmjsPackage,
-	MIRROR,
 	NPMJS,
 	type Pkg,
-	parseTarget,
 	publishVerdict,
-	REGISTRIES,
 	type Registry,
-	registriesFor,
 } from './publish/targets';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
@@ -86,7 +83,6 @@ async function readPackages(): Promise<Pkg[]> {
 			version: m.version,
 			dir: join(ROOT, rel.replace(/\/package\.json$/, '')),
 			deps,
-			registry: m.publishConfig?.registry,
 		});
 	}
 	return pkgs;
@@ -116,38 +112,24 @@ export function inDependencyOrder(pkgs: Pkg[]): Pkg[] {
 }
 
 async function main(): Promise<void> {
-	const target = parseTarget(process.argv.slice(2));
-	const packages = inDependencyOrder(await readPackages()).filter(
-		(p) => registriesFor(p, target).length > 0,
-	);
+	const packages = inDependencyOrder(await readPackages());
 	const configDir = await mkdtemp(join(tmpdir(), 'publish-bunfig-'));
 	let counts: Counts;
 	try {
-		counts = await publishAll(packages, target, configDir);
+		counts = await publishAll(packages, configDir);
 	} finally {
 		await rm(configDir, { recursive: true, force: true });
 	}
-	const { published, failed, mirrorFailed, upToDate } = counts;
+	const { published, failed, upToDate } = counts;
 
 	console.log(
-		`\n${published} published, ${failed} failed, ` +
-			`${mirrorFailed} mirror failed, ${upToDate} already up to date.`,
+		`\n${published} published, ${failed} failed, ${upToDate} already up to date.`,
 	);
 
-	if (mirrorFailed > 0 && failed === 0) {
-		console.error(
-			'\nMIRROR FAILED: npmjs is published but npm.softistx.com is not. Rerun publish.yml:\n' +
-				'npmjs is skipped and the mirror retried. Check NPM_REGISTRY_PUBLISH_TOKEN.',
-		);
-		process.exit(1);
-	}
 	if (failed > 0) {
 		console.error(
-			'\nA publish failed. A 401 or 403 means NPM_REGISTRY_PUBLISH_TOKEN\n' +
-				'(npm.softistx.com), NPM_TOKEN (npmjs),\n' +
-				'NPM_REGISTRY_PUBLISH_TOKEN (its npm.softistx.com mirror)\n' +
-				'or GITHUB_TOKEN (`packages: write`, GitHub\n' +
-				'Packages) lacks access. See AGENTS.md.',
+			'\nA publish failed. A 401 or 403 means NPM_TOKEN (npmjs) lacks\n' +
+				'publish access to the @softistx scope. See AGENTS.md.',
 		);
 		process.exit(1);
 	}

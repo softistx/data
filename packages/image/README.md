@@ -17,18 +17,11 @@ const { variants } = await avatars.process(await request.blob());
 
 ## Install
 
-`@softistx/image` is a private package on the registry `npm.softistx.com`. It moved from
+`@softistx/image` is public on npm, with no registry setting and no token. It moved from
 `@nxgt/image` (npm), which gets no new version: replace the name in your imports
-and `package.json`. Tell your package manager where the scope lives and give it
-the read token (`NPM_REGISTRY_TOKEN`). With Bun, in `bunfig.toml`:
-
-```toml
-[install.scopes]
-"@softistx" = { url = "https://npm.softistx.com/", token = "$NPM_REGISTRY_TOKEN" }
-```
+and `package.json`.
 
 ```sh
-export NPM_REGISTRY_TOKEN=...   # the read token; CI passes the org secret of the same name
 bun add @softistx/image typescript @types/bun@^1.4.1
 bun add @softistx/s3   # optional: only for @softistx/image/s3
 bun add pdfjs-dist @napi-rs/canvas   # optional: only for @softistx/image/pdf

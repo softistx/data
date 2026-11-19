@@ -38,12 +38,11 @@ import { type Tarball, tarballProblems } from './tarball';
  *     publish without a word.
  *   - **test code**: a `*.spec.*`, a `*.test.*`, a snapshot, or a
  *     `<subject>.fixtures.*` file.
- *   - a **package not published privately to npm.softistx.com**: its
- *     `publishConfig` must name `https://npm.softistx.com` and
- *     `access: "restricted"` (a `PUBLIC_PACKAGES` entry names npmjs and
- *     `access: "public"` instead). `bun publish` reads the manifest, not the
- *     changeset config's `access`, and a package left on npmjs's defaults
- *     would be published where these packages must never go.
+ *   - a **package that is not public on npmjs** (owner, 2026-11-19): its
+ *     `publishConfig` must be `{ registry: "https://registry.npmjs.org",
+ *     access: "public" }`, and it must not be `private: true`. `bun publish`
+ *     reads the manifest, not the changeset config's `access`, and a package
+ *     left on npmjs's defaults would be published restricted.
  */
 export async function manifestProblems(
 	tarballs: readonly Tarball[],
@@ -79,65 +78,28 @@ export async function manifestProblems(
 	return problems;
 }
 
-/** The packages the owner made public on npmjs (2026-11-18); every other one is private. */
-export const PUBLIC_PACKAGES: readonly string[] = [
-	'@softistx/redis',
-	'@softistx/mongo',
-	'@softistx/mongo-meilisearch',
-	'@softistx/meilisearch',
-];
-
-/** The `@softistx/*` dependencies and peers of a manifest that are not public. */
-function privateSiblings(manifest: Record<string, unknown>): string[] {
-	const found = new Set<string>();
-	for (const field of ['dependencies', 'peerDependencies']) {
-		const deps = (manifest[field] ?? {}) as Record<string, unknown>;
-		for (const dep of Object.keys(deps)) {
-			if (dep.startsWith('@softistx/') && !PUBLIC_PACKAGES.includes(dep)) {
-				found.add(dep);
-			}
-		}
-	}
-	return [...found];
-}
-
 /**
- * A package whose `publishConfig` does not send it where it belongs: restricted
- * to npm.softistx.com (GitHub Packages receives a second copy from
- * `scripts/publish.ts`, not from the manifest), or, for a `PUBLIC_PACKAGES`
- * entry only, public on npmjs.
+ * A package that is not public on npmjs: every `@softistx/*` package is
+ * published there, public, and nowhere else. No `restricted` access, no other
+ * registry, no `private: true`.
  */
 export function accessProblems(manifest: Record<string, unknown>): string[] {
 	const name = manifest.name as string;
 	const config = manifest.publishConfig as Record<string, unknown> | undefined;
-	if (PUBLIC_PACKAGES.includes(name)) {
-		const problems: string[] = [];
-		if (
-			config?.registry !== 'https://registry.npmjs.org' ||
-			config.access !== 'public'
-		) {
-			problems.push(
-				`${name}: publishConfig must be { registry: "https://registry.npmjs.org", access: "public" }; ` +
-					'this package is public on npmjs',
-			);
-		}
-		// A public package must install without a token: none of its
-		// @softistx dependencies or peers may stay private.
-		for (const dep of privateSiblings(manifest)) {
-			problems.push(
-				`${name}: ${dep} is a dependency or peer but is not in PUBLIC_PACKAGES; ` +
-					'a public package cannot require a private one',
-			);
-		}
-		return problems;
+	const problems: string[] = [];
+	if (
+		config?.registry !== 'https://registry.npmjs.org' ||
+		config.access !== 'public'
+	) {
+		problems.push(
+			`${name}: publishConfig must be { registry: "https://registry.npmjs.org", access: "public" }; ` +
+				'every package is public on npmjs',
+		);
 	}
-	return config?.registry === 'https://npm.softistx.com' &&
-		config.access === 'restricted'
-		? []
-		: [
-				`${name}: publishConfig must be { registry: "https://npm.softistx.com", access: "restricted" }; ` +
-					'these packages are private',
-			];
+	if (manifest.private === true) {
+		problems.push(`${name}: is private: true but is published to npmjs`);
+	}
+	return problems;
 }
 
 /**
