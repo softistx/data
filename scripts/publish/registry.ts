@@ -74,10 +74,7 @@ export async function publishTo(
 	};
 	try {
 		await writeFile(manifestPath, `${JSON.stringify(manifest, null, '\t')}\n`);
-		const flags = [
-			...(dryRun ? ['--dry-run'] : []),
-			...(registry === NPMJS ? ['--access', 'public'] : []),
-		];
+		const flags = publishFlags(registry, dryRun);
 		const result =
 			await $`bun publish --config=${config} --registry=${registry.url} ${flags}`
 				.cwd(pkg.dir)
