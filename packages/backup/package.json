@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/backup",
-	"version": "0.7.0",
+	"version": "0.7.1",
 	"description": "Encrypted, verifiable backups on Bun: zstd then age encryption, a manifest written last that pins every object, and several repositories at once",
 	"license": "MIT",
 	"type": "module",

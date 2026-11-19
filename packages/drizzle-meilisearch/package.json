@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/drizzle-meilisearch",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "Keeps a Meilisearch index in step with a PostgreSQL table: a typed transform, a full reindex, and one call per write — no change feed, and none pretended",
 	"license": "MIT",
 	"type": "module",
