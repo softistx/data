@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.24.1
+
+### Patch Changes
+
+- [#450](https://github.com/softistx/nxgt-data/pull/450) [`1c8a020`](https://github.com/softistx/nxgt-data/commit/1c8a02092e70054d05da5ddff64c4d03873396d2) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Queue workers recover after Redis restarts with `background` set: a worker replaces its waiting connection once Bun has given it up, instead of emitting `error` about once a second after `onUp` and never waiting on its queue again.
+
 ## 0.24.0
 
 ### Minor Changes
