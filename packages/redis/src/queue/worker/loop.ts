@@ -47,6 +47,15 @@ async function waitForWork(
 	context: WorkerContext,
 	wait: number,
 ): Promise<void> {
+	// A duplicate keeps only Bun's own `maxRetries`: once Redis was down past
+	// them it stays closed, and the background reconnect re-opens the client
+	// alone. A waiter that is not connected is replaced by a fresh one, so the
+	// worker waits again once the client is back (nxgt-data#449).
+	if (context.waiter !== undefined && !context.waiter.connected) {
+		const lost = context.waiter;
+		context.waiter = undefined;
+		lost.close();
+	}
 	context.waiter ??= await context.client.duplicate();
 	// Closed while the connection was opening: nothing to wait for.
 	if (!context.open) return;
