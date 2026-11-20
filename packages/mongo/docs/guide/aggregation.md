@@ -2,7 +2,8 @@
 
 Three helpers for what comes up most — distinct values, counts per group,
 related documents — typed by the schema and leaving soft-deleted documents
-out, as every read does. Anything else is `.aggregate()`, which is on the
+out, as every read does. Any other pipeline that only reads is
+[`aggregateRead`](#aggregateread); `.aggregate()` is the driver's own, on the
 collection too.
 
 ```ts
@@ -86,6 +87,58 @@ groupBy<K extends FieldOf<Def>, const M extends Measures<Def>>(
 	field: K,
 	options?: GroupByOptions<Def, M>,
 ): Promise<Group<Def, K, M>[]>;
+```
+
+## `aggregateRead`
+
+Any pipeline that only reads, with the soft-delete filter kept and no way to
+write. It puts a `$match` on the live documents **first** (unless
+`withDeleted: true`), refuses `$out` and `$merge`, and runs in the
+collection's session, so inside `withTransaction` it sees the transaction's
+own writes. The result type is the generic you give.
+
+```ts
+const perMonth = await events.aggregateRead<{ _id: Date; n: number }>([
+	{
+		$group: {
+			_id: { $dateTrunc: { date: '$createdAt', unit: 'month', timezone: 'Europe/Paris' } },
+			n: { $sum: 1 },
+		},
+	},
+	{ $sort: { _id: 1 } },
+]);
+
+await events.aggregateRead([{ $sort: { createdAt: -1 } }, { $limit: 5 }]);
+// no generic: the collection's documents
+```
+
+| Option | Type | Effect |
+| --- | --- | --- |
+| `withDeleted` | `boolean` | keep soft-deleted documents: no `$match` is added |
+| `allowDiskUse`, `maxTimeMS`, `collation`, `hint`, `comment` | the driver's | passed as they are |
+
+- **`$out` and `$merge` are refused at any depth**: at the top, in every
+  branch of a `$facet`, and in the `pipeline` of a `$lookup` or a
+  `$unionWith`, however deep they nest. It rejects with a
+  [`WriteStageError`](errors.md) (`code: 'WRITE_STAGE'`, with `stage` and
+  `path`) before anything is sent. A pipeline that must write goes through
+  the driver's `aggregate`.
+- **Only this collection is filtered.** A `$lookup`, `$graphLookup` or
+  `$unionWith` reads another collection as the server sees it, soft-deleted
+  documents included; filter them in its own `pipeline`.
+- **A stage that must come first** (`$geoNear`, `$search`, `$vectorSearch`,
+  `$documents`, `$collStats`) cannot follow the added `$match`: the server
+  refuses it. Pass `withDeleted: true` and put the soft-delete condition in
+  the stage's own `query`/`filter`.
+- Not on a tenant scope, like `groupBy`: it does not add the tenant's `$match`.
+- The results are what the server returns: no schema parse, no `id`, and
+  stored values such as `ObjectId` and `Date` as the driver reads them.
+
+```ts
+aggregateRead<R extends Document = ReadDocumentOf<Def>>(
+	pipeline: readonly Document[],
+	options?: AggregateReadOptions,
+): Promise<R[]>;
 ```
 
 ## `populate`

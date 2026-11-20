@@ -36,6 +36,7 @@ A driver error that is none of them reaches you untouched.
 | `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` ran while this [`connectMongo`](connecting.md#a-connect-that-closemongo-interrupts) was still connecting |
 | `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (a `TypeError` before 0.30.0); no URI in the message |
+| `WriteStageError` | `WRITE_STAGE` | `aggregateRead` was given a pipeline with a `$out` or `$merge` [at any depth](aggregation.md#aggregateread); it carries the `stage` and the `path` |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` — and the one answer MongoDB should never give, an [`upsert` answered with no document](upsert.md#what-it-throws) |
 
 `ConnectionError` and `UriConflictError` are the two that are not a server answer: MongoDB's own

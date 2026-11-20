@@ -762,6 +762,22 @@ await users.findById(id, { withDeleted: true }); // or look past the stamp
 `update` never inserts: `$setOnInsert` in a patch does nothing and a missing
 document is this error. `upsert` is the call built for that.
 
+### `aggregateRead on "events" is read-only: $out at pipeline[2] writes.`
+
+**When:** `aggregateRead` was given a pipeline holding `$out` or `$merge`,
+at the top or inside a `$facet`, `$lookup` or `$unionWith` sub-pipeline
+(`path` says where: `pipeline[1].$facet.a[0]`).
+**Why:** a `WriteStageError` (`code: 'WRITE_STAGE'`, an `instanceof
+DataError`, with `stage` and `path`), thrown before anything is sent. The
+method exists so that code can offer a pipeline without offering a write.
+**Fix:** drop the stage, or use the driver's `aggregate` when the write is
+meant:
+
+```ts
+await events.aggregateRead(pipeline);                  // reads only
+await events.aggregate([...pipeline, { $out: 'copy' }]).toArray(); // the driver's, unfiltered
+```
+
 ### `getById on "notes": no document 6721… in this tenant`
 
 **When:** a `scopeToTenant` scope's `getById`, `update`, `delete` or `restore`

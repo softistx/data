@@ -1,3 +1,4 @@
+import type { CollationOptions } from 'mongodb';
 import type {
 	DocumentOf,
 	FieldOf,
@@ -5,6 +6,20 @@ import type {
 	ReadDocumentOf,
 } from '../../definition/define-collection';
 import type { FilterOf, ReadOptions } from '../types';
+
+/** What `aggregateRead` takes besides the pipeline. */
+export interface AggregateReadOptions extends ReadOptions {
+	/** Let the server spill big stages to disk. */
+	allowDiskUse?: boolean;
+	/** The server's time limit, in milliseconds. */
+	maxTimeMS?: number;
+	/** A collation for the whole pipeline. */
+	collation?: CollationOptions;
+	/** An index to use, by name or key pattern. */
+	hint?: string | Record<string, 1 | -1>;
+	/** A comment for the server's logs and profiler. */
+	comment?: string;
+}
 
 /** An array's element, or the value itself. */
 type ElementOf<T> = T extends readonly (infer E)[] ? E : T;

@@ -1,4 +1,5 @@
 export type {
+	AggregateReadOptions,
 	ByRelation,
 	DistinctOf,
 	Group,
@@ -180,6 +181,7 @@ export {
 	UriConflictError,
 	ValidationError,
 	type ValidationIssue,
+	WriteStageError,
 } from './errors/data-error';
 export { toDataError } from './errors/to-data-error';
 export {

@@ -984,7 +984,7 @@ the file.
   - `operations/` — `reads`, `writes`, `upsert`, `paginate`;
   - `hooks/` — `types`, `sets`, `hooked`;
   - `changes/` — `types`, `events`, `subscription`, `retry`;
-  - `aggregation/` — `types`, `distinct`, `group-by`, `populate`.
+  - `aggregation/` — `types`, `distinct`, `group-by`, `read-aggregate`, `populate`.
 
   A subject imports the root, and another subject only one way: `hooks/`
   wraps `operations/writes`, so `operations/` never imports `hooks/`. Only

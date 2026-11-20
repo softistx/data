@@ -9,6 +9,10 @@ import { type SyncOptions, syncCollection } from '../sync/sync-collection';
 import { distinct } from './aggregation/distinct';
 import { type GroupByRuntime, groupBy } from './aggregation/group-by';
 import { populate } from './aggregation/populate';
+import {
+	type AggregateReadRuntime,
+	aggregateRead,
+} from './aggregation/read-aggregate';
 import { gated } from './auto-sync';
 import { subscribe } from './changes/subscription';
 import type { ChangeHandler, ChangeOptions } from './changes/types';
@@ -153,6 +157,8 @@ function apiOf(ctx: CollectionContext, rebuild: Rebuild, self: Self) {
 			distinct(ctx, field, { ...opts, filter }),
 		groupBy: (field: string, opts?: GroupByRuntime) =>
 			groupBy(ctx, field, opts),
+		aggregateRead: (pipeline: readonly Fields[], opts?: AggregateReadRuntime) =>
+			aggregateRead(ctx, pipeline, opts),
 		populate: (documents: readonly unknown[], relations: Fields) =>
 			populate(ctx, documents, relations),
 		onChange: (handler: ChangeHandler<never>, opts?: ChangeOptions<never>) =>

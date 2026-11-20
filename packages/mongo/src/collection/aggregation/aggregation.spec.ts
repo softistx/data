@@ -15,6 +15,7 @@ import {
 	teams,
 } from '../../../test/relations';
 import { startMongo, type TestServer } from '../../../test/server';
+import { WriteStageError } from '../../errors/data-error';
 import { withTransaction } from '../../transaction/with-transaction';
 import { getCollection } from '../get-collection';
 
@@ -360,5 +361,105 @@ describe('populate', () => {
 				await rejection(people.populate([], relations as never)),
 			).toBeInstanceOf(TypeError);
 		}
+	});
+});
+
+describe('aggregateRead', () => {
+	test('counts live documents only, unless withDeleted', async () => {
+		const { people } = await seed();
+		const live = await people.aggregateRead<{ n: number }>([
+			{ $group: { _id: null, n: { $sum: 1 } } },
+		]);
+		expect(live).toEqual([{ _id: null, n: 3 } as never]);
+		const all = await people.aggregateRead<{ n: number }>(
+			[{ $group: { _id: null, n: { $sum: 1 } } }],
+			{ withDeleted: true },
+		);
+		expect(all[0]?.n).toBe(4);
+		// The driver's own aggregate is the unscoped one.
+		const raw = await people.aggregate([{ $count: 'n' }]).toArray();
+		expect(raw[0]?.['n']).toBe(4);
+	});
+
+	test('types its results by the generic given', async () => {
+		const { people } = await seed();
+		const rows = await people.aggregateRead<{ _id: string; n: number }>([
+			{ $group: { _id: '$level', n: { $sum: 1 } } },
+			{ $sort: { _id: 1 } },
+		]);
+		const first: number | undefined = rows[0]?.n;
+		expect(first).toBe(1);
+		const docs = await people.aggregateRead([{ $sort: { name: 1 } }]);
+		expect(docs.map((d) => d.name)).toEqual(['Ada', 'Bob', 'Cy']);
+	});
+
+	test('refuses $out and $merge at any depth, sending nothing', async () => {
+		const { people } = await seed();
+		const bad: unknown[][] = [
+			[{ $out: 'other' }],
+			[{ $merge: { into: 'other' } }],
+			[{ $facet: { a: [{ $match: {} }, { $out: 'other' }] } }],
+			[
+				{
+					$lookup: {
+						from: 'teams',
+						pipeline: [{ $merge: { into: 'other' } }],
+						as: 'x',
+					},
+				},
+			],
+			[{ $unionWith: { coll: 'teams', pipeline: [{ $out: 'other' }] } }],
+			[
+				{
+					$facet: {
+						a: [
+							{
+								$lookup: { from: 'teams', pipeline: [{ $out: 'x' }], as: 'y' },
+							},
+						],
+					},
+				},
+			],
+		];
+		for (const pipeline of bad) {
+			const error = await rejection(
+				people.aggregateRead(pipeline as never, { withDeleted: true }),
+			);
+			expect(error).toBeInstanceOf(WriteStageError);
+			expect((error as WriteStageError).code).toBe('WRITE_STAGE');
+			expect((error as WriteStageError).collection).toBe('members');
+		}
+		expect(await t.db.listCollections({ name: 'other' }).toArray()).toEqual([]);
+	});
+
+	test('allows $lookup and $unionWith without a write stage', async () => {
+		const { people } = await seed();
+		const rows = await people.aggregateRead([
+			{
+				$lookup: {
+					from: 'teams',
+					localField: 'teamId',
+					foreignField: '_id',
+					as: 'team',
+				},
+			},
+			{ $unionWith: { coll: 'teams', pipeline: [{ $limit: 1 }] } },
+			{ $count: 'n' },
+		]);
+		expect(rows).toEqual([{ n: 4 } as never]);
+	});
+
+	test('runs in the collection session, so it sees an uncommitted write', async () => {
+		const { people } = await seed();
+		await withTransaction(t.client, async (session) => {
+			const inside = people.withSession(session);
+			await inside.create({ name: 'Dee' });
+			const seen = await inside.aggregateRead<{ n: number }>([{ $count: 'n' }]);
+			expect(seen[0]?.n).toBe(4);
+			const outside = await people.aggregateRead<{ n: number }>([
+				{ $count: 'n' },
+			]);
+			expect(outside[0]?.n).toBe(3);
+		});
 	});
 });
