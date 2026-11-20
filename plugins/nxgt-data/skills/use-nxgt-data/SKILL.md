@@ -86,10 +86,14 @@ Each rule is stated once, in the docs the package ships.
 - **Write after the commit.** Search indexing and cache fills happen once the
   transaction has committed: Traps of `drizzle-meilisearch`, and the
   transactions guides of `mongo` and `drizzle`.
-- **A pipeline an app exposes goes through `aggregateRead`.** `@softistx/mongo`'s
-  `aggregateRead` keeps the soft-delete filter and refuses `$out` and `$merge`
-  at any depth (`WriteStageError`); the driver's `aggregate` does neither:
-  `docs/guide/aggregation.md`, "aggregateRead".
+- **`aggregateRead` guarantees no writes and the soft-delete filter on the
+  collection's root documents, nothing more.** `@softistx/mongo`'s
+  `aggregateRead` refuses `$out` and `$merge` at any depth (`WriteStageError`),
+  but `$lookup` / `$unionWith` can read any collection, this one included
+  (a self `$unionWith` brings soft-deleted documents back), and it has no
+  tenant scope. A pipeline exposed to clients still needs the app's own
+  allow-list of stages and `from` / `coll` names: `docs/guide/aggregation.md`,
+  "aggregateRead".
 - **Time is explicit.** Deadlines, TTLs and timeouts have units that differ by
   package (`redis` cache seconds, lock milliseconds; `s3` `timeoutMs`): read
   Traps before setting one.

@@ -766,7 +766,7 @@ document is this error. `upsert` is the call built for that.
 
 **When:** `aggregateRead` was given a pipeline holding `$out` or `$merge`,
 at the top or inside a `$facet`, `$lookup` or `$unionWith` sub-pipeline
-(`path` says where: `pipeline[1].$facet.a[0]`).
+(`path` says where, by position: `pipeline[1].$facet{0}[0]`). The same error, with `stage: '(opaque)'`, is a stage the check cannot read: a `Map`, a class instance or an object with `toBSON`.
 **Why:** a `WriteStageError` (`code: 'WRITE_STAGE'`, an `instanceof
 DataError`, with `stage` and `path`), thrown before anything is sent. The
 method exists so that code can offer a pipeline without offering a write.

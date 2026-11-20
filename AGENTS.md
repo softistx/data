@@ -984,7 +984,7 @@ the file.
   - `operations/` — `reads`, `writes`, `upsert`, `paginate`;
   - `hooks/` — `types`, `sets`, `hooked`;
   - `changes/` — `types`, `events`, `subscription`, `retry`;
-  - `aggregation/` — `types`, `distinct`, `group-by`, `read-aggregate`, `populate`.
+  - `aggregation/` — `types`, `distinct`, `group-by`, `aggregate-read`, `populate`.
 
   A subject imports the root, and another subject only one way: `hooks/`
   wraps `operations/writes`, so `operations/` never imports `hooks/`. Only
@@ -1093,6 +1093,10 @@ the file.
     `@softistx/redis`, a `UriConflictError` in `@softistx/mongo`), because
     consumers detect it by class or code; it shipped as a 0.x minor with a
     migration note.
+    `WriteStageError`, in `@softistx/mongo`, is one too: `aggregateRead`'s refusal
+    of a `$out`, a `$merge` or a stage it cannot read carries `WRITE_STAGE`,
+    because the pipeline can come from a request and a handler answers 400 by
+    code.
     `WiringError`, in `@softistx/mongo`, is another deliberate exception: almost every
     one of its refusals is wiring-time, and it still gives them codes, because
     it has eight distinct ones and a start-up script wants to tell them apart. The

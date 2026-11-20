@@ -15,7 +15,7 @@ import {
 	teams,
 } from '../../../test/relations';
 import { startMongo, type TestServer } from '../../../test/server';
-import { WriteStageError } from '../../errors/data-error';
+import { WriteStageError } from '../../errors/write-stage-error';
 import { withTransaction } from '../../transaction/with-transaction';
 import { getCollection } from '../get-collection';
 
@@ -461,5 +461,122 @@ describe('aggregateRead', () => {
 			]);
 			expect(outside[0]?.n).toBe(3);
 		});
+	});
+
+	test('a non-array pipeline is a TypeError', async () => {
+		const { people } = await seed();
+		const error = await rejection(people.aggregateRead({} as never));
+		expect(error).toBeInstanceOf(TypeError);
+		expect(String((error as Error).message)).toContain(
+			'aggregateRead on "members"',
+		);
+	});
+
+	test('the error reports the stage and the position, never a name', async () => {
+		const { people } = await seed();
+		const error = (await rejection(
+			people.aggregateRead([
+				{ $match: {} },
+				{ $facet: { secretBranch: [{ $out: 'x' }] } },
+			]),
+		)) as WriteStageError;
+		expect(error.stage).toBe('$out');
+		expect(error.path).toBe('pipeline[1].$facet{0}[0]');
+		expect(error.message).toContain('$out at pipeline[1].$facet{0}[0]');
+		expect(error.message).not.toContain('secretBranch');
+		expect(error.path).not.toContain('secretBranch');
+	});
+
+	test('adds no $match when the collection has no soft delete', async () => {
+		await seed();
+		const log = getCollection(t.db, events);
+		await log.create({ _id: new Date(0), label: 'a' });
+		const rows = await log.aggregateRead([{ $count: 'n' }]);
+		expect(rows).toEqual([{ n: 1 } as never]);
+	});
+
+	test('passes the documented options, and only those', async () => {
+		const { people } = await seed();
+		await people.aggregateRead([{ $count: 'n' }], {
+			maxTimeMS: 5000,
+			hint: { _id: 1 },
+			allowDiskUse: true,
+			comment: 'spec',
+			collation: { locale: 'en' },
+		});
+		for (const bad of [
+			{ out: 'other' },
+			{ let: {} },
+			{ explain: true },
+			{ raw: true },
+			{ session: undefined },
+			{ bypassDocumentValidation: true },
+		]) {
+			const error = await rejection(
+				people.aggregateRead([{ $count: 'n' }], bad as never),
+			);
+			expect(error).toBeInstanceOf(TypeError);
+			expect((error as Error).message).toContain('aggregateRead on "members"');
+		}
+		expect(await t.db.listCollections({ name: 'other' }).toArray()).toEqual([]);
+	});
+
+	test('$unionWith in its string form is allowed', async () => {
+		const { people } = await seed();
+		const rows = await people.aggregateRead([
+			{ $unionWith: 'teams' },
+			{ $count: 'n' },
+		]);
+		expect(rows).toEqual([{ n: 5 } as never]);
+	});
+
+	test('refuses a stage the walk cannot read: a Map or a toBSON', async () => {
+		const { people } = await seed();
+		const viaMap = new Map([['$out', 'other']]);
+		const viaToBSON = { toBSON: () => ({ $out: 'other' }) };
+		class Stage {
+			$match = {};
+		}
+		const bad: unknown[][] = [
+			[viaMap],
+			[viaToBSON],
+			[new Stage()],
+			[{ $facet: { a: [viaMap] } }],
+			[{ $facet: { a: [viaToBSON] } }],
+			[{ $facet: viaMap }],
+			[{ $facet: { a: new Map() } }],
+			[{ $lookup: { from: 'teams', pipeline: [viaMap], as: 'x' } }],
+			[{ $lookup: { from: 'teams', pipeline: [viaToBSON], as: 'x' } }],
+			[{ $unionWith: { coll: 'teams', pipeline: [viaMap] } }],
+			[{ $unionWith: viaToBSON }],
+		];
+		for (const pipeline of bad) {
+			const error = await rejection(people.aggregateRead(pipeline as never));
+			expect(error).toBeInstanceOf(WriteStageError);
+			expect((error as WriteStageError).stage).toBe('(opaque)');
+		}
+		expect(await t.db.listCollections({ name: 'other' }).toArray()).toEqual([]);
+	});
+
+	test('sends the copy it checked, so a getter cannot change a stage', async () => {
+		const { people } = await seed();
+		let reads = 0;
+		const stage = {
+			get $match() {
+				reads += 1;
+				return {};
+			},
+		};
+		await people.aggregateRead([stage, { $count: 'n' }]);
+		expect(reads).toBe(1);
+	});
+
+	test('refuses a top-level $changeStream, which never ends', async () => {
+		const { people } = await seed();
+		const error = await rejection(
+			people.aggregateRead([{ $changeStream: {} }]),
+		);
+		expect(error).toBeInstanceOf(TypeError);
+		expect((error as Error).message).toContain('$changeStream');
 	});
 });

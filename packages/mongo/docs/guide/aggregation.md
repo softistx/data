@@ -117,22 +117,47 @@ await events.aggregateRead([{ $sort: { createdAt: -1 } }, { $limit: 5 }]);
 | `withDeleted` | `boolean` | keep soft-deleted documents: no `$match` is added |
 | `allowDiskUse`, `maxTimeMS`, `collation`, `hint`, `comment` | the driver's | passed as they are |
 
-- **`$out` and `$merge` are refused at any depth**: at the top, in every
-  branch of a `$facet`, and in the `pipeline` of a `$lookup` or a
-  `$unionWith`, however deep they nest. It rejects with a
-  [`WriteStageError`](errors.md) (`code: 'WRITE_STAGE'`, with `stage` and
-  `path`) before anything is sent. A pipeline that must write goes through
-  the driver's `aggregate`.
-- **Only this collection is filtered.** A `$lookup`, `$graphLookup` or
-  `$unionWith` reads another collection as the server sees it, soft-deleted
-  documents included; filter them in its own `pipeline`.
-- **A stage that must come first** (`$geoNear`, `$search`, `$vectorSearch`,
-  `$documents`, `$collStats`) cannot follow the added `$match`: the server
-  refuses it. Pass `withDeleted: true` and put the soft-delete condition in
-  the stage's own `query`/`filter`.
-- Not on a tenant scope, like `groupBy`: it does not add the tenant's `$match`.
+- **The guarantee is: no writes, and the soft-delete filter on this
+  collection's root documents.** Nothing more.
+  - **`$out` and `$merge` are refused at any depth**: at the top, in every
+    branch of a `$facet`, and in the `pipeline` of a `$lookup` or a
+    `$unionWith`. It rejects with a [`WriteStageError`](errors.md)
+    (`code: 'WRITE_STAGE'`, with `stage` and `path`, a position such as
+    `pipeline[1].$facet{0}[2]`, never a name or a value) before anything is
+    sent. A pipeline that must write goes through the driver's `aggregate`.
+    It is a **run-time** check; the types do not refuse a `$out` literal.
+  - **A stage must be a plain object.** A `Map`, a class instance or an
+    object with `toBSON` along the stages (also inside `$facet` and
+    sub-pipelines) is refused as a `WriteStageError` with `stage:
+    '(opaque)'`, because the driver would write it as something else. The
+    pipeline sent is the copy that was checked.
+  - **Only the root documents are filtered.** `$lookup`, `$graphLookup` and
+    `$unionWith` read any collection, **this one included**: a
+    `$unionWith: 'users'` on `users` brings the soft-deleted documents
+    back. Put the soft-delete condition in their own `pipeline`.
+  - **There is no tenant scope**: `aggregateRead` is not on a
+    `scopeToTenant` scope and adds no tenant `$match`.
+  - **An exposed pipeline still needs your allow-list.** If a pipeline comes
+    from a client, check its stages and every `from` / `coll` name against
+    an allow-list of your own; this method does not know which collections
+    a caller may read.
+- **Options** are the five above and `withDeleted`; any other key (`out`,
+  `let`, `explain`, `raw`, `session`…) is a `TypeError` naming the call,
+  because the driver would turn some of them into a stage or leave the
+  session. The session is the collection's.
+- **A stage that must come first** (`$geoNear`, `$search`, `$searchMeta`,
+  `$vectorSearch`, `$listSearchIndexes`, `$documents`, `$collStats`,
+  `$indexStats`, `$planCacheStats`) cannot follow the added `$match`: the
+  server refuses it. Pass `withDeleted: true` and put the soft-delete
+  condition in the stage's own `query`/`filter`. A top-level `$changeStream`
+  is a `TypeError` (its cursor never ends; use `onChange`).
 - The results are what the server returns: no schema parse, no `id`, and
   stored values such as `ObjectId` and `Date` as the driver reads them.
+
+```ts
+// Soft-deleted documents kept, for an audit count:
+await events.aggregateRead([{ $count: 'n' }], { withDeleted: true });
+```
 
 ```ts
 aggregateRead<R extends Document = ReadDocumentOf<Def>>(

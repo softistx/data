@@ -181,7 +181,6 @@ export {
 	UriConflictError,
 	ValidationError,
 	type ValidationIssue,
-	WriteStageError,
 } from './errors/data-error';
 export { toDataError } from './errors/to-data-error';
 export {
@@ -189,6 +188,7 @@ export {
 	type WiringErrorCode,
 	type WiringErrorOptions,
 } from './errors/wiring-error';
+export { WriteStageError } from './errors/write-stage-error';
 export {
 	type CursorPayload,
 	decodeCursor,

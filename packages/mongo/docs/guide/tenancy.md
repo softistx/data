@@ -119,7 +119,7 @@ first test.
 
 - The scope covers the repository's methods. `raw`, `aggregate` and the
   driver's `Db` are not scoped: keep them out of application code.
-- `upsert`, `distinct`, `groupBy`, `populate` and `paginate` (by page number)
+- `upsert`, `distinct`, `groupBy`, `aggregateRead`, `populate` and `paginate` (by page number)
   are not on the scope; reach for them through the collection with an explicit
   tenant filter, or ask for them to be added.
 - A cursor from a plain `paginateByCursor` (no scope) is refused by a scoped
