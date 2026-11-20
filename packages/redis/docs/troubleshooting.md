@@ -610,6 +610,19 @@ const redis = await openRedis(
 A client used without `openRedis` takes `connectInBackground(client, { onDown })`.
 Calls still fail at once while Redis is down; they work again with no restart.
 
+### Queue workers emit `error` every second after Redis comes back
+
+**When:** `background` is set, Redis restarts (or the network drops) for longer
+than `maxRetries` allows, and `onUp` fires: rate limits work again, but each
+running `work()` worker emits `error` (a `RedisError`, "Connection has failed")
+about once a second and never waits on its queue again. Up to 0.24.0.
+**Why:** an idle worker blocks on a connection of its own, a duplicate of the
+client. The background reconnect re-opens the client only; the duplicate had
+given up after its own `maxRetries` and stayed closed.
+**Fix:** upgrade to 0.24.1 or later: a worker replaces a waiting connection
+that is no longer connected, so it waits and takes jobs again once Redis is
+back. On an older version, close the workers and start them again from `onUp`.
+
 ### Nothing listens on the Redis a development run points at
 
 **When:** no Redis is configured (a development run, a spec), and a channel's

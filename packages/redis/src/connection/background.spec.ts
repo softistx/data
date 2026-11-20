@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { RedisClient } from 'bun';
+import { blocked } from '../../test/fixtures';
 import { rejection } from '../../test/rejection';
 import { redisBinary } from '../../test/server';
 import * as limits from '../../test/wiring/limits';
@@ -453,6 +454,62 @@ describe('a connection that drops after it was established', () => {
 			expect(
 				(await redis.limits.login.consume({ ip: '4.4.4.4' })).allowed,
 			).toBe(true);
+		} finally {
+			await redis.close();
+		}
+	}, 45_000);
+
+	// nxgt-data#449: the worker waits on a connection of its own, which the
+	// background reconnect never re-opened; after `onUp` it failed forever.
+	test('openRedis: a running worker takes jobs again after Redis restarts', async () => {
+		const port = await freePort();
+		const first = await connectedAt(port);
+		const client = fragile(port);
+		const events: string[] = [];
+		const redis = await openRedis(
+			defineRedis({
+				client,
+				prefix: 'app',
+				queues,
+				background: {
+					...fast,
+					onDown: () => events.push('down'),
+					onUp: () => events.push('up'),
+				},
+			}),
+		);
+		try {
+			await until(() => client.connected);
+			const seen: string[] = [];
+			const worker = redis.queues.mails.work((job) => {
+				seen.push(job.data.to);
+				return { messageId: job.data.to };
+			});
+			let errors = 0;
+			worker.on('error', () => {
+				errors += 1;
+			});
+			const before = await redis.queues.mails.add({ to: 'before' });
+			expect(await before.finished()).toEqual({ messageId: 'before' });
+			// Idle, blocked on its own connection, when Redis goes.
+			await blocked(client);
+
+			first.kill();
+			await until(() => events.includes('down'));
+			// Down past Bun's own retries, of the client and of the waiter.
+			await until(() => !client.connected);
+			await startAt(port);
+			await until(() => events.includes('up'));
+
+			// It waits on its queue again, instead of failing each second.
+			await blocked(client);
+			const settled = errors;
+			await Bun.sleep(1_500);
+			expect(errors).toBe(settled);
+			const after = await redis.queues.mails.add({ to: 'after' });
+			expect(await after.finished()).toEqual({ messageId: 'after' });
+			expect(seen).toEqual(['before', 'after']);
+			await worker.close();
 		} finally {
 			await redis.close();
 		}
