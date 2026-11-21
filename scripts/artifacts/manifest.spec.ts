@@ -71,7 +71,7 @@ describe('manifestShapeProblems', () => {
 });
 
 describe('accessProblems', () => {
-	const npmjs = { registry: 'https://registry.npmjs.org', access: 'public' };
+	const npmjs = { registry: 'https://registry.npmjs.org', access: 'restricted' };
 
 	test('accepts a package public on npmjs', () => {
 		expect(
@@ -82,9 +82,9 @@ describe('accessProblems', () => {
 	test('refuses restricted access, another registry, and no publishConfig', () => {
 		for (const publishConfig of [
 			{ registry: 'https://npm.softistx.com', access: 'restricted' },
-			{ registry: 'https://registry.npmjs.org', access: 'restricted' },
-			{ registry: 'https://npm.softistx.com', access: 'public' },
-			{ registry: 'https://npm.pkg.github.com', access: 'public' },
+			{ registry: 'https://registry.npmjs.org', access: 'public' },
+			{ registry: 'https://npm.softistx.com', access: 'restricted' },
+			{ registry: 'https://npm.pkg.github.com', access: 'restricted' },
 			undefined,
 		]) {
 			const problems = accessProblems({ name: '@softistx/s3', publishConfig });

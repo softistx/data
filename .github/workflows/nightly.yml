@@ -22,6 +22,10 @@ concurrency:
   group: nightly
   cancel-in-progress: false
 
+# Reads @softistx from npmjs (bunfig.toml), softistx/plugins#233.
+env:
+  NPM_SOFTISTX_READ_TOKEN: ${{ secrets.NPM_TOKEN }}
+
 jobs:
   # The pull request's job (ci.yml) tests what a change touches. This one runs
   # everything, as the old per-PR job did.

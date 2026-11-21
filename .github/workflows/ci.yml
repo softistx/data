@@ -24,6 +24,10 @@ concurrency:
 # (`scripts/affected.ts`), never the whole workspace, and `verify:artifacts`
 # when a package is selected. What the old job also ran moved to nightly.yml:
 # the whole workspace's tests, the artifacts check and the newest-peers matrix.
+# Reads @softistx from npmjs (bunfig.toml), softistx/plugins#233.
+env:
+  NPM_SOFTISTX_READ_TOKEN: ${{ secrets.NPM_TOKEN }}
+
 jobs:
   ci:
     name: CI
