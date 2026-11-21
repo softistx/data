@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { $ } from 'bun';
 import { appendChangesetsOutput } from './changesets-output';
 import { isPublished, publishTo } from './registry';
+import { publishWithRetry } from './retry';
 import { packPackage, remoteIntegrity, type Tarball } from './tarball';
 import { NPMJS, type Pkg, publishVerdict } from './targets';
 
@@ -20,6 +21,8 @@ export type Deps = {
 	remoteIntegrity: typeof remoteIntegrity;
 	/** Creates the git tag; returns an error text when it could not. */
 	tag: (tag: string) => Promise<string | null>;
+	/** The wait between two attempts of a transient failure. */
+	sleep: (ms: number) => Promise<void>;
 };
 
 const REAL_DEPS: Deps = {
@@ -27,6 +30,7 @@ const REAL_DEPS: Deps = {
 	publishTo,
 	pack: packPackage,
 	remoteIntegrity,
+	sleep: (ms) => Bun.sleep(ms),
 	tag: async (tag) => {
 		const r = await $`git tag --force ${tag}`.cwd(ROOT).quiet().nothrow();
 		return r.exitCode === 0 ? null : r.stderr.toString().trim();
@@ -64,7 +68,8 @@ function logOutput(output: string): void {
 /**
  * Publishes one package to npmjs and tags it when something went out. The
  * package is packed once, only when npmjs does not have the version yet, and
- * that tarball is what `bun publish` sends; it is deleted after. An E409
+ * that tarball is what `bun publish` sends; it is deleted after. A transient
+ * npmjs failure is retried (see `retry.ts`). An E409
  * "previously staged" answer is a skip with no integrity check (another run's
  * pack differs by mtime alone and would warn every time).
  */
@@ -90,13 +95,17 @@ export async function publishPackage(
 		}
 		packDir = await mkdtemp(join(tmpdir(), 'publish-pack-'));
 		const tarball = await deps.pack(pkg, packDir);
-		const { ok, output } = await deps.publishTo(
+		const { ok, output, landed } = await publishWithRetry(
 			pkg,
 			NPMJS,
-			configDir,
-			tarball.path,
+			() => deps.publishTo(pkg, NPMJS, configDir, tarball.path),
+			{
+				sleep: deps.sleep,
+				isPublished: (p, r) => deps.isPublished(p.name, p.version, r),
+				log: (line) => console.error(line),
+			},
 		);
-		const verdict = publishVerdict(ok, output);
+		const verdict = landed ? 'published' : publishVerdict(ok, output);
 		if (verdict === 'skipped') {
 			console.log(`  skipped   ${id} (already published, staged)`);
 			return 'up-to-date';

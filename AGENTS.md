@@ -846,6 +846,11 @@ the one workflow that publishes every package, to npmjs.
   workflow reads any more. An error on one package counts it as failed and the
   run goes on; a package whose dependency failed in the run is skipped and
   counted as failed.
+- **A transient npmjs failure is retried** (#460): "Failed to save packument", a
+  5xx, a 429 or a dropped connection gets 3 attempts in all (waits of 10 s and
+  30 s, `scripts/publish/retry.ts`). Before each retry the registry is asked
+  again, so a publish that landed counts as published. A 401, 403, 404 or 409
+  is never retried.
 - **One registry: public npmjs** (owner, 2026-11-19). Every package installs
   with a plain `bun add`: no `bunfig.toml`, no `.npmrc`, no token, and this
   repository has no `bunfig.toml` any more. `publish.yml` publishes with the org
