@@ -35,6 +35,7 @@ const deps = {
 		tarballsSeen.push(tarball);
 		return publishOutput;
 	},
+	sleep: async () => {},
 	tag: async (t: string) => {
 		tags.push(t);
 		return null;
