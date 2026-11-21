@@ -1,24 +1,40 @@
-import type { Pkg, Registry } from './targets';
+import { isAlreadyPublishedError, type Pkg, type Registry } from './targets';
 
 /** Waits before the 2nd and the 3rd attempt: 3 attempts in all. */
 export const RETRY_DELAYS_MS: readonly number[] = [10_000, 30_000];
 
 export type PublishResult = { ok: boolean; output: string };
 
+/** A status code as npm prints it: `E503`, `status 503`, `HTTP/1.1 503`, `npm error 503`, or `503 <phrase>`. */
+function statusCode(codes: string, phrases: string): RegExp {
+	return new RegExp(
+		`\\bE(?:${codes})\\b|\\b(?:status|http\\S*|npm error|error)[: ]\\s*(?:${codes})\\b|\\b(?:${codes})\\s+(?:${phrases})`,
+		'i',
+	);
+}
+
+const PERMANENT = statusCode(
+	'401|403|404|409',
+	'unauthorized|forbidden|not found|conflict|cannot publish',
+);
+const TRANSIENT_STATUS = statusCode(
+	'5\\d\\d|429',
+	'internal|bad gateway|service unavailable|gateway time-?out|too many|server error',
+);
+const TRANSIENT_WORDS =
+	/too many requests|bad gateway|service unavailable|gateway time-?out|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|ConnectionClosed|ConnectionRefused|FailedToOpenSocket/i;
+
 /**
  * A npmjs answer that a later attempt can change: "Failed to save packument"
  * (a publish sent while the previous package is still being processed), a
- * 5xx, a 429 or a dropped connection. A 401, 403, 404 or 409 is not: waiting
- * does not fix a token, a name or a version.
+ * 5xx or 429 status, or a dropped or refused connection (Node and Bun error
+ * names). A 401, 403, 404 or 409, and the "already published" wording, are
+ * never transient, whatever digits a version or a file count adds.
  */
 export function isTransientPublishError(output: string): boolean {
-	return (
-		/failed to save packument/i.test(output) ||
-		/\b(?:E?5\d\d|E?429)\b/.test(output) ||
-		/too many requests|bad gateway|service unavailable|gateway time-?out|ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up/i.test(
-			output,
-		)
-	);
+	if (/failed to save packument/i.test(output)) return true;
+	if (PERMANENT.test(output) || isAlreadyPublishedError(output)) return false;
+	return TRANSIENT_STATUS.test(output) || TRANSIENT_WORDS.test(output);
 }
 
 export type RetryDeps = {
@@ -46,21 +62,30 @@ export async function publishWithRetry(
 	deps: RetryDeps,
 	delays: readonly number[] = RETRY_DELAYS_MS,
 ): Promise<Attempted> {
+	const landedOnRegistry = async () => {
+		try {
+			return await deps.isPublished(pkg, registry);
+		} catch {
+			// An unreadable registry does not stop the retry.
+			return false;
+		}
+	};
 	let result = await attempt();
 	for (const delay of delays) {
-		if (result.ok || !isTransientPublishError(result.output)) break;
+		if (result.ok || !isTransientPublishError(result.output)) {
+			return { ...result, landed: false };
+		}
 		deps.log(
 			`  retry     ${pkg.name}@${pkg.version}: transient npmjs failure, next attempt in ${delay / 1000} s`,
 		);
 		await deps.sleep(delay);
-		try {
-			if (await deps.isPublished(pkg, registry)) {
-				return { ...result, landed: true };
-			}
-		} catch {
-			// An unreadable registry does not stop the retry.
-		}
+		if (await landedOnRegistry()) return { ...result, landed: true };
 		result = await attempt();
+	}
+	// The last attempt got no wait after it, but its answer may be as wrong
+	// as the earlier ones: ask once more before calling it a failure.
+	if (!result.ok && isTransientPublishError(result.output)) {
+		if (await landedOnRegistry()) return { ...result, landed: true };
 	}
 	return { ...result, landed: false };
 }

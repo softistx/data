@@ -69,9 +69,9 @@ function logOutput(output: string): void {
  * Publishes one package to npmjs and tags it when something went out. The
  * package is packed once, only when npmjs does not have the version yet, and
  * that tarball is what `bun publish` sends; it is deleted after. A transient
- * npmjs failure is retried (see `retry.ts`). An E409
- * "previously staged" answer is a skip with no integrity check (another run's
- * pack differs by mtime alone and would warn every time).
+ * npmjs failure is retried (see `retry.ts`). An E409 "previously staged"
+ * answer is a skip with no integrity check (another run's pack differs by
+ * mtime alone and would warn every time).
  */
 export async function publishPackage(
 	pkg: Pkg,

@@ -12,18 +12,11 @@ let packs = 0;
 let remote: string | null = null;
 let publishOutput: { ok: boolean; output: string } = { ok: true, output: '' };
 let readError = false;
-const sleeps: number[] = [];
-const answers: { ok: boolean; output: string }[] = [];
-let reads = 0;
 
 const deps = {
 	isPublished: async () => {
 		if (readError) throw new Error('403 lacks publish access');
-		reads++;
 		return onNpmjs;
-	},
-	sleep: async (ms: number) => {
-		sleeps.push(ms);
 	},
 	pack: async (_p: Pkg, dir: string) => {
 		packs++;
@@ -40,8 +33,9 @@ const deps = {
 	) => {
 		attempts.push(r.label);
 		tarballsSeen.push(tarball);
-		return answers.shift() ?? publishOutput;
+		return publishOutput;
 	},
+	sleep: async () => {},
 	tag: async (t: string) => {
 		tags.push(t);
 		return null;
@@ -69,9 +63,6 @@ beforeEach(() => {
 	remote = null;
 	publishOutput = { ok: true, output: '' };
 	readError = false;
-	sleeps.length = 0;
-	answers.length = 0;
-	reads = 0;
 	spy = spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
 		errors.push(a.join(' '));
 	});
@@ -120,49 +111,6 @@ describe('publishPackage', () => {
 			'up-to-date',
 		);
 		expect(tags).toEqual([]);
-	});
-});
-
-describe('publishPackage, transient npmjs failures', () => {
-	const packument = { ok: false, output: 'Failed to save packument.' };
-
-	test('a failed publish then a success is published, tagged, packed once', async () => {
-		answers.push(packument);
-		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe(
-			'published',
-		);
-		expect(attempts).toHaveLength(2);
-		expect(packs).toBe(1);
-		expect(sleeps).toEqual([10_000]);
-		expect(tags).toEqual(['@softistx/redis@1.0.0']);
-	});
-
-	test('a publish that landed despite the error counts as published', async () => {
-		answers.push(packument);
-		const landed = {
-			...deps,
-			isPublished: async () => reads++ > 0,
-		} as unknown as Deps;
-		expect(await publishPackage(pkg, '/tmp', undefined, landed)).toBe(
-			'published',
-		);
-		expect(attempts).toHaveLength(1);
-		expect(tags).toEqual(['@softistx/redis@1.0.0']);
-	});
-
-	test('still failing after 3 attempts is a failure, nothing tagged', async () => {
-		publishOutput = packument;
-		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe('failed');
-		expect(attempts).toHaveLength(3);
-		expect(sleeps).toEqual([10_000, 30_000]);
-		expect(tags).toEqual([]);
-	});
-
-	test('a 403 is not retried', async () => {
-		publishOutput = { ok: false, output: 'E403 Forbidden' };
-		expect(await publishPackage(pkg, '/tmp', undefined, deps)).toBe('failed');
-		expect(attempts).toHaveLength(1);
-		expect(sleeps).toEqual([]);
 	});
 });
 

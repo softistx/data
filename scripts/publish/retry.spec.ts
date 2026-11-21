@@ -41,6 +41,10 @@ describe('isTransientPublishError', () => {
 		'npm error 502 Bad Gateway',
 		'npm error code E429\nToo Many Requests',
 		'ECONNRESET',
+		'error: ConnectionRefused',
+		'FailedToOpenSocket',
+		'getaddrinfo ENOTFOUND registry.npmjs.org',
+		'HTTP/1.1 503 Service Unavailable',
 	])('%s is transient', (output) => {
 		expect(isTransientPublishError(output)).toBe(true);
 	});
@@ -50,6 +54,10 @@ describe('isTransientPublishError', () => {
 		'npm error 401 Unauthorized',
 		'E409 Cannot publish over previously staged version',
 		'npm error 404 Not Found',
+		'E403 Forbidden publishing @softistx/x@1.0.500',
+		'E403 You cannot publish over the previously published versions: 1.2.510',
+		'E409 Cannot publish over previously staged version 2.0.503',
+		'E404 not found, packed 512 files',
 		'',
 	])('%s is not transient', (output) => {
 		expect(isTransientPublishError(output)).toBe(false);
@@ -91,6 +99,18 @@ describe('publishWithRetry', () => {
 		expect(out.landed).toBe(false);
 		expect(r.calls()).toBe(3);
 		expect(r.sleeps).toEqual([10_000, 30_000]);
+	});
+
+	test('after the last failed attempt the registry is asked once more, with no wait', async () => {
+		const r = run(
+			[{ ok: false, output: 'E503 Service Unavailable' }],
+			[false, false, true],
+		);
+		const out = await r.promise;
+		expect(out.landed).toBe(true);
+		expect(r.calls()).toBe(3);
+		expect(r.sleeps).toEqual([10_000, 30_000]);
+		expect(r.reads()).toBe(3);
 	});
 
 	test('a non-transient failure (403) is not retried', async () => {
