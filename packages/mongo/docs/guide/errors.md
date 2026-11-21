@@ -36,6 +36,7 @@ A driver error that is none of them reaches you untouched.
 | `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` ran while this [`connectMongo`](connecting.md#a-connect-that-closemongo-interrupts) was still connecting |
 | `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (a `TypeError` before 0.30.0); no URI in the message |
+| `WriteStageError` | `WRITE_STAGE` | `aggregateRead` was given a pipeline with a `$out` or `$merge` [at any depth](aggregation.md#aggregateread), or a stage it cannot read; it carries the `stage` and the `path` (a position). A deliberate exception to the bare `TypeError` of a refused argument: a pipeline can come from a request, so a handler answers 400 by code |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` — and the one answer MongoDB should never give, an [`upsert` answered with no document](upsert.md#what-it-throws) |
 
 `ConnectionError` and `UriConflictError` are the two that are not a server answer: MongoDB's own
@@ -156,6 +157,7 @@ const status: Partial<Record<DataErrorCode, number>> = {
 	OPTIMISTIC_LOCK: 409,
 	INVALID_ID: 400,
 	INVALID_CURSOR: 400,
+	WRITE_STAGE: 400, // a pipeline a client sent holds $out or $merge
 	CONNECTION: 503,
 	// URI_CONFLICT is a code mistake: it falls through to 500.
 };

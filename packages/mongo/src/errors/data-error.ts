@@ -11,7 +11,8 @@ export type DataErrorCode =
 	| 'MIGRATION'
 	| 'MIGRATION_LOCKED'
 	| 'CONNECTION'
-	| 'URI_CONFLICT';
+	| 'URI_CONFLICT'
+	| 'WRITE_STAGE';
 
 /** One reason a document failed the collection's `$jsonSchema` validator. */
 export interface ValidationIssue {

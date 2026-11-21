@@ -1,4 +1,5 @@
 export type {
+	AggregateReadOptions,
 	ByRelation,
 	DistinctOf,
 	Group,
@@ -187,6 +188,7 @@ export {
 	type WiringErrorCode,
 	type WiringErrorOptions,
 } from './errors/wiring-error';
+export { WriteStageError } from './errors/write-stage-error';
 export {
 	type CursorPayload,
 	decodeCursor,

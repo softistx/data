@@ -2,6 +2,7 @@ import type {
 	ClientSession,
 	CollationOptions,
 	Db,
+	Document,
 	Collection as DriverCollection,
 	Filter,
 } from 'mongodb';
@@ -20,6 +21,7 @@ import type {
 import type { CursorPage, Page, PageOptions } from '../pagination/page';
 import type { SyncOptions, SyncReport } from '../sync/sync-collection';
 import type {
+	AggregateReadOptions,
 	DistinctOf,
 	Group,
 	GroupByOptions,
@@ -627,6 +629,25 @@ export interface CollectionApi<Def> {
 		K extends FieldOf<Def>,
 		const M extends Measures<Def> = Record<never, never>,
 	>(field: K, options?: GroupByOptions<Def, M>): Promise<Group<Def, K, M>[]>;
+
+	/**
+	 * A read-only aggregation: the pipeline, behind a `$match` that leaves
+	 * soft-deleted documents out (unless `withDeleted`), run in the
+	 * collection's session. `$out` and `$merge` are refused at any depth,
+	 * inside `$facet`, `$lookup` and `$unionWith` too, with a
+	 * `WriteStageError`. The result type is the generic you give; it
+	 * defaults to the collection's documents.
+	 *
+	 * ```ts
+	 * await events.aggregateRead<{ _id: Date; n: number }>([
+	 * 	{ $group: { _id: { $dateTrunc: { date: '$createdAt', unit: 'month' } }, n: { $sum: 1 } } },
+	 * ]);
+	 * ```
+	 */
+	aggregateRead<R extends Document = ReadDocumentOf<Def>>(
+		pipeline: readonly Document[],
+		options?: AggregateReadOptions,
+	): Promise<R[]>;
 
 	/**
 	 * The documents given, with their related documents under each

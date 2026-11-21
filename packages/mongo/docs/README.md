@@ -15,7 +15,7 @@ the errors, and the second example.
 | [Pagination](guide/pagination.md) | a list endpoint, by page number or by cursor |
 | [Transactions and locking](guide/transactions.md) | several writes must stand or fall together, or two writers race on one document |
 | [Change subscriptions](guide/changes.md) | something else has to hear about every change, and pick up where it left off |
-| [Aggregation](guide/aggregation.md) | distinct values, counts per group, or related documents beside the ones you read |
+| [Aggregation](guide/aggregation.md) | distinct values, counts per group, a read-only pipeline, or related documents beside the ones you read |
 | [Errors](guide/errors.md) | you are turning a failed write into an HTTP answer |
 | [Connecting](guide/connecting.md) | opening the client, health checks, shutting down, and running tests against a real MongoDB |
 | [Migrations](guide/migrations.md) | documents have to be rewritten, in order, once, and recorded |

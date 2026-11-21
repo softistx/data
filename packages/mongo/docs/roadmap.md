@@ -21,8 +21,10 @@ _Nothing queued._
 ## Not planned
 
 - **An aggregation pipeline builder** — `distinct`, `groupBy` and `populate`
-  cover what most collections need typed; anything past them is the driver's
-  own `.aggregate()`, reachable on the collection and untouched.
+  cover what most collections need typed; a pipeline that only reads is
+  `aggregateRead` (soft-delete filter kept, `$out`/`$merge` refused), and a
+  pipeline that writes is the driver's own `.aggregate()`, reachable on the
+  collection and untouched.
 - **Migration files, or a CLI** — migrations are a list in code, run from a
   script of yours: nothing reads a directory, and there is no binary to
   configure.

@@ -886,6 +886,7 @@ application never reads a numeric code:
 | `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@softistx/mongo/migrations` |
 | `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` closed every client while this `connectMongo` was still connecting. It carries no URI: a connection string holds the password |
+| `WriteStageError` | `WRITE_STAGE` | `aggregateRead` was given a `$out` or `$merge` at any depth, or a stage it cannot read (a `Map`, `toBSON`); a deliberate exception to the bare `TypeError` of a refused argument, since a pipeline can come from a request |
 | `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (`TypeError` before 0.30.0). A mistake in the code, not a race: pass the same options everywhere. It carries no URI |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` (match on that: `serverCodeName` is `undefined` on a write error, see [the errors guide](docs/guide/errors.md#what-they-carry)) — and the one answer MongoDB should never give: an `upsert` answered with no document, which says so and asks for a report |
 
@@ -1298,7 +1299,8 @@ package beside it. They are the very same classes.
 
 Three helpers for what comes up most, typed by the schema, soft-deleted
 documents left out as every read does (`withDeleted: true` to keep them).
-Anything else is `.aggregate()`, which is on the collection too.
+Any other read-only pipeline is `aggregateRead`; `.aggregate()` is the
+driver's own, on the collection too.
 
 ```ts
 await members.distinct('level');                       // ['junior', 'senior']
@@ -1322,6 +1324,19 @@ const withRelations = await members.populate(await members.findMany(), {
   come first, ties by key; `sort: 'key'` orders by key, and `limit` keeps the
   first ones. Documents without the field are one group, keyed `null`. A
   group whose field is missing everywhere sums to `0` and averages to `null`.
+- **`aggregateRead(pipeline, options?)`** runs a pipeline that only reads: a
+  `$match` on the live documents goes first (unless `withDeleted: true`),
+  `$out` and `$merge` are refused at any depth — in `$facet`, `$lookup` and
+  `$unionWith` sub-pipelines too — with a `WriteStageError`
+  (`code: 'WRITE_STAGE'`), and it runs in the collection's session. The
+  result type is the generic you give: `aggregateRead<{ _id: Date; n: number }>(…)`.
+  The guarantee is no writes and the soft-delete filter on **this collection's
+  root documents**: `$lookup` and `$unionWith` read any collection, this one
+  included, unfiltered, and there is no tenant scope, so a pipeline from a
+  client still needs your own allow-list of stages and `from`/`coll` names.
+  The refusal is a run-time check, not a type. Options are `withDeleted`,
+  `allowDiskUse`, `maxTimeMS`, `collation`, `hint` and `comment`; any other
+  is a `TypeError`.
 - **`populate`** takes documents you already have — from `findMany`,
   `paginate`, anywhere — and sends **one query per relation**, however many
   documents there are. `by` follows a field of these documents — a list
@@ -1548,7 +1563,7 @@ tenant field is a `TypeError` (under an operator the field is refused at run
 time only, not by the types), and `paginateByCursor` binds its cursors to the
 tenant. Another field name: `scopeToTenant(c, id, { field: 'orgId' })` with
 `tenantFieldOf('orgId')`; `isTenantOwned` tells whether a definition has the
-field. Not on a scope: `upsert`, `distinct`, `groupBy`, `populate` and
+field. Not on a scope: `upsert`, `distinct`, `groupBy`, `aggregateRead`, `populate` and
 page-number `paginate`; `raw` and `aggregate` are not scoped either. See
 [Tenancy](docs/guide/tenancy.md).
 
@@ -1574,7 +1589,8 @@ page-number `paginate`; `raw` and `aggregate` are not scoped either. See
 | `FilterOf`, `NewOf` | a filter and a create, with the strings the collection reads allowed in them |
 | `UpdateOptions` | what `update` and `updateMany` take after the patch: `{ audit: false }` for a silent update; `updateMany` also takes `{ withDeleted: true }` with an `$addToSet`/`$pull` patch. Not the driver's `UpdateOptions` |
 | `NewDocumentOf`, `Patch`, `ManyPatch`, `BookkeepingPatch` (the `$addToSet`/`$pull` patch `updateMany` takes with `withDeleted: true`), `ExpectedVersion`, `WritableDocumentOf`, `WritableFieldOf`, `WritablePath`, `RemovablePath`, `StampNameOf`, `VersionNameOf`, `SetByCollection`, `FixedOnUpdate` | what a write may say |
-| `DistinctOf`, `Group`, `GroupKeyOf`, `GroupByOptions`, `Measure`, `Measures`, `NumericFieldOf`, `Populated`, `Relations`, `ByRelation`, `OnRelation`, `ReferenceFieldOf`, `RelatedCollection` | what `distinct`, `groupBy` and `populate` take and give |
+| `DistinctOf`, `Group`, `GroupKeyOf`, `GroupByOptions`, `Measure`, `Measures`, `NumericFieldOf`, `Populated`, `Relations`, `ByRelation`, `OnRelation`, `ReferenceFieldOf`, `RelatedCollection`, `AggregateReadOptions` | what `distinct`, `groupBy`, `aggregateRead` and `populate` take and give |
+| `WriteStageError` | what `aggregateRead` throws for a `$out`, a `$merge` or a stage it cannot read (`code: 'WRITE_STAGE'`, `stage`, `path`) |
 | `getCollection(dbOrClient, definition, options?)` | the typed collection, driver methods included |
 | `UpsertOf`, `UpsertArgs` | what `upsert` writes, and what `beforeUpsert` is given |
 | `CollectionHooks<Def>` and its pieces | hooks around the writes |

@@ -6,9 +6,11 @@ import type {
 } from '../definition/define-collection';
 import type { StampNames } from '../definition/stamps';
 import { type SyncOptions, syncCollection } from '../sync/sync-collection';
+import { aggregateRead } from './aggregation/aggregate-read';
 import { distinct } from './aggregation/distinct';
 import { type GroupByRuntime, groupBy } from './aggregation/group-by';
 import { populate } from './aggregation/populate';
+import type { AggregateReadOptions } from './aggregation/types';
 import { gated } from './auto-sync';
 import { subscribe } from './changes/subscription';
 import type { ChangeHandler, ChangeOptions } from './changes/types';
@@ -153,6 +155,8 @@ function apiOf(ctx: CollectionContext, rebuild: Rebuild, self: Self) {
 			distinct(ctx, field, { ...opts, filter }),
 		groupBy: (field: string, opts?: GroupByRuntime) =>
 			groupBy(ctx, field, opts),
+		aggregateRead: (pipeline: readonly Fields[], opts?: AggregateReadOptions) =>
+			aggregateRead(ctx, pipeline, opts),
 		populate: (documents: readonly unknown[], relations: Fields) =>
 			populate(ctx, documents, relations),
 		onChange: (handler: ChangeHandler<never>, opts?: ChangeOptions<never>) =>

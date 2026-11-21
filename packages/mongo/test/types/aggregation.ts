@@ -148,3 +148,25 @@ export async function populations() {
 		team: { from: team, by: 'teamId' },
 	});
 }
+
+{
+	// `aggregateRead` takes the documented options and nothing the driver
+	// would turn into a stage or a session.
+	people.aggregateRead([], {
+		withDeleted: true,
+		maxTimeMS: 1,
+		hint: { _id: 1 },
+	});
+	// @ts-expect-error `out` would make the driver append a $out stage
+	people.aggregateRead([], { out: 'x' });
+	// @ts-expect-error `let` is not an option of a read
+	people.aggregateRead([], { let: {} });
+
+	async function results() {
+		const typed = await people.aggregateRead<{ _id: string; n: number }>([]);
+		assertType<Equal<typeof typed, { _id: string; n: number }[]>>(true);
+		const documents = await people.aggregateRead([]);
+		assertType<Equal<typeof documents, ReadDocumentOf<typeof members>[]>>(true);
+	}
+	void results;
+}
