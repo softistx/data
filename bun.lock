@@ -17,16 +17,16 @@
       "name": "hono-api-example",
       "version": "0.0.0",
       "dependencies": {
-        "@nxgt/openapi-hono": "^0.3.0",
         "@softistx/mongo": "workspace:^",
+        "@softistx/openapi-hono": "^0.4.1",
         "@softistx/redis": "workspace:^",
         "hono": "^4.13.8",
         "mongodb": "7.6.0",
         "zod": "4.6.7",
       },
       "devDependencies": {
-        "@nxgt/openapi-codegen": "^0.4.1",
         "@redocly/openapi-core": "^2.52.1",
+        "@softistx/openapi-codegen": "0.13.0",
         "@types/bun": "^1.4.4",
         "mongodb-memory-server-core": "11.2.0",
         "redis-memory-server": "0.17.1",
@@ -331,10 +331,6 @@
 
     "@noble/post-quantum": ["@noble/post-quantum@0.5.4", "", { "dependencies": { "@noble/curves": "~2.0.0", "@noble/hashes": "~2.0.0" } }, "sha512-leww0zzIirrvwaYMPI9fj6aRIlA/c6Y0/lifQQ1YOOyHEr0MNH3yYpjXeiVG+tWdPps4XxGclFWX2INPO3Yo5w=="],
 
-    "@nxgt/openapi-codegen": ["@nxgt/openapi-codegen@0.4.1", "", { "peerDependencies": { "@redocly/openapi-core": "^2.52.1", "typescript": "^6.0.3", "zod": "^4.5.4" }, "optionalPeers": ["@redocly/openapi-core"], "bin": { "nxgt-openapi": "dist/cli.js" } }, "sha512-GrJzkidA9ef3AjoZIOryaie/Oknwa5CDncAMEKlvz+Ize2Yh8IHdbrgvoRGkuiacsCtDbaWQmONSsGDlI44asA=="],
-
-    "@nxgt/openapi-hono": ["@nxgt/openapi-hono@0.3.0", "", { "peerDependencies": { "hono": "^4.13.4", "typescript": "^6.0.3" } }, "sha512-FMOJxP/TehtFrmOOYQjKI0+UiXuGn/GTXkhdjj5kzZVBy42fwquQbToeR4cZanfDjAH8SUgx0eQdIBxxyRaNUQ=="],
-
     "@pkgjs/parseargs": ["@pkgjs/parseargs@0.11.0", "", {}, "sha512-+1VkjdD0QBLPodGrJUeqarH8VAIvQODIbwh9XpP5Syisf7YoQgsJKPNFoqqLQlu+VQ/tVSshMR6loPMn8U+dPg=="],
 
     "@pnpm/deps.graph-sequencer": ["@pnpm/deps.graph-sequencer@1100.0.1", "", {}, "sha512-pOr5+q1fLYKwFN3LAJuGZEnfXDcQ73zqgDHMtGy+K+uIoUqyY+6MeDCWFwfu+4EFuq76I5EPFofoNAI+Bmmq4A=="],
@@ -362,6 +358,10 @@
     "@softistx/mongo-backup": ["@softistx/mongo-backup@workspace:packages/mongo-backup"],
 
     "@softistx/mongo-meilisearch": ["@softistx/mongo-meilisearch@workspace:packages/mongo-meilisearch"],
+
+    "@softistx/openapi-codegen": ["@softistx/openapi-codegen@0.13.0", "", { "peerDependencies": { "@redocly/openapi-core": "^2.52.1", "@softistx/zod": "^0.3.0", "typescript": "^6.0.3 || ^7.0.0", "zod": "^4.5.4" }, "optionalPeers": ["@redocly/openapi-core", "@softistx/zod"], "bin": { "nxgt-openapi": "dist/cli.js" } }, "sha512-QSJC1M2h3kt6LG3haTlSbpmPgh+4FISKekwDZX1s1NLQUOZac3Ih5Mm726BojWhcVwSm2cFYK1p03hKwtayl0w=="],
+
+    "@softistx/openapi-hono": ["@softistx/openapi-hono@0.4.1", "", { "peerDependencies": { "hono": "^4.13.4", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-oxa58CMG924uy0focH6p6sSS8t8E07zXFRRvi0fRCVgklP26SHhDBGAzBz49bRLrp5dLJ0Zf4t6Fc/gx2ijzQw=="],
 
     "@softistx/redis": ["@softistx/redis@workspace:packages/redis"],
 

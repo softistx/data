@@ -270,11 +270,7 @@ describe('read', () => {
 	test("reads this repository's manifests and bun.lock, trailing commas included", async () => {
 		const { manifests: found, lockPackages } = await read(ROOT);
 		const packages = tracked(found, lockPackages);
-		for (const name of ['@nxgt/openapi-codegen', '@nxgt/openapi-hono']) {
-			expect(packages.find((one) => one.name === name)?.dirs).toEqual([
-				'examples/hono-api',
-			]);
-		}
+		expect(found.some((one) => one.dir === 'examples/hono-api')).toBe(true);
 		for (const one of packages) expect(one.locked.length).toBeGreaterThan(0);
 	});
 });

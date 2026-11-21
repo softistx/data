@@ -16,9 +16,9 @@ It is laid out **by module**, not by layer: everything about users sits in
 being handed one.
 
 The OpenAPI spec is the source of the routes:
-[`@nxgt/openapi-codegen`](https://www.npmjs.com/package/@nxgt/openapi-codegen)
+[`@softistx/openapi-codegen`](https://www.npmjs.com/package/@softistx/openapi-codegen)
 generates the types and validators from `openapi/openapi.yaml`, and
-[`@nxgt/openapi-hono`](https://www.npmjs.com/package/@nxgt/openapi-hono) binds
+[`@softistx/openapi-hono`](https://www.npmjs.com/package/@softistx/openapi-hono) binds
 them to Hono, so a request the spec refuses never reaches a handler and a
 reply the spec does not declare does not compile.
 

@@ -4,7 +4,7 @@
  * `latest`.
  *
  * Here those are the example's: `examples/hono-api` builds its routes with
- * `@nxgt/openapi-codegen` and binds them with `@nxgt/openapi-hono`, both from
+ * `@softistx/openapi-codegen` and binds them with `@softistx/openapi-hono`, both from
  * nxgt-http, and its specs run only the versions `bun.lock` holds. A new
  * release upstream is therefore used by nobody here until someone bumps the
  * lock. This check is what makes that someone the `nxgt-versions` workflow,
