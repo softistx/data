@@ -1,5 +1,15 @@
 # @softistx/mongo
 
+## 0.31.0
+
+### Minor Changes
+
+- [#453](https://github.com/softistx/nxgt-data/pull/453) [`f847455`](https://github.com/softistx/nxgt-data/commit/f847455de1b0700fdf3a155a12d4e1d906484877) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add `aggregateRead(pipeline, options?)` to the collection: a read-only aggregation that puts a `$match` on the live documents first (unless `withDeleted: true`), refuses `$out` and `$merge` at any depth (top level, `$facet` branches, `$lookup` and `$unionWith` sub-pipelines) with a new `WriteStageError` (`code: 'WRITE_STAGE'`, with `stage` and `path`), runs in the collection's session and returns `R[]` for the generic `R` you give. `AggregateReadOptions` and `WriteStageError` are exported.
+  
+  Migration: an exhaustive `switch` on `DataErrorCode` must add `'WRITE_STAGE'`. Nothing else changes.
+  
+  Fixes softistx/nxgt-data#452.
+
 ## 0.30.1
 
 ### Patch Changes
