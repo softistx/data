@@ -1,7 +1,7 @@
 name: Publish
 
 # The one workflow that publishes (owner, 2026-11-19), for every package: each
-# is public on npmjs (publishConfig registry https://registry.npmjs.org, access
+# is private on npmjs (publishConfig registry https://registry.npmjs.org, access
 # public), with the org secret NPM_TOKEN, and goes nowhere else (no
 # npm.softistx.com, no GitHub Packages). release.yml only opens the Version PR.
 # Versions are made by that PR; the release owner then tags from an up-to-date
@@ -23,6 +23,10 @@ concurrency:
 
 permissions:
   contents: read
+
+# Reads @softistx from npmjs (bunfig.toml), softistx/plugins#233.
+env:
+  NPM_SOFTISTX_READ_TOKEN: ${{ secrets.NPM_TOKEN }}
 
 jobs:
   publish:
