@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/mongo-meilisearch",
-	"version": "0.6.4",
+	"version": "0.6.5",
 	"description": "Keeps Meilisearch indexes in step with MongoDB collections, one or every collection an openMongo wires: a typed transform, a full reindex, and a change stream that resumes where it stopped",
 	"license": "MIT",
 	"type": "module",
