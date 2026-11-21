@@ -404,7 +404,7 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   (the whole workspace, which the old per-PR job ran in 6½ to 9¾ minutes over
   60 runs up to 2026-09-27), and 20 for the release, whose took 3 to 7. Past it a run is
   hung, and the six-hour default holds the runner for nothing; the weekly
-  `nxgt versions` job has 5, as nxgt-janus's does. `ci.yml` has
+  `owner packages versions` job has 5, as nxgt-janus's does. `ci.yml` has
   a `concurrency` group, nxgt-janus's: a pull request's new push cancels its
   run in progress. CI runs on pull requests only (owner's rule of
   2026-11-02), so the nightly `Full` job warms the caches. The release has no cancelling group, since a publish killed half-way
@@ -886,21 +886,19 @@ the one workflow that publishes every package, to npmjs.
   `bun install --lockfile-only`, and a stale `bun.lock` in a release is a bug,
   not noise: `verify:artifacts` refuses any packed sibling range other than
   the one the spec produces, so a release cannot carry one.
-- **A new `@nxgt/*` release is found by a schedule, not by memory.** The
-  `@nxgt/*` packages from outside this repository were `examples/hono-api`'s
-  codegen and Hono binding, from nxgt-http; both are now
-  `@softistx/openapi-codegen` and `@softistx/openapi-hono` (npmjs, outside
-  the `@nxgt/` scope this check reads, so it currently finds nothing), and the
+- **A new `@softistx/*` or `@nxgt/*` release is found by a schedule, not by memory.** The
+  packages from outside this repository are `examples/hono-api`'s
+  `@softistx/openapi-codegen` and `@softistx/openapi-hono`, from nxgt-http, and the
   example's specs run only the versions `bun.lock` holds. `bun run
   nxgt:outdated` (`scripts/check-nxgt-versions.ts`, spec'd beside it) lists
-  every `@nxgt/*` devDependency of a workspace — `packages/*` and
+  every `@softistx/*` or `@nxgt/*` devDependency of a workspace — `packages/*` and
   `examples/*`, whose globs must be `<folder>/*` or it exits 2 — that is not
   a sibling and whose locked version is behind npm's `latest`; a private
   workspace's `dependencies` count as devDependencies, since nobody installs
   it. Exit 0 when all are current, 1 when something is behind, 2
   when the registry did not answer, which is never read as "current". The
-  `nxgt versions` workflow runs it every Monday and on `workflow_dispatch`;
-  something behind opens the issue *@nxgt/\* devDependencies behind npm
+  `owner packages versions` workflow runs it every Monday and on `workflow_dispatch`;
+  something behind opens the issue *@softistx/\* and @nxgt/\* devDependencies behind npm
   latest*, or updates the one open, and fails the run, and a later run with
   nothing behind closes it. The bump is a pull request like any other: the
   devDependency and `bun.lock` in one commit, and the example's `typecheck`

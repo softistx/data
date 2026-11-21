@@ -18,7 +18,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@softistx/mongo": "workspace:^",
-        "@softistx/openapi-hono": "^0.4.1",
+        "@softistx/openapi-hono": "0.4.1",
         "@softistx/redis": "workspace:^",
         "hono": "^4.13.8",
         "mongodb": "7.6.0",

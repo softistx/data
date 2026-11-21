@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Lists every `@nxgt/*` devDependency whose locked version is behind npm's
+ * Lists every `@softistx/*` or `@nxgt/*` devDependency whose locked version is behind npm's
  * `latest`.
  *
  * Here those are the example's: `examples/hono-api` builds its routes with
@@ -29,7 +29,8 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
-const SCOPE = '@nxgt/';
+/** The scopes of the owner's packages; one from outside this repository is tracked. */
+const SCOPES = ['@softistx/', '@nxgt/'];
 
 export interface Manifest {
 	/** The package's directory, from the root: `packages/mongo`. */
@@ -38,7 +39,7 @@ export interface Manifest {
 	readonly devDependencies: Readonly<Record<string, string>>;
 }
 
-/** An `@nxgt/*` package from outside this repository, as the specs run it. */
+/** A `@softistx/*` or `@nxgt/*` package from outside this repository, as the specs run it. */
 export interface Tracked {
 	readonly name: string;
 	/** The directories whose devDependencies name it. */
@@ -56,7 +57,7 @@ export interface Behind {
 }
 
 /**
- * The `@nxgt/*` devDependencies that are not a sibling of this repository,
+ * The `@softistx/*` and `@nxgt/*` devDependencies that are not a sibling of this repository,
  * with the versions `bun.lock`'s `packages` resolves them to. Pure.
  */
 export function tracked(
@@ -67,7 +68,8 @@ export function tracked(
 	const dirs = new Map<string, string[]>();
 	for (const { dir, devDependencies } of manifests) {
 		for (const [name, spec] of Object.entries(devDependencies)) {
-			if (!name.startsWith(SCOPE) || siblings.has(name)) continue;
+			if (!SCOPES.some((scope) => name.startsWith(scope)) || siblings.has(name))
+				continue;
 			// A sibling the list above does not hold is still a workspace.
 			if (spec.startsWith('workspace:')) continue;
 			dirs.set(name, [...(dirs.get(name) ?? []), dir]);
@@ -216,7 +218,9 @@ if (import.meta.main) {
 		);
 		const lines = report(behind(packages, latest));
 		if (lines.length === 0) {
-			console.log(`${packages.length} @nxgt/* devDependencies, all current`);
+			console.log(
+				`${packages.length} @softistx/* and @nxgt/* devDependencies, all current`,
+			);
 			process.exit(0);
 		}
 		for (const line of lines) console.log(`- ${line}`);
