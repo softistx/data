@@ -1,8 +1,8 @@
-name: nxgt versions
+name: owner packages versions
 
-# examples/hono-api builds its routes with @nxgt/openapi-codegen and binds
-# them with @nxgt/openapi-hono, both from nxgt-http, and its specs run only
-# the versions bun.lock holds: a new @nxgt/* release is used by nobody here
+# examples/hono-api builds its routes with @softistx/openapi-codegen and
+# binds them with @softistx/openapi-hono, both from nxgt-http, and its specs run
+# only the versions bun.lock holds: a new @softistx/* (or @nxgt/*) release is used by nobody here
 # until the lock is bumped. This asks npm every week instead of relying on
 # someone remembering. Copied from nxgt-janus.
 #
@@ -33,12 +33,12 @@ permissions:
 
 jobs:
   check:
-    name: '@nxgt/* devDependencies at npm latest'
+    name: '@softistx/* and @nxgt/* devDependencies at npm latest'
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
-      TITLE: '@nxgt/* devDependencies behind npm latest'
+      TITLE: '@softistx/* and @nxgt/* devDependencies behind npm latest'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -84,5 +84,5 @@ jobs:
         run: |
           number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title --jq "map(select(.title == env.TITLE))[0].number // empty")
           if [ -n "$number" ]; then
-            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Every @nxgt/* devDependency is at npm latest: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment "Every @softistx/* and @nxgt/* devDependency is at npm latest: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           fi

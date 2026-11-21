@@ -1,4 +1,4 @@
-import { defineConfig } from '@nxgt/openapi-codegen';
+import { defineConfig } from '@softistx/openapi-codegen';
 
 /**
  * The spec is the source: `bun run generate:api` writes `src/generated`,
