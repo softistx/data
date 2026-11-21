@@ -766,7 +766,7 @@ document is this error. `upsert` is the call built for that.
 
 **When:** `aggregateRead` was given a pipeline holding `$out` or `$merge`,
 at the top or inside a `$facet`, `$lookup` or `$unionWith` sub-pipeline
-(`path` says where, by position: `pipeline[1].$facet{0}[0]`). The same error, with `stage: '(opaque)'`, is a stage the check cannot read: a `Map`, a class instance or an object with `toBSON`.
+(`path` says where, by position: `pipeline[1].$facet{0}[0]`).
 **Why:** a `WriteStageError` (`code: 'WRITE_STAGE'`, an `instanceof
 DataError`, with `stage` and `path`), thrown before anything is sent. The
 method exists so that code can offer a pipeline without offering a write.
@@ -777,6 +777,37 @@ meant:
 await events.aggregateRead(pipeline);                  // reads only
 await events.aggregate([...pipeline, { $out: 'copy' }]).toArray(); // the driver's, unfiltered
 ```
+
+### `aggregateRead on "events" reads only plain objects and arrays along its stages: the value at pipeline[0] is a Map, a class instance or has toBSON, which the driver could write as a stage`
+
+**When:** a stage, a `$facet` body or branch, or a `$lookup` / `$unionWith`
+body or `pipeline` is a `Map`, a class instance, or an object with `toBSON`.
+**Why:** a `WriteStageError` with `stage: '(opaque)'`. The driver would
+serialize such a value as something else, so a `$out` could hide in it and
+the check cannot see it.
+**Fix:** build the stages from object literals and arrays; a value inside an
+expression (an `ObjectId`, a `Date`) is fine.
+
+```ts
+await events.aggregateRead([{ $match: { _id: new Date(0) } }]);
+```
+
+### `aggregateRead on "events": an option is not one of aggregateRead's (withDeleted, allowDiskUse, maxTimeMS, collation, hint, comment)`
+
+**When:** the options hold any other key: `out`, `let`, `explain`, `raw`,
+`session`, `bypassDocumentValidation`…
+**Why:** a bare `TypeError`. The driver would turn `out` into a `$out`
+stage and would let `session` replace the collection's own; the message
+does not repeat the key.
+**Fix:** pass the listed options only. The session is the collection's: use
+`withSession`.
+
+### `aggregateRead on "events": $changeStream at pipeline[0] never ends. Use onChange`
+
+**When:** the first stage of the pipeline (any top-level stage) is `$changeStream`.
+**Why:** a bare `TypeError`: a change stream's cursor never ends, so
+`aggregateRead`, which reads the whole result, would never return.
+**Fix:** subscribe with `onChange`.
 
 ### `getById on "notes": no document 6721… in this tenant`
 

@@ -71,7 +71,8 @@ function checked(
 			const body = stage[name];
 			if (name === '$facet') {
 				if (!plain(body) || Array.isArray(body)) return opaque(ctx, here);
-				const branches: Fields = {};
+				// No prototype: a branch named `__proto__` (from JSON.parse) stays a key.
+				const branches: Fields = Object.create(null);
 				Object.keys(body).forEach((branch, position) => {
 					branches[branch] = checked(
 						ctx,
@@ -113,7 +114,7 @@ function driverOptions(
 	for (const key of Object.keys(opts)) {
 		if (!OPTION_KEYS.has(key)) {
 			throw new TypeError(
-				`aggregateRead on "${ctx.name}": "${key}" is not an option of aggregateRead (withDeleted, allowDiskUse, maxTimeMS, collation, hint, comment)`,
+				`aggregateRead on "${ctx.name}": an option is not one of aggregateRead's (withDeleted, allowDiskUse, maxTimeMS, collation, hint, comment)`,
 			);
 		}
 	}

@@ -6,6 +6,7 @@ import {
 	expect,
 	test,
 } from 'bun:test';
+import { Binary, Decimal128, ObjectId } from 'mongodb';
 import { rejection, rejectionMessage } from '../../../test/rejection';
 import {
 	bookings,
@@ -578,5 +579,57 @@ describe('aggregateRead', () => {
 		);
 		expect(error).toBeInstanceOf(TypeError);
 		expect((error as Error).message).toContain('$changeStream');
+	});
+
+	test('a branch named __proto__ is kept, not dropped', async () => {
+		const { people } = await seed();
+		const facet = JSON.parse(
+			'{"__proto__":[{"$count":"n"}],"b":[{"$out":"x"}]}',
+		);
+		const error = await rejection(people.aggregateRead([{ $facet: facet }]));
+		expect((error as WriteStageError).path).toBe('pipeline[0].$facet{1}[0]');
+		const only = JSON.parse('{"__proto__":[{"$count":"n"}]}');
+		const rows = await people.aggregateRead<Record<string, unknown>>([
+			{ $facet: only },
+		]);
+		expect(Object.keys(rows[0] ?? {})).toEqual(['__proto__']);
+	});
+
+	test('the unknown-option message does not repeat the key', async () => {
+		const { people } = await seed();
+		const error = await rejection(
+			people.aggregateRead([], { secretKey: 1 } as never),
+		);
+		expect((error as Error).message).not.toContain('secretKey');
+	});
+
+	test('BSON values in a $match work at every level', async () => {
+		const { people } = await seed();
+		const match = {
+			$match: {
+				_id: { $ne: new ObjectId() },
+				createdAt: { $ne: new Date(0) },
+				name: { $regex: /^[A-Z]/ },
+				score: { $ne: Decimal128.fromString('1.5') },
+				tags: { $ne: new Binary(Buffer.from('x')) },
+			},
+		};
+		const count = [{ $count: 'n' }];
+		const top = await people.aggregateRead([match, ...count]);
+		expect(top).toEqual([{ n: 3 } as never]);
+		const facet = await people.aggregateRead<{ a: { n: number }[] }>([
+			{ $facet: { a: [match, ...count] } },
+		]);
+		expect(facet[0]?.a[0]?.n).toBe(3);
+		const lookup = await people.aggregateRead<{ x: unknown[] }>([
+			{ $limit: 1 },
+			{ $lookup: { from: 'members', pipeline: [match, ...count], as: 'x' } },
+		]);
+		expect(lookup[0]?.x).toEqual([{ n: 4 }]);
+		const union = await people.aggregateRead([
+			{ $unionWith: { coll: 'members', pipeline: [match, ...count] } },
+			{ $match: { n: { $exists: true } } },
+		]);
+		expect(union).toEqual([{ n: 4 } as never]);
 	});
 });
