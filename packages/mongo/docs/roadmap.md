@@ -153,5 +153,5 @@ _Nothing queued._
   so a handler no longer parses before it queries; `coerce: false` turns it
   off — 0.12.0.
 
-Everything released is in [`CHANGELOG.md`](https://github.com/softistx/nxgt-data/blob/develop/packages/mongo/CHANGELOG.md) — it is not in
+Everything released is in [`CHANGELOG.md`](https://github.com/softistx/data/blob/develop/packages/mongo/CHANGELOG.md) — it is not in
 the published package, only in the repository.

@@ -576,7 +576,7 @@ refused by the service only when a browser posts it. So `presignPost` checks
 its secret against the signature Bun itself put on a throwaway URL, and
 refuses before signing anything when they differ — measured in a process
 started with the variable set, in
-[`post-signer.spec.ts`](https://github.com/softistx/nxgt-data/blob/develop/packages/s3/src/bucket/operations/post-signer.spec.ts).
+[`post-signer.spec.ts`](https://github.com/softistx/data/blob/develop/packages/s3/src/bucket/operations/post-signer.spec.ts).
 **Fix:** pass the secret to `bindBucket` rather than changing the environment
 of a running process:
 
@@ -597,7 +597,7 @@ none. A `TypeError`, measured the same way.
 its own back. This package keeps it beside the bucket's context, never on
 it, so printing the context, the bucket or the form never shows it —
 measured with a marker secret, in
-[`post-signer.spec.ts`](https://github.com/softistx/nxgt-data/blob/develop/packages/s3/src/bucket/operations/post-signer.spec.ts). With no secret anywhere,
+[`post-signer.spec.ts`](https://github.com/softistx/data/blob/develop/packages/s3/src/bucket/operations/post-signer.spec.ts). With no secret anywhere,
 Bun's own `ERR_S3_MISSING_CREDENTIALS` comes first (next section).
 **Fix:** give `bindBucket` a `secretAccessKey`.
 
@@ -615,7 +615,7 @@ that key, and the region and access key are in `X-Amz-Credential`. A URL
 without either would post the form somewhere else, or sign it as nobody, so
 it is refused rather than guessed.
 **Fix:** use Bun 1.4.2, the version this package was measured on, and
-[open an issue](https://github.com/softistx/nxgt-data/issues) naming the Bun version that produced it.
+[open an issue](https://github.com/softistx/data/issues) naming the Bun version that produced it.
 
 ## Testing
 

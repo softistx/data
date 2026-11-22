@@ -148,7 +148,7 @@ describe('the skill and the agents', () => {
 	test('the README #traps links resolve to a Traps heading', () => {
 		const links = [
 			...read(skillPath).matchAll(
-				/\(https:\/\/github\.com\/softistx\/nxgt-data\/blob\/develop\/(packages\/[^)#]+)#traps\)/g,
+				/\(https:\/\/github\.com\/softistx\/data\/blob\/develop\/(packages\/[^)#]+)#traps\)/g,
 			),
 		];
 		expect(links.length).toBeGreaterThan(0);

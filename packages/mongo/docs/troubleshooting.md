@@ -721,7 +721,7 @@ body's field.
 The message goes on: *although MongoDB answers an upsert with the document it
 matched or inserted. Nothing was stored. This is a bug in @softistx/mongo or
 something rewriting replies between the process and the server: report it at
-https://github.com/softistx/nxgt-data/issues*
+https://github.com/softistx/data/issues*
 
 **When:** `upsert`, when the server answered an upsert with no document.
 **Why:** MongoDB does not do that — `findOneAndUpdate` with `upsert: true`
@@ -732,7 +732,7 @@ server rewriting replies. Nothing was stored. It is a `DataError` with
 `TypeError`, which is what the other refusals of the same call are and what
 this one used to be: those are a mistake in the call, and this one cannot be.
 **Fix:** there is nothing to change in the call. Report it at
-`https://github.com/softistx/nxgt-data/issues` with the collection definition,
+`https://github.com/softistx/data/issues` with the collection definition,
 the filter and the values, and the MongoDB version:
 
 ```ts

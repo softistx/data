@@ -25,4 +25,4 @@ The [README](../README.md) is the short version: install, the key file,
 one example for `run`, `restore` and `drill`, the lower level, the API, the
 errors and the traps. Repositories, keys,
 signing, rotation and the chain rules are `@softistx/backup`'s —
-[its documentation](https://github.com/softistx/nxgt-data/tree/develop/packages/backup/docs).
+[its documentation](https://github.com/softistx/data/tree/develop/packages/backup/docs).

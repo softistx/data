@@ -83,5 +83,5 @@ _Nothing queued._
   `SearchSyncError` carries the sync's name with `ID_MISMATCH`,
   `NOT_A_DOCUMENT` and `FAILED` — 0.1.0.
 
-Everything released is in [`CHANGELOG.md`](https://github.com/softistx/nxgt-data/blob/develop/packages/drizzle-meilisearch/CHANGELOG.md) — it is not in
+Everything released is in [`CHANGELOG.md`](https://github.com/softistx/data/blob/develop/packages/drizzle-meilisearch/CHANGELOG.md) — it is not in
 the published package, only in the repository.

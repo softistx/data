@@ -67,5 +67,5 @@ _Nothing queued._
   JPEG, WebP or PNG, never enlarging, with the set's limits and metadata
   stripping.
 
-Everything released is in [`CHANGELOG.md`](https://github.com/softistx/nxgt-data/blob/develop/packages/image/CHANGELOG.md) — it is not in
+Everything released is in [`CHANGELOG.md`](https://github.com/softistx/data/blob/develop/packages/image/CHANGELOG.md) — it is not in
 the published package, only in the repository.

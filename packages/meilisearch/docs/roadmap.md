@@ -104,5 +104,5 @@ _Nothing queued._
   `deleteAll`, in batches, with `wait`) and a `search` whose hits are
   documents — 0.1.0.
 
-Everything released is in [`CHANGELOG.md`](https://github.com/softistx/nxgt-data/blob/develop/packages/meilisearch/CHANGELOG.md) — it is not in
+Everything released is in [`CHANGELOG.md`](https://github.com/softistx/data/blob/develop/packages/meilisearch/CHANGELOG.md) — it is not in
 the published package, only in the repository.
