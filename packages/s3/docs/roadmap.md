@@ -112,5 +112,5 @@ _Nothing queued._
   are checked before the request goes out, and its one error is `S3Error` —
   0.1.0.
 
-Everything released is in [`CHANGELOG.md`](https://github.com/softistx/nxgt-data/blob/develop/packages/s3/CHANGELOG.md) — it is not in
+Everything released is in [`CHANGELOG.md`](https://github.com/softistx/data/blob/develop/packages/s3/CHANGELOG.md) — it is not in
 the published package, only in the repository.

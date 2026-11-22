@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for any coding agent working in `nxgt-data`.
+Instructions for any coding agent working in `data`.
 
 ## What this repository is
 
@@ -883,7 +883,7 @@ the one workflow that publishes every package, to npmjs.
 - **The release PR needs the repository's switch.** Settings → Actions →
   General → Workflow permissions: *Read and write*, plus *Allow GitHub Actions
   to create and approve pull requests*. To check it:
-  `gh api /repos/softistx/nxgt-data/actions/permissions/workflow`.
+  `gh api /repos/softistx/data/actions/permissions/workflow`.
 - **Siblings are depended on by `workspace:^`, never `workspace:*`.** What
   `workspace:^` becomes in a published manifest is read from **`bun.lock`**,
   not from the sibling's `package.json` — measured: `@softistx/mongo-meilisearch`

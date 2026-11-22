@@ -1,4 +1,4 @@
-# nxgt-data
+# data
 
 Data access for TypeScript apps: the code written around every table, once.
 

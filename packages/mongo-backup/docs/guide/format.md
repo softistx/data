@@ -22,7 +22,7 @@ await backups.restore(latest.id, directoryTarget({ path: '/srv/inspect' }), {
 
 How entries are compressed, encrypted and stored — `0.age`, the catalog,
 the manifest — is `@softistx/backup`'s
-[format](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/format.md).
+[format](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/format.md).
 What follows is what is inside each entry.
 
 ## The entries
@@ -176,4 +176,4 @@ A `documents/<collection>` file is what `mongodump` would have written as
 `<collection>.bson`. `directoryTarget` refuses an entry whose name is not a
 safe relative path, so a collection named with a `\` or a `..` segment
 needs a target of your own — `@softistx/backup`'s
-[sources and targets](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/sources-and-targets.md#writing-a-target).
+[sources and targets](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/sources-and-targets.md#writing-a-target).

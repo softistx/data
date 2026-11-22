@@ -321,7 +321,7 @@ which accepts only what Bun's shrink writes. A refusal here means the
 intermediate file was not what was expected, not that the upload was a bad
 PNG: an uploaded interlaced or palette PNG is read by Bun first and re-encoded.
 **Fix:** none on your side. Report it with the Bun version and the upload's
-format and dimensions at <https://github.com/softistx/nxgt-data/issues>.
+format and dimensions at <https://github.com/softistx/data/issues>.
 
 ### `the image is <w>x<h>, under <minSide>px on its short side`
 
@@ -542,7 +542,7 @@ await avatars.process(blob); // centred square of the short side
 **When:** never from a call that goes through `process`.
 **Why:** an internal check on the pixels that the package crops, after the crop
 has already been validated. Reaching it is a bug in this package.
-**Fix:** report it at <https://github.com/softistx/nxgt-data/issues> with the
+**Fix:** report it at <https://github.com/softistx/data/issues> with the
 image's size and format, and the crop given.
 
 ## `renderImage`
@@ -668,7 +668,7 @@ refused one), and the first error is rethrown **unchanged**, so `@softistx/s3`'s
 own handling and messages apply. A put that failed after sending (a network
 error) may still land on the server after the cleanup.
 **Fix:** for a `TIMEOUT`, raise the bucket's `timeoutMs` default. Otherwise
-read the cause in [`@softistx/s3`'s troubleshooting](https://github.com/softistx/nxgt-data/blob/develop/packages/s3/docs/troubleshooting.md)
+read the cause in [`@softistx/s3`'s troubleshooting](https://github.com/softistx/data/blob/develop/packages/s3/docs/troubleshooting.md)
 and use a fresh id per upload, so that the cleanup never deletes an image that
 is in use:
 

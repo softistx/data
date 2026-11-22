@@ -100,7 +100,7 @@ if (tsc.exitCode !== 0) {
 // no Node is installed (the oven/bun image) tsc runs on Bun's `node`, and its
 // stdout into a pipe can lose its last lines under load, which pruned
 // declarations as stale and failed a dependent package with TS7016
-// (softistx/nxgt-data#342).
+// (softistx/data#342).
 for (const line of listed.split('\n')) {
 	if (line.startsWith('TSFILE: ')) written.add(resolve(line.slice(8).trim()));
 }

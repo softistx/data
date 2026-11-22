@@ -27,7 +27,7 @@ try {
 ```
 
 The errors of `@softistx/backup` itself — keys, repositories, locks, chains —
-are on [its own troubleshooting page](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/troubleshooting.md);
+are on [its own troubleshooting page](https://github.com/softistx/data/blob/develop/packages/backup/docs/troubleshooting.md);
 the few you meet first with this package are repeated below. Their headings
 use `app` for the definition's name and `local` for the repository's.
 

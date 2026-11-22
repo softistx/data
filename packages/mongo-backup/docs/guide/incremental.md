@@ -34,7 +34,7 @@ await backups.restore(tuesday.id, mongoTarget({ db: client.db('shop-restored') }
 
 Which backup each kind builds on, the key it needs on the host that makes
 it, and how `prune` keeps a chain are `@softistx/backup`'s rules —
-[chains](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/chains.md).
+[chains](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/chains.md).
 This page is about what `mongoSource` adds to them.
 
 ## One more entry: `changes/<n>`
@@ -307,7 +307,7 @@ too, with the same code: leave the collection out with `collections`.
 Either way a restore reads the full backup's collections whole, then
 applies changes; what grows with an incremental chain is the number of
 backups that must be there, intact — `@softistx/backup`'s
-[chains](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/chains.md#a-typical-schedule).
+[chains](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/chains.md#a-typical-schedule).
 
 ## Errors
 

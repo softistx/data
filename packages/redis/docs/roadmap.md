@@ -264,5 +264,5 @@ item shipped in is the only number on this page.
   released by a compare-and-delete script, and `defineChannel` / `publish` /
   `subscribe` typed the same way; its one error is `RedisError` — 0.1.0.
 
-Everything released is in [`CHANGELOG.md`](https://github.com/softistx/nxgt-data/blob/develop/packages/redis/CHANGELOG.md) — it is not in
+Everything released is in [`CHANGELOG.md`](https://github.com/softistx/data/blob/develop/packages/redis/CHANGELOG.md) — it is not in
 the published package, only in the repository.

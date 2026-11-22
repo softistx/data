@@ -482,7 +482,7 @@ a repository passes through as it is. Every message is in
 
 ## What does not compile
 
-Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/test/types/backup.ts), which the package does not ship.
+Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com/softistx/data/blob/develop/packages/backup/test/types/backup.ts), which the package does not ship.
 
 - `defineBackup` without a name, or with a name that is not a string.
 - `bindBackup` with no repository, no recipient, or a recipient that is not

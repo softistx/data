@@ -155,7 +155,7 @@ DEFAULT_KEEP; // { last: 24, daily: 14, weekly: 8, monthly: 12 }
 `DEFAULT_KEEP` keeps a day hour by hour, two weeks day by day, two months
 week by week and a year month by month. A rotation never breaks a chain: a
 kept incremental keeps what it builds on —
-[`@softistx/backup`'s rotation](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/rotation.md).
+[`@softistx/backup`'s rotation](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/rotation.md).
 
 **`mongoBackups` checks its options at once**, and throws a bare
 `TypeError`:
@@ -489,7 +489,7 @@ await backups.restore(created.id, mongoTarget({ db: client.db('shop-restored') }
 
 `defineBackup`, `bindBackup`, the keys and the repositories are
 `@softistx/backup`'s; its
-[getting started](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/getting-started.md)
+[getting started](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/getting-started.md)
 covers them.
 
 ## `mongoSource`

@@ -4,7 +4,7 @@ This page puts `mongoBackups` on a schedule: the key file and where it
 lives, the job, how you know it works, and the `restore` call to make on
 the day you need a backup back. Each method is documented on
 [getting started](getting-started.md#what-it-returns). The repository's
-[`examples/mongo-backup-job`](https://github.com/softistx/nxgt-data/tree/develop/examples/mongo-backup-job)
+[`examples/mongo-backup-job`](https://github.com/softistx/data/tree/develop/examples/mongo-backup-job)
 is this page as code, with a spec that runs the whole cycle against a
 replica set.
 
@@ -96,7 +96,7 @@ const report = await backups.run();
   (`DEFAULT_KEEP`: a day hourly, two weeks daily, two months weekly, a year
   monthly). A kept incremental keeps the backups it builds on, so a
   rotation never breaks a chain —
-  [`@softistx/backup`'s rotation](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/rotation.md).
+  [`@softistx/backup`'s rotation](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/rotation.md).
   `keep: false` leaves the rotation to you.
 - **One writer at a time**: `create` and `prune` take the repository's
   lock, so a run that overlaps the last one fails rather than interleave.
@@ -104,7 +104,7 @@ const report = await backups.run();
   another repository took it — the `LOCKED` in that repository's outcome;
   the rotation rejects with `LOCKED`, after the backup was made and read
   back —
-  [as `@softistx/backup`'s locking shows](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/locking.md).
+  [as `@softistx/backup`'s locking shows](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/locking.md).
   Let the scheduler skip such a run, not retry it in a loop.
 - **Anything else is thrown** as it is: `UNSUPPORTED`, `CHANGING`,
   `SNAPSHOT_TOO_OLD`, a driver error. A run that fails while backing up

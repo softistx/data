@@ -103,16 +103,16 @@ Each rule is stated once, in the docs the package ships.
 Read the Traps section of every package the app uses before shipping. One
 pointer per package; the README is the only copy.
 
-- [backup](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/README.md#traps)
-- [drizzle](https://github.com/softistx/nxgt-data/blob/develop/packages/drizzle/README.md#traps)
-- [drizzle-meilisearch](https://github.com/softistx/nxgt-data/blob/develop/packages/drizzle-meilisearch/README.md#traps)
-- [image](https://github.com/softistx/nxgt-data/blob/develop/packages/image/README.md#traps)
-- [meilisearch](https://github.com/softistx/nxgt-data/blob/develop/packages/meilisearch/README.md#traps)
-- [mongo](https://github.com/softistx/nxgt-data/blob/develop/packages/mongo/README.md#traps)
-- [mongo-backup](https://github.com/softistx/nxgt-data/blob/develop/packages/mongo-backup/README.md#traps)
-- [mongo-meilisearch](https://github.com/softistx/nxgt-data/blob/develop/packages/mongo-meilisearch/README.md#traps)
-- [redis](https://github.com/softistx/nxgt-data/blob/develop/packages/redis/README.md#traps)
-- [s3](https://github.com/softistx/nxgt-data/blob/develop/packages/s3/README.md#traps)
+- [backup](https://github.com/softistx/data/blob/develop/packages/backup/README.md#traps)
+- [drizzle](https://github.com/softistx/data/blob/develop/packages/drizzle/README.md#traps)
+- [drizzle-meilisearch](https://github.com/softistx/data/blob/develop/packages/drizzle-meilisearch/README.md#traps)
+- [image](https://github.com/softistx/data/blob/develop/packages/image/README.md#traps)
+- [meilisearch](https://github.com/softistx/data/blob/develop/packages/meilisearch/README.md#traps)
+- [mongo](https://github.com/softistx/data/blob/develop/packages/mongo/README.md#traps)
+- [mongo-backup](https://github.com/softistx/data/blob/develop/packages/mongo-backup/README.md#traps)
+- [mongo-meilisearch](https://github.com/softistx/data/blob/develop/packages/mongo-meilisearch/README.md#traps)
+- [redis](https://github.com/softistx/data/blob/develop/packages/redis/README.md#traps)
+- [s3](https://github.com/softistx/data/blob/develop/packages/s3/README.md#traps)
 
 The links name the source repository (private: GitHub access needed); in the
 app, the same text is `node_modules/@softistx/<pkg>/README.md`, section Traps.
@@ -122,5 +122,5 @@ app, the same text is `node_modules/@softistx/<pkg>/README.md`, section Traps.
 The installed README and `docs/troubleshooting.md` win over this skill. Search
 `troubleshooting.md` of the package for the exact message first. A bug, a
 missing feature or a wrong doc in one of these packages is an issue on the
-`softistx/nxgt-data` repository, never a workaround built on parsing an error
+`softistx/data` repository, never a workaround built on parsing an error
 message.

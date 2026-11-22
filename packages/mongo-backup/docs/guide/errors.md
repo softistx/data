@@ -304,7 +304,7 @@ repositories, `tmpDir` — when it is called, so none of `defineBackup`'s or
   before they reach a shared log, or log `error.code` and `error.name` only.
 - **`@softistx/backup`'s** — `NOT_FOUND`, `INTEGRITY`, `DECRYPT`, `LOCKED`,
   `PARTIAL`, … — are its own `BackupError`, documented with it:
-  [errors](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/docs/guide/errors.md).
+  [errors](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/errors.md).
 
 ## A handler for a scheduled job
 

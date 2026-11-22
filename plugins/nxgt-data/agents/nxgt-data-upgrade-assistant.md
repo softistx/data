@@ -36,10 +36,10 @@ The tarball ships no `CHANGELOG.md` (its `files` hold `dist`, `docs`,
 `README.md`), so read the repository's, per package, from the first source
 that answers:
 
-1. `gh api -H 'Accept: application/vnd.github.raw' repos/softistx/nxgt-data/contents/packages/<pkg>/CHANGELOG.md`
+1. `gh api -H 'Accept: application/vnd.github.raw' repos/softistx/data/contents/packages/<pkg>/CHANGELOG.md`
    (private repository: needs GitHub access). Add `?ref=<pkg>@<version>` for
    the file at a release tag.
-2. `gh release list -R softistx/nxgt-data` and `gh release view <tag>`.
+2. `gh release list -R softistx/data` and `gh release view <tag>`.
 3. The target's `docs/upgrading.md` when it ships one, its
    `docs/troubleshooting.md` and the Traps of its README, whose "Upgrading"
    entries are the other half of the notes.

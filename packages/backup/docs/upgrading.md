@@ -2,7 +2,7 @@
 
 What to change in your code when you move `@softistx/backup` from one minor to
 the next. Each minor is a `0.x` release, so each can ask for something; the
-[changelog](https://github.com/softistx/nxgt-data/blob/develop/packages/backup/CHANGELOG.md)
+[changelog](https://github.com/softistx/data/blob/develop/packages/backup/CHANGELOG.md)
 has every change, and this page has only what you have to do.
 
 ## 0.5 → 0.6

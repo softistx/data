@@ -6,7 +6,7 @@ earlier minors of `@nxgt/redis-guard` asked for, for code still on 0.2.
 
 What to change in your code when you move `@nxgt/redis-guard` from one minor
 to the next. Each minor is a `0.x` release, so each can ask for something;
-the [changelog](https://github.com/softistx/nxgt-data/blob/develop/packages/redis-guard/CHANGELOG.md) has every change, and this page has only
+the [changelog](https://github.com/softistx/data/blob/develop/packages/redis-guard/CHANGELOG.md) has every change, and this page has only
 what you have to do.
 
 ## 0.2.0 → 0.3.0
