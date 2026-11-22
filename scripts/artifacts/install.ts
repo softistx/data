@@ -60,6 +60,16 @@ async function optionalPeersOf({
 }
 
 /**
+ * The consumer workdir sits outside the repository, so it does not see the
+ * repository's bunfig.toml. Without this file the @softistx scope is read
+ * anonymously and a private package answers 404. Bun expands the variable and
+ * omits the token when it is unset (softistx/plugins#233).
+ */
+const CONSUMER_BUNFIG = `[install.scopes]
+"@softistx" = { url = "https://registry.npmjs.org", token = "$NPM_SOFTISTX_READ_TOKEN" }
+`;
+
+/**
  * Installs the tarballs in `workdir` as a consumer would; false if the install
  * fails. `overrides` makes the packages resolve to each other's tarballs, not
  * to the registry's published versions.
@@ -82,6 +92,7 @@ export async function installAsConsumer(
 		join(workdir, 'package.json'),
 		`${JSON.stringify(probe, null, 2)}\n`,
 	);
+	await Bun.write(join(workdir, 'bunfig.toml'), CONSUMER_BUNFIG);
 
 	console.log('Installing them as a consumer would…');
 	const install = await $`bun install`.cwd(workdir).quiet().nothrow();
