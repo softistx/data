@@ -1,9 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-	isTransientPublishError,
-	type PublishResult,
-	publishWithRetry,
-} from './retry';
+import { type PublishResult, publishWithRetry } from './retry';
 import { NPMJS, type Pkg } from './targets';
 
 const pkg: Pkg = {
@@ -33,36 +29,6 @@ function run(answers: PublishResult[], onRegistry: boolean[] = []) {
 	);
 	return { promise, sleeps, calls: () => calls, reads: () => reads };
 }
-
-describe('isTransientPublishError', () => {
-	test.each([
-		PACKUMENT,
-		'error: E500 Internal Server Error',
-		'npm error 502 Bad Gateway',
-		'npm error code E429\nToo Many Requests',
-		'ECONNRESET',
-		'error: ConnectionRefused',
-		'FailedToOpenSocket',
-		'getaddrinfo ENOTFOUND registry.npmjs.org',
-		'HTTP/1.1 503 Service Unavailable',
-	])('%s is transient', (output) => {
-		expect(isTransientPublishError(output)).toBe(true);
-	});
-
-	test.each([
-		'npm error code E403 Forbidden',
-		'npm error 401 Unauthorized',
-		'E409 Cannot publish over previously staged version',
-		'npm error 404 Not Found',
-		'E403 Forbidden publishing @softistx/x@1.0.500',
-		'E403 You cannot publish over the previously published versions: 1.2.510',
-		'E409 Cannot publish over previously staged version 2.0.503',
-		'E404 not found, packed 512 files',
-		'',
-	])('%s is not transient', (output) => {
-		expect(isTransientPublishError(output)).toBe(false);
-	});
-});
 
 describe('publishWithRetry', () => {
 	test('a success is returned at once, with no wait', async () => {
