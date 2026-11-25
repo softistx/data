@@ -66,9 +66,9 @@
 		]
 	},
 	"devDependencies": {
-		"@napi-rs/canvas": "^1.1.0",
+		"@napi-rs/canvas": "^1.2.1",
 		"@softistx/s3": "workspace:^",
-		"@types/bun": "^1.4.4",
+		"@types/bun": "^1.4.5",
 		"pdfjs-dist": "^6.5.438"
 	},
 	"peerDependencies": {
