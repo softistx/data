@@ -24,15 +24,15 @@
 		"plugins:index": "bun run scripts/plugin-index.ts"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.5.9",
+		"@biomejs/biome": "^2.6.9",
 		"@changesets/changelog-github": "^1.0.1",
 		"@changesets/cli": "^3.0.1",
-		"@types/bun": "^1.4.4",
+		"@types/bun": "^1.4.5",
 		"typescript": "~6.0.3",
 		"zod": "4.6.7"
 	},
 	"overrides": {
 		"typescript": "~6.0.3"
 	},
-	"packageManager": "bun@1.4.4"
+	"packageManager": "bun@1.4.5"
 }

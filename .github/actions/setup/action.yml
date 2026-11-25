@@ -20,7 +20,7 @@ runs:
     - name: Setup Bun
       uses: oven-sh/setup-bun@v2
       with:
-        bun-version: 1.4.4
+        bun-version: 1.4.5
     # Keyed on bun.lock. A pull request reads the cache the nightly `Full` job
     # saved on develop (nightly.yml), and writes its own only when the lock
     # moved.
