@@ -48,7 +48,7 @@
 	},
 	"publishConfig": {
 		"registry": "https://registry.npmjs.org",
-		"access": "restricted"
+		"access": "public"
 	},
 	"engines": {
 		"bun": ">=1.4.1"

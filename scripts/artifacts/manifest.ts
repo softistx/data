@@ -38,9 +38,9 @@ import { type Tarball, tarballProblems } from './tarball';
  *     publish without a word.
  *   - **test code**: a `*.spec.*`, a `*.test.*`, a snapshot, or a
  *     `<subject>.fixtures.*` file.
- *   - a **package that is not public on npmjs** (owner, 2026-11-19): its
+ *   - a **package that is not public on npmjs** (owner, 2026-12-01): its
  *     `publishConfig` must be `{ registry: "https://registry.npmjs.org",
- *     access: "restricted" }`, and it must not be `private: true`. `bun publish`
+ *     access: "public" }`, and it must not be `private: true`. `bun publish`
  *     reads the manifest, not the changeset config's `access`, and a package
  *     left on npmjs's defaults would be published restricted.
  */
@@ -89,11 +89,11 @@ export function accessProblems(manifest: Record<string, unknown>): string[] {
 	const problems: string[] = [];
 	if (
 		config?.registry !== 'https://registry.npmjs.org' ||
-		config.access !== 'restricted'
+		config.access !== 'public'
 	) {
 		problems.push(
-			`${name}: publishConfig must be { registry: "https://registry.npmjs.org", access: "restricted" }; ` +
-				'every package is private on npmjs',
+			`${name}: publishConfig must be { registry: "https://registry.npmjs.org", access: "public" }; ` +
+				'every package is public on npmjs',
 		);
 	}
 	if (manifest.private === true) {

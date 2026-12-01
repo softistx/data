@@ -178,10 +178,10 @@ describe('publish', () => {
 
 describe('publishFlags', () => {
 	test('every package publishes public', () => {
-		expect(publishFlags(false)).toEqual(['--access', 'restricted']);
+		expect(publishFlags(false)).toEqual(['--access', 'public']);
 	});
 
 	test('a dry run adds --dry-run', () => {
-		expect(publishFlags(true)).toEqual(['--dry-run', '--access', 'restricted']);
+		expect(publishFlags(true)).toEqual(['--dry-run', '--access', 'public']);
 	});
 });

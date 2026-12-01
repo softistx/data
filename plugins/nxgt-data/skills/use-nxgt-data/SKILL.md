@@ -114,7 +114,7 @@ pointer per package; the README is the only copy.
 - [redis](https://github.com/softistx/data/blob/develop/packages/redis/README.md#traps)
 - [s3](https://github.com/softistx/data/blob/develop/packages/s3/README.md#traps)
 
-The links name the source repository (private: GitHub access needed); in the
+The links name the source repository (public); in the
 app, the same text is `node_modules/@softistx/<pkg>/README.md`, section Traps.
 
 ## 5. When the docs and the code disagree

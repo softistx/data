@@ -43,7 +43,7 @@ export function publishBunfig(registry: Registry): string {
 
 /** The flags of one `bun publish`: every package is public. */
 export function publishFlags(dryRun: boolean): string[] {
-	return [...(dryRun ? ['--dry-run'] : []), '--access', 'restricted'];
+	return [...(dryRun ? ['--dry-run'] : []), '--access', 'public'];
 }
 
 /**

@@ -20,7 +20,7 @@
  * kept for a manual run, where `$CHANGESETS_OUTPUT` still receives one NDJSON
  * `git-tag` event per package.
  *
- * Every package is private on npmjs (owner, 2026-11-19) and goes to npmjs only,
+ * Every package is public on npmjs (owner, 2026-12-01) and goes to npmjs only,
  * from `publish.yml` with the token `$NPM_TOKEN`. A version already on npmjs is
  * skipped, so a re-run after a half-done publish completes the missing
  * packages.

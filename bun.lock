@@ -116,7 +116,7 @@
         "pdfjs-dist": "^6.5.438",
       },
       "peerDependencies": {
-        "@napi-rs/canvas": "^1.2.1",
+        "@napi-rs/canvas": "^1.1.0",
         "@softistx/s3": "workspace:^",
         "pdfjs-dist": "^6.5.0",
         "typescript": "^6.0.3 || ^7.0.0",
