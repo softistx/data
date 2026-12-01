@@ -62,7 +62,7 @@
     },
     "packages/backup": {
       "name": "@softistx/backup",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "dependencies": {
         "age-encryption": "~0.3.1",
       },
@@ -76,7 +76,7 @@
     },
     "packages/drizzle": {
       "name": "@softistx/drizzle",
-      "version": "0.8.1",
+      "version": "0.8.2",
       "devDependencies": {
         "@electric-sql/pglite": "0.6.0",
         "@types/bun": "^1.4.5",
@@ -89,7 +89,7 @@
     },
     "packages/drizzle-meilisearch": {
       "name": "@softistx/drizzle-meilisearch",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "devDependencies": {
         "@electric-sql/pglite": "0.6.0",
         "@softistx/drizzle": "workspace:^",
@@ -108,7 +108,7 @@
     },
     "packages/image": {
       "name": "@softistx/image",
-      "version": "0.6.1",
+      "version": "0.6.2",
       "devDependencies": {
         "@napi-rs/canvas": "^1.2.1",
         "@softistx/s3": "workspace:^",
@@ -129,7 +129,7 @@
     },
     "packages/meilisearch": {
       "name": "@softistx/meilisearch",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "devDependencies": {
         "@types/bun": "^1.4.5",
         "meilisearch": "0.63.0",
@@ -141,7 +141,7 @@
     },
     "packages/mongo": {
       "name": "@softistx/mongo",
-      "version": "0.31.0",
+      "version": "0.31.1",
       "devDependencies": {
         "@types/bun": "^1.4.5",
         "mongodb": "7.9.1",
@@ -156,7 +156,7 @@
     },
     "packages/mongo-backup": {
       "name": "@softistx/mongo-backup",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "bin": {
         "nxgt-mongo-backup": "./dist/cli.js",
       },
@@ -177,7 +177,7 @@
     },
     "packages/mongo-meilisearch": {
       "name": "@softistx/mongo-meilisearch",
-      "version": "0.6.5",
+      "version": "0.6.6",
       "devDependencies": {
         "@softistx/meilisearch": "workspace:^",
         "@softistx/mongo": "workspace:^",
@@ -197,7 +197,7 @@
     },
     "packages/redis": {
       "name": "@softistx/redis",
-      "version": "0.24.1",
+      "version": "0.24.2",
       "devDependencies": {
         "@types/bun": "^1.4.5",
         "redis-memory-server": "0.17.2",
@@ -214,7 +214,7 @@
     },
     "packages/s3": {
       "name": "@softistx/s3",
-      "version": "0.13.1",
+      "version": "0.13.2",
       "devDependencies": {
         "@types/bun": "^1.4.5",
       },

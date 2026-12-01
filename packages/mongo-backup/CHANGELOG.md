@@ -1,5 +1,13 @@
 # @softistx/mongo-backup
 
+## 0.4.2
+
+### Patch Changes
+
+- [#470](https://github.com/softistx/data/pull/470) [`fdf5df6`](https://github.com/softistx/data/commit/fdf5df6ef4c780aad92036f54b05f2fc03e51528) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Publish on npmjs with public access: no token or scope mapping is needed to install.
+- Updated dependencies [[`fdf5df6`](https://github.com/softistx/data/commit/fdf5df6ef4c780aad92036f54b05f2fc03e51528)]:
+  - @softistx/backup@0.7.2
+
 ## 0.4.1
 
 ### Patch Changes
