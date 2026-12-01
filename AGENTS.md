@@ -400,7 +400,7 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
 - **Every job has a `timeout-minutes`**, sized at two to three times the
   slowest run measured: 25 for CI (the worst case, every member with cold
   caches, measured at 7½ minutes on the laptop and put at 2.5 times that on the
-  CPU-capped vps runner), 30 for the nightly jobs
+  CPU-capped self-hosted runner), 30 for the nightly jobs
   (the whole workspace, which the old per-PR job ran in 6½ to 9¾ minutes over
   60 runs up to 2026-09-27), and 20 for the release, whose took 3 to 7. Past it a run is
   hung, and the six-hour default holds the runner for nothing; the weekly
