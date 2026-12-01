@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/drizzle",
-	"version": "0.8.1",
+	"version": "0.8.2",
 	"description": "Typed repositories, pagination, transactions, database errors and common columns for Drizzle ORM",
 	"license": "MIT",
 	"type": "module",

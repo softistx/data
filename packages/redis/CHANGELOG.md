@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.24.2
+
+### Patch Changes
+
+- [#470](https://github.com/softistx/data/pull/470) [`fdf5df6`](https://github.com/softistx/data/commit/fdf5df6ef4c780aad92036f54b05f2fc03e51528) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Publish on npmjs with public access: no token or scope mapping is needed to install.
+
 ## 0.24.1
 
 ### Patch Changes
