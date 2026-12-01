@@ -5,6 +5,6 @@
 # var NPM_SOFTISTX_READ_TOKEN: the org secret NPM_TOKEN in CI, the file
 # ~/.config/secrets/npm-sofistx-read-token locally). Bun omits the credential
 # when the variable is unset, so an install without it still works while the
-# packages are public (softistx/plugins#233).
+# packages are public (owner, 2026-12-01).
 [install.scopes]
 "@softistx" = { url = "https://registry.npmjs.org", token = "$NPM_SOFTISTX_READ_TOKEN" }

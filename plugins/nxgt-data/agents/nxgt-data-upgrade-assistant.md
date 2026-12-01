@@ -37,7 +37,7 @@ The tarball ships no `CHANGELOG.md` (its `files` hold `dist`, `docs`,
 that answers:
 
 1. `gh api -H 'Accept: application/vnd.github.raw' repos/softistx/data/contents/packages/<pkg>/CHANGELOG.md`
-   (private repository: needs GitHub access). Add `?ref=<pkg>@<version>` for
+   (public repository). Add `?ref=<pkg>@<version>` for
    the file at a release tag.
 2. `gh release list -R softistx/data` and `gh release view <tag>`.
 3. The target's `docs/upgrading.md` when it ships one, its

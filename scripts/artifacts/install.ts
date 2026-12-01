@@ -61,9 +61,8 @@ async function optionalPeersOf({
 
 /**
  * The consumer workdir sits outside the repository, so it does not see the
- * repository's bunfig.toml. Without this file the @softistx scope is read
- * anonymously and a private package answers 404. Bun expands the variable and
- * omits the token when it is unset (softistx/plugins#233).
+ * repository's bunfig.toml. The packages are public, so the token is
+ * optional: Bun expands the variable and omits the token when it is unset.
  */
 const CONSUMER_BUNFIG = `[install.scopes]
 "@softistx" = { url = "https://registry.npmjs.org", token = "$NPM_SOFTISTX_READ_TOKEN" }
