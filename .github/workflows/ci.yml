@@ -39,7 +39,7 @@ jobs:
     # change to scripts/ or a root file selects every member): build 2 s,
     # type checking 6 s, every member's tests 359 s (Redis compiled and the
     # four servers downloaded), verify:artifacts 67 s, about 7½ minutes. The
-    # CPU-capped vps runner can take 2.5 times that, plus the install: 20 to 22
+    # CPU-capped self-hosted runner can take 2.5 times that, plus the install: 20 to 22
     # minutes. A change to one package with its dependents is far shorter.
     # Past 25, it is hung, and the six-hour default would hold the runner for
     # nothing.
