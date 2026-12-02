@@ -11,7 +11,7 @@ import type { AppMongo } from '../src/db';
  * to the copies under `packages`, in each test server: CI caches the binary
  * on the hash of them all.
  */
-export const MONGOD_VERSION = '8.2.6';
+export const MONGOD_VERSION = '9.0.8';
 
 /** Where the binary is cached: the repository's git-ignored `.cache`. */
 const MONGOD_CACHE = join(

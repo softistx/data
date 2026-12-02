@@ -648,8 +648,9 @@ mongoSource({ db, collections: (name) => ['orders', 'customers'].includes(name) 
 **Code:** `UNSUPPORTED`.
 **When:** a full `create` on a database holding a time-series collection
 that `collections` takes — every one, by default. Or an incremental or
-differential `create` whose change stream holds the creation of a
-time-series collection since the backup it builds on.
+differential `create` on a database that now holds a time-series
+collection that `collections` takes (MongoDB 9.0 streams no event for its
+creation, so the collections are listed up front).
 **Why:** this version backs up collections and views; it neither reads nor
 restores a time-series collection, and refuses rather than leave it out
 without saying so.

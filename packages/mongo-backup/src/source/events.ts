@@ -54,13 +54,20 @@ function ddlOf(event: Event, coll: string, db: string): Change | undefined {
 	const described = event.operationDescription ?? {};
 	switch (event.operationType) {
 		case 'create': {
-			if (event.nsType === 'timeseries') {
+			// MongoDB 9.0 may report a time-series create as a plain collection
+			// whose options carry `timeseries`: either way it is one.
+			if (
+				event.nsType === 'timeseries' ||
+				described['timeseries'] !== undefined
+			) {
 				throw unsupported(
 					'a collection is of a type this version does not back up ' +
 						'(a time-series one); leave it out with collections',
 				);
 			}
-			const { idIndex: _idIndex, ...options } = described;
+			// `temp` is how a rename-over stages its target; MongoDB 9.0 refuses it
+			// in `create`, and the rename that follows is replayed anyway.
+			const { idIndex: _idIndex, temp: _temp, ...options } = described;
 			return { op: 'create', coll, options };
 		}
 		case 'createIndexes':

@@ -12,7 +12,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server-core';
  * build, which links OpenSSL 3, the one a current distribution ships. Older
  * ones want `libcrypto.so.1.1` and do not start.
  */
-export const MONGOD_VERSION = '8.2.6';
+export const MONGOD_VERSION = '9.0.8';
 
 /**
  * Where the binary is cached: the repository's git-ignored `.cache`, next to

@@ -61,7 +61,7 @@
 		"@softistx/meilisearch": "workspace:^",
 		"@softistx/mongo": "workspace:^",
 		"meilisearch": ">=0.62.0 <1",
-		"mongodb": ">=7.0.0 <8",
+		"mongodb": ">=7.6.0 <8",
 		"typescript": "^6.0.3 || ^7.0.0"
 	}
 }

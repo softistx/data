@@ -4,6 +4,9 @@
 `ping` that never throws, and a close that waits for the last holder. A
 client you open yourself works everywhere too.
 
+Supported servers are MongoDB 8.0, 8.3 and 9.0; the `mongodb` driver peer is
+`>=7.6.0 <8`, the first release that fully supports 9.0.
+
 ```ts
 import { closeMongo, connectMongo, getCollection } from '@softistx/mongo';
 import { users } from './collections';

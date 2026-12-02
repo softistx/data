@@ -186,6 +186,21 @@ describe('when the stream fails', () => {
 		expect(heard).toEqual(['a', 'b', 'c']);
 	});
 
+	test('it resumes after an election (11602 InterruptedDueToReplStateChange)', async () => {
+		const collection = getCollection(t.db, posts);
+		const heard: string[] = [];
+		const subscription = track(
+			collection.onChange((c) => void heard.push(c.document?.title ?? '')),
+		);
+		await subscription.ready;
+		await t.failNext(['getMore', 'aggregate'], { errorCode: 11602 }, 4);
+		await collection.create({ title: 'a', rank: 1 });
+		await until(() => heard.includes('a'), 'a');
+		await collection.create({ title: 'b', rank: 2 });
+		await until(() => heard.length === 2, 'both');
+		expect(heard).toEqual(['a', 'b']);
+	});
+
 	test('it gives up after its retries, with a DataError', async () => {
 		const collection = getCollection(t.db, posts);
 		await t.failNext(['getMore', 'aggregate'], TRANSIENT, 10);
