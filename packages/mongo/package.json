@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/mongo",
-	"version": "0.31.1",
+	"version": "0.32.0",
 	"description": "A typed MongoDB collection from a Zod schema: its indexes and $jsonSchema validator synced idempotently, a typed repository with pagination, transactions, optimistic locking, soft delete and its own errors",
 	"license": "MIT",
 	"type": "module",
