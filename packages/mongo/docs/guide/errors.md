@@ -37,6 +37,7 @@ A driver error that is none of them reaches you untouched.
 | `ConnectionError` | `CONNECTION` | `closeMongo()` ran while this [`connectMongo`](connecting.md#a-connect-that-closemongo-interrupts) was still connecting |
 | `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (a `TypeError` before 0.30.0); no URI in the message |
 | `WriteStageError` | `WRITE_STAGE` | `aggregateRead` was given a pipeline with a `$out` or `$merge` [at any depth](aggregation.md#aggregateread), or a stage it cannot read; it carries the `stage` and the `path` (a position). A deliberate exception to the bare `TypeError` of a refused argument: a pipeline can come from a request, so a handler answers 400 by code |
+| `SearchUnavailableError` | `SEARCH_UNAVAILABLE` | a `$search` / `$vectorSearch` stage or a search-index command reached a server with no [mongot](search.md#a-server-without-mongot) (`serverCode` 31082); `sync` throws it only with `requireSearch: true` |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` — and the one answer MongoDB should never give, an [`upsert` answered with no document](upsert.md#what-it-throws) |
 
 `ConnectionError` and `UriConflictError` are the two that are not a server answer: MongoDB's own
@@ -159,6 +160,7 @@ const status: Partial<Record<DataErrorCode, number>> = {
 	INVALID_CURSOR: 400,
 	WRITE_STAGE: 400, // a pipeline a client sent holds $out or $merge
 	CONNECTION: 503,
+	SEARCH_UNAVAILABLE: 503, // the server has no search process (mongot)
 	// URI_CONFLICT is a code mistake: it falls through to 500.
 };
 

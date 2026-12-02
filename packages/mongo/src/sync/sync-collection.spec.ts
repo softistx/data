@@ -77,6 +77,14 @@ describe('syncCollection', () => {
 				dropped: [],
 				unchanged: ['users_email_unique', 'users_createdAt'],
 			},
+			searchIndexes: {
+				created: [],
+				updated: [],
+				recreated: [],
+				dropped: [],
+				unchanged: [],
+				unavailable: false,
+			},
 			dryRun: false,
 		});
 	});

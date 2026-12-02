@@ -48,6 +48,7 @@ One collection at a time is `syncCollection(db, definition)`, or
 | `dryRun` | `boolean` | `false` | compare and report, send nothing — and list every immutable difference instead of throwing on the first |
 | `dropUnknownIndexes` | `boolean` | `false` | drop the indexes the server has and no definition names. `_id_` is never dropped |
 | `session` | `ClientSession` | — | a session for the reads. Not one in a transaction: MongoDB refuses `collMod` and index builds there |
+| `requireSearch` | `boolean` | `false` | throw a `SearchUnavailableError` when a definition declares [search indexes](search.md) and the server has no mongot, instead of reporting `searchIndexes.unavailable` |
 
 ```ts
 // What a deploy would do, without doing it:
@@ -78,9 +79,27 @@ interface SyncReport {
 		dropped: string[];
 		unchanged: string[];
 	};
+	/** Search and vector-search indexes: see [Search](search.md). All empty, `unavailable: false`, when the definition has none. */
+	searchIndexes: {
+		created: string[];
+		/** Changed in place with `updateSearchIndex`. */
+		updated: string[];
+		/** There with another type: dropped and built again. */
+		recreated: string[];
+		dropped: string[];
+		unchanged: string[];
+		/** The definition declares some and the server has no mongot: none was compared or sent. */
+		unavailable: boolean;
+	};
 	dryRun: boolean;
 }
 ```
+
+## Search indexes
+
+A definition's `searchIndexes` are created, updated in place and reported
+with the other indexes; a server without mongot is reported, never a crash.
+See [Search and vector search](search.md).
 
 ## The validator
 
@@ -183,7 +202,7 @@ function registeredCollections(): AnyCollectionDefinition[];
 function clearCollectionRegistry(): void;
 ```
 
-`diffIndexes`, `normalizeIndex`, `indexMatches`, `validationMatches`,
+`diffIndexes`, `diffSearchIndexes`, `definitionCovers`, `normalizeIndex`, `indexMatches`, `validationMatches`,
 `hasValidator`, `diffCollectionOptions` and `collModForOptions` are the
 pieces `sync` compares with, exported for a tool of your own.
 

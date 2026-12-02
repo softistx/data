@@ -13,6 +13,19 @@ const OPTION_KEYS = new Set([
 	'hint',
 	'comment',
 ]);
+/**
+ * The stages that must open a pipeline: mongot answers them, and a `$match`
+ * in front of one is refused by the server. The soft-delete filter goes right
+ * after them instead.
+ */
+const SEARCH_FIRST = new Set([
+	'$search',
+	'$vectorSearch',
+	'$scoreFusion',
+	'$rankFusion',
+]);
+/** The stages that hold named sub-pipelines, as `$facet` does. */
+const FUSION_STAGES = new Set(['$scoreFusion', '$rankFusion']);
 const OPAQUE = '(opaque)';
 
 /**
@@ -82,6 +95,8 @@ function checked(
 					);
 				});
 				stage[name] = branches;
+			} else if (FUSION_STAGES.has(name)) {
+				stage[name] = checkedFusion(ctx, body, here, name);
 			} else if (name === '$lookup' || name === '$unionWith') {
 				if (typeof body === 'string' && name === '$unionWith') continue;
 				if (!plain(body) || Array.isArray(body)) return opaque(ctx, here);
@@ -99,6 +114,37 @@ function checked(
 		}
 		return stage;
 	});
+}
+
+/**
+ * `$scoreFusion` and `$rankFusion` run named sub-pipelines under
+ * `input.pipelines`: each is walked like a `$facet` branch, so a write stage
+ * cannot hide in one. The rest of the stage is an expression and is passed as
+ * it is.
+ */
+function checkedFusion(
+	ctx: CollectionContext,
+	body: unknown,
+	here: string,
+	name: string,
+): unknown {
+	if (!plain(body) || Array.isArray(body)) return opaque(ctx, here);
+	const input = body['input'];
+	if (input === undefined) return body;
+	if (!plain(input) || Array.isArray(input)) return opaque(ctx, here);
+	const pipelines = input['pipelines'];
+	if (pipelines === undefined) return body;
+	if (!plain(pipelines) || Array.isArray(pipelines)) return opaque(ctx, here);
+	const branches: Fields = Object.create(null);
+	Object.keys(pipelines).forEach((branch, position) => {
+		branches[branch] = checked(
+			ctx,
+			pipelines[branch],
+			`${here}.${name}{${position}}`,
+			false,
+		);
+	});
+	return { ...body, input: { ...input, pipelines: branches } };
 }
 
 /** The driver's options from the documented keys alone, each only if given. */
@@ -129,7 +175,9 @@ function driverOptions(
 
 /**
  * A read-only pipeline: soft-deleted documents of this collection left out
- * by a `$match` put first (unless `withDeleted`), `$out` and `$merge`
+ * by a `$match` put first (unless `withDeleted`) — right after a leading
+ * `$search`, `$vectorSearch`, `$scoreFusion` or `$rankFusion`, which must open
+ * the pipeline — `$out` and `$merge`
  * refused anywhere in it, run in the collection's session.
  */
 export async function aggregateRead(
@@ -145,6 +193,12 @@ export async function aggregateRead(
 	const driver = driverOptions(ctx, opts);
 	const stages = checked(ctx, pipeline, 'pipeline', true);
 	const filter = live(ctx, opts.withDeleted);
-	if (filter) stages.unshift({ $match: filter });
+	if (filter) {
+		// A search stage has to come first, so the filter follows it: the
+		// documents it returns are filtered, never the ones it searches.
+		const first = Object.keys(stages[0] ?? {});
+		const at = first.length === 1 && SEARCH_FIRST.has(first[0] as string);
+		stages.splice(at ? 1 : 0, 0, { $match: filter });
+	}
 	return run(ctx, () => ctx.collection.aggregate(stages, driver).toArray());
 }

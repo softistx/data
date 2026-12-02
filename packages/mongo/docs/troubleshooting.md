@@ -778,6 +778,23 @@ await events.aggregateRead(pipeline);                  // reads only
 await events.aggregate([...pipeline, { $out: 'copy' }]).toArray(); // the driver's, unfiltered
 ```
 
+### `The server of "articles" has no search process (mongot): …` / `sync: "articles" declares search indexes and the server has no search process (mongot).`
+
+**When:** `aggregateRead` ran a `$search` or `$vectorSearch` stage, or `sync`
+ran with `requireSearch: true` on a collection that declares `searchIndexes`.
+**Why:** a `SearchUnavailableError` (`code: 'SEARCH_UNAVAILABLE'`, `serverCode`
+31082, an `instanceof DataError`). The server has no mongot: the in-memory test
+server, a self-managed server started without it, or one too old to know the
+stage. Without `requireSearch`, `sync` does not throw: it reports
+`searchIndexes.unavailable: true` and skips the search indexes.
+**Fix:** run mongot beside the server (see [the versions](guide/search.md#versions)),
+or keep the search call out of the code paths that run without it:
+
+```ts
+const [report] = await syncCollections(db, [articles]);
+if (report?.searchIndexes.unavailable) console.warn('search indexes skipped: no mongot');
+```
+
 ### `aggregateRead on "events" reads only plain objects and arrays along its stages: the value at pipeline[0] is a Map, a class instance or has toBSON, which the driver could write as a stage`
 
 **When:** a stage, a `$facet` body or branch, or a `$lookup` / `$unionWith`

@@ -5,6 +5,10 @@ import {
 	ValidationError,
 	type ValidationIssue,
 } from './data-error';
+import {
+	isSearchUnavailable,
+	SearchUnavailableError,
+} from './search-unavailable-error';
 
 type Record_ = Record<string, unknown>;
 
@@ -160,6 +164,15 @@ export function toDataError(
 		serverCodeName: text(error['codeName']) ?? text(source['codeName']),
 		cause: error,
 	};
+
+	if (isSearchUnavailable(error) || isSearchUnavailable(source)) {
+		return new SearchUnavailableError(
+			`The server${
+				context.collection ? ` of "${context.collection}"` : ''
+			} has no search process (mongot): ${message}`,
+			common,
+		);
+	}
 
 	if (code === 11000) {
 		const { keys, values } = keysOfDuplicate(source);

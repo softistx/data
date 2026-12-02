@@ -114,6 +114,7 @@ A typed MongoDB collection from a Zod schema: its indexes and $jsonSchema valida
   - `node_modules/@softistx/mongo/docs/guide/hooks.md`: Hooks
   - `node_modules/@softistx/mongo/docs/guide/migrations.md`: Migrations
   - `node_modules/@softistx/mongo/docs/guide/pagination.md`: Pagination
+  - `node_modules/@softistx/mongo/docs/guide/search.md`: Search and vector search
   - `node_modules/@softistx/mongo/docs/guide/sync.md`: Sync
   - `node_modules/@softistx/mongo/docs/guide/tenancy.md`: Tenancy
   - `node_modules/@softistx/mongo/docs/guide/transactions.md`: Transactions and locking

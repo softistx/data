@@ -94,6 +94,12 @@ Each rule is stated once, in the docs the package ships.
   tenant scope. A pipeline exposed to clients still needs the app's own
   allow-list of stages and `from` / `coll` names: `docs/guide/aggregation.md`,
   "aggregateRead".
+- **Search needs mongot, and sync skips it without one.** `@softistx/mongo`'s
+  `searchIndexes` (`search`, `vectorSearch`, `autoEmbed`) are synced in place,
+  and `$search` / `$vectorSearch` / `$scoreFusion` run through `aggregateRead`
+  with the soft-delete `$match` right after the stage. A server without mongot
+  is `searchIndexes.unavailable` in the report (`requireSearch: true` throws a
+  `SearchUnavailableError`): `docs/guide/search.md`.
 - **Time is explicit.** Deadlines, TTLs and timeouts have units that differ by
   package (`redis` cache seconds, lock milliseconds; `s3` `timeoutMs`): read
   Traps before setting one.
