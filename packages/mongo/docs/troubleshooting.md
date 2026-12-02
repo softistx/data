@@ -778,7 +778,7 @@ await events.aggregateRead(pipeline);                  // reads only
 await events.aggregate([...pipeline, { $out: 'copy' }]).toArray(); // the driver's, unfiltered
 ```
 
-### `The server of "articles" has no search process (mongot): …`
+### `The server of "articles" has no search process (mongot): …` / `sync: "articles" declares search indexes and the server has no search process (mongot).`
 
 **When:** `aggregateRead` ran a `$search` or `$vectorSearch` stage, or `sync`
 ran with `requireSearch: true` on a collection that declares `searchIndexes`.

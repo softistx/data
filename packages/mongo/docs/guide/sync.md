@@ -79,7 +79,7 @@ interface SyncReport {
 		dropped: string[];
 		unchanged: string[];
 	};
-	/** Search and vector-search indexes: see [Search](search.md). Empty when the definition has none. */
+	/** Search and vector-search indexes: see [Search](search.md). All empty, `unavailable: false`, when the definition has none. */
 	searchIndexes: {
 		created: string[];
 		/** Changed in place with `updateSearchIndex`. */

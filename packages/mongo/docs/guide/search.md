@@ -81,7 +81,7 @@ report.searchIndexes;
 - **Building is asynchronous.** `sync` reports that an index was created or
   updated; mongot builds it in the background, and it is queryable a little
   later. `$search` on an index still building answers fewer results, or none.
-- **`dryRun: true`** lists what would be created, updated, recreated or dropped.
+- **`dryRun: true`** lists what would be created, updated, recreated or dropped. On a server without mongot it reports `unavailable` too, and `requireSearch` throws there as well.
 - Updating in place needs the index to exist already; recreating drops the
   index first, so its queries fail until the new one is built.
 
@@ -100,7 +100,7 @@ const hits = await articlesIn.aggregateRead<Hit>([
 ]);
 hits[0]?.score;                                // number
 
-const similar = await articlesIn.aggregateRead<Hit>([
+const similar = await articlesIn.aggregateRead<Scored<ReadDocumentOf<typeof articles>, 'similarity'>>([
 	{
 		$vectorSearch: {
 			index: 'articles_vec',
@@ -167,7 +167,7 @@ after the stage, as above.
   must not ship without search: it throws a `SearchUnavailableError`.
 - **`aggregateRead`** with a search stage on such a server rejects with a
   `SearchUnavailableError` (`code: 'SEARCH_UNAVAILABLE'`, `serverCode: 31082`),
-  which a handler can answer 503 by code.
+  which a handler can answer 503 by code. `isSearchUnavailable(error)` tests a raw driver error for the same condition.
 
 ## Versions
 

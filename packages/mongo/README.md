@@ -1606,6 +1606,7 @@ page-number `paginate`; `raw` and `aggregate` are not scoped either. See
 | `NewDocumentOf`, `Patch`, `ManyPatch`, `BookkeepingPatch` (the `$addToSet`/`$pull` patch `updateMany` takes with `withDeleted: true`), `ExpectedVersion`, `WritableDocumentOf`, `WritableFieldOf`, `WritablePath`, `RemovablePath`, `StampNameOf`, `VersionNameOf`, `SetByCollection`, `FixedOnUpdate` | what a write may say |
 | `DistinctOf`, `Group`, `GroupKeyOf`, `GroupByOptions`, `Measure`, `Measures`, `NumericFieldOf`, `Populated`, `Relations`, `ByRelation`, `OnRelation`, `ReferenceFieldOf`, `RelatedCollection`, `AggregateReadOptions` | what `distinct`, `groupBy`, `aggregateRead` and `populate` take and give |
 | `SearchIndex`, `VectorField`, `AutoEmbedField`, `VectorFilterField`, `VectorSearchDefinition`, `FullTextDefinition`, `ResolvedSearchIndex`, `SearchPath`, `Scored`, `ScoreMeta`, `ScoreStage`, `LiveSearchIndex`, `SearchIndexDiff` | what `searchIndexes`, `withScore` and the search-index diff take and give |
+| `SearchUnavailableError`, `isSearchUnavailable` | the error for a server with no mongot, and the test for a raw driver error |
 | `WriteStageError` | what `aggregateRead` throws for a `$out`, a `$merge` or a stage it cannot read (`code: 'WRITE_STAGE'`, `stage`, `path`) |
 | `getCollection(dbOrClient, definition, options?)` | the typed collection, driver methods included |
 | `UpsertOf`, `UpsertArgs` | what `upsert` writes, and what `beforeUpsert` is given |
