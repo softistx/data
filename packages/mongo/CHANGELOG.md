@@ -1,5 +1,11 @@
 # @softistx/mongo
 
+## 0.33.0
+
+### Minor Changes
+
+- [`f39a7e9`](https://github.com/softistx/data/commit/f39a7e9f7d69a8ee5f8164941fdf443010af7bda) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Search and vector search. `defineCollection({ searchIndexes })` declares `search` and `vectorSearch` indexes (`autoEmbed` fields allowed); `sync` creates them, updates a changed definition in place with `updateSearchIndex`, rebuilds one whose type changed, and reports them as `SyncReport.searchIndexes`. A server without mongot is reported as `unavailable` and never fails a boot; `requireSearch: true` throws the new `SearchUnavailableError` (`code: 'SEARCH_UNAVAILABLE'`), which `aggregateRead` also raises when a search stage reaches such a server. `aggregateRead` accepts `$search`, `$vectorSearch`, `$scoreFusion` and `$rankFusion` as the first stage (the soft-delete `$match` follows it, and the fusion stages' sub-pipelines are checked for `$out` and `$merge`). New typed helpers: `withScore`, `scoreMeta` and `Scored`. New exports: `SearchUnavailableError`, `isSearchUnavailable`, the `Scored`, `ScoreMeta` and `ScoreStage` types, `diffSearchIndexes`, `definitionCovers` and the search-index types.
+
 ## 0.32.0
 
 ### Minor Changes
