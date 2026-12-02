@@ -77,7 +77,7 @@ is no tsconfig `paths` to a sibling and no relative import into one.
   `./mysql` and `./sqlite` later. What does not depend on a dialect, the
   errors, the cursor and the page shapes, is in `@softistx/drizzle` itself, and
   every dialect throws those same classes.
-- `@softistx/mongo` has two peers, both required: `mongodb` `>=7.0.0 <8` and
+- `@softistx/mongo` has two peers, both required: `mongodb` `>=7.6.0 <8` and
   `zod` `>=4.6.5 <5`, pinned exactly as devDependencies (`7.6.0`, `4.6.7`).
   Zod is not an implementation detail there: the schema an application writes
   is the package's input, so the application's copy has to be the one the
@@ -372,7 +372,7 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   devDependency, the oldest its range accepts. `scripts/newest-peers.ts`,
   after alxia's, rewrites every manifest that installs a peer to the
   newest end of the range: the last alternative of an `a || b` range, as
-  in alxia, or else the range itself — `mongodb` `>=7.0.0 <8`, `zod`
+  in alxia, or else the range itself — `mongodb` `>=7.6.0 <8`, `zod`
   `>=4.6.5 <5`, `meilisearch` `>=0.62.0 <1`, `drizzle-orm`
   `>=1.0.0-rc.4 <2`, `typescript` `^6.0.3 || ^7.0.0`. The job then deletes `bun.lock`,
   whose versions satisfy those ranges, installs, and builds, typechecks,
@@ -535,7 +535,7 @@ runs Biome instead.
 - **`@softistx/mongo`'s specs run against a real mongod**, started by
   `mongodb-memory-server-core` as a **single-node replica set**: transactions
   need one, and a standalone mongod refuses to start one. The version is
-  pinned in `test/server.ts` (`MONGOD_VERSION`, 8.2.6 today), and the binary
+  pinned in `test/server.ts` (`MONGOD_VERSION`, 9.0.8 today), and the binary
   is downloaded on the first start into the git-ignored `.cache/mongodb`,
   which CI caches keyed on the hash of that file. `-core` rather than
   `mongodb-memory-server`: the wrapper's `postinstall` downloads 120 MB during

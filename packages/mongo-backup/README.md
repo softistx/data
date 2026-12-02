@@ -58,7 +58,7 @@ bun add -d @types/bun typescript
 
 - **Bun only**, as `@softistx/backup` is: zstd, hashing, the files a restore
   stages and the `nxgt-mongo-backup` bin are Bun's own.
-- **Required peers:** `@softistx/backup` 0.6, `mongodb` `>=7.0.0 <8` (the
+- **Required peers:** `@softistx/backup` 0.6, `mongodb` `>=7.6.0 <8` (the
   Node.js driver), `typescript` `^6.0.3 || ^7.0.0`.
 - **`age-encryption` is a dependency**, installed with it: the key file
   holds an age identity.
@@ -68,8 +68,8 @@ bun add -d @types/bun typescript
   run against a replica set, and a restore does not shard a collection.
 - **MongoDB 6.1 or later** for incremental backups: they read the change
   stream's expanded events (collections and indexes created, modified,
-  dropped) and its `disambiguatedPaths`, which 6.0 and 6.1 added. The specs
-  run against MongoDB 8.2.
+  dropped) and its `disambiguatedPaths`, which 6.0 and 6.1 added. Servers 8.0,
+  8.3 and 9.0 are supported; the specs run against MongoDB 9.0.
 - It does not depend on `@softistx/mongo`: it takes the driver's `Db`, so an
   application on the plain driver uses it as is.
 

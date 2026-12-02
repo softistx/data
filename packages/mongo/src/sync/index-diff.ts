@@ -77,6 +77,9 @@ export function normalizeIndex(
 	for (const [name, value] of Object.entries(index)) {
 		if (IGNORED.has(name) || value === undefined) continue;
 		if (name === 'collation') {
+			// MongoDB 9.0 may report `{ locale: 'simple' }` on an index that was
+			// given no collation (SERVER-89953): the same index, never a change.
+			if ((value as Fields)['locale'] === 'simple') continue;
 			options['collation'] = canonicalCollation(value);
 			continue;
 		}

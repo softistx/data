@@ -46,9 +46,11 @@ and `package.json`.
 bun add @softistx/mongo mongodb zod
 ```
 
-`mongodb` (>=7) and `zod` (>=4.6.5) are peer dependencies, so your application
+`mongodb` (>=7.6, the first driver that fully supports MongoDB 9.0) and `zod` (>=4.6.5) are peer dependencies, so your application
 decides their versions and there is only ever one copy of each. `typescript` 6 or 7
 is a required peer too, the range every `@nxgt` package accepts.
+
+Server versions: MongoDB 8.0, 8.3 and 9.0 (the specs run on 9.0).
 
 ## Setup
 

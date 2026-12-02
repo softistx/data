@@ -4,7 +4,7 @@ import { MongoBackupError } from '../errors';
 import { CHANGES, changesName } from '../format/names';
 import { type Position, readPosition, writePosition } from '../format/position';
 import { changesOf } from './changes';
-import type { CollectionFilter } from './collections';
+import { type CollectionFilter, refuseTimeSeries } from './collections';
 import { differenceOf, fitting, followedFrom, heldByFull } from './followed';
 import { operationTime, snapshotEntries } from './snapshot';
 
@@ -57,6 +57,9 @@ async function* changesEntries(
 	const full = heldByFull(since);
 	const held = followedFrom(full, from);
 	const until = await operationTime(options.db);
+	// MongoDB 9.0 no longer streams a time-series creation, so the refusal
+	// cannot wait for the event: the collections themselves are listed.
+	await refuseTimeSeries(options.db, options.collections);
 	let changes = 0;
 	for (const [name, known] of since.entries) {
 		if (name.startsWith(CHANGES)) changes++;

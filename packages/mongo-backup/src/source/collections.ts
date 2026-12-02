@@ -23,6 +23,29 @@ export function takes(
 	return typeof filter === 'function' ? filter(name) : filter.includes(name);
 }
 
+/** The refusal of a collection of a type this version does not back up. */
+const UNSUPPORTED_TYPE = () =>
+	new MongoBackupError(
+		'mongoSource: a collection is of a type this version does not back up ' +
+			'(a time-series one); leave it out with collections',
+		'UNSUPPORTED',
+	);
+
+/**
+ * Refuses a time-series collection the filter takes. A name the filter lists
+ * that is gone is no refusal here: the change stream replays its drop.
+ */
+export async function refuseTimeSeries(
+	db: Db,
+	filter: CollectionFilter | undefined,
+): Promise<void> {
+	for (const info of await db.listCollections().toArray()) {
+		if (takes(filter, info.name) && info.type === 'timeseries') {
+			throw UNSUPPORTED_TYPE();
+		}
+	}
+}
+
 /**
  * The collections and views the filter takes, sorted by name. A name the
  * filter lists that the database lacks is a `TypeError`: a typo would

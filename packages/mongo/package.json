@@ -68,7 +68,7 @@
 		"zod": "4.6.7"
 	},
 	"peerDependencies": {
-		"mongodb": ">=7.0.0 <8",
+		"mongodb": ">=7.6.0 <8",
 		"typescript": "^6.0.3 || ^7.0.0",
 		"zod": ">=4.6.5 <5"
 	}

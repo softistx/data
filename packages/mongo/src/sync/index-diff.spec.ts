@@ -54,6 +54,20 @@ describe('normalizeIndex', () => {
 });
 
 describe('indexMatches', () => {
+	test('a simple collation reported by the server is no collation', () => {
+		// MongoDB 9.0 may list `collation: { locale: 'simple' }` (SERVER-89953).
+		const live = {
+			v: 2,
+			key: { a: 1 },
+			name: 'a_1',
+			collation: { locale: 'simple' },
+		} as unknown as IndexDescriptionInfo;
+		expect(indexMatches({ key: { a: 1 }, name: 'a_1' }, live)).toBe(true);
+		expect(
+			diffIndexes([{ key: { a: 1 }, name: 'a_1' }], [live]).recreate,
+		).toEqual([]);
+	});
+
 	test('a collation matches the canonical form the server fills in', () => {
 		expect(
 			indexMatches(

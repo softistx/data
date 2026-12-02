@@ -171,7 +171,7 @@ package's input, so it has to be the copy the package parses with.
 bun add @softistx/mongo mongodb zod
 ```
 
-The supported ranges are `mongodb` `>=7.0.0 <8` and `zod` `>=4.6.5 <5`.
+The supported ranges are `mongodb` `>=7.6.0 <8` and `zod` `>=4.6.5 <5`.
 
 ### Two copies of `mongodb` in the tree
 

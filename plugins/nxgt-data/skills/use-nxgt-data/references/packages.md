@@ -100,7 +100,7 @@ A typed Meilisearch index: its definition, its settings synced idempotently, and
 A typed MongoDB collection from a Zod schema: its indexes and $jsonSchema validator synced idempotently, a typed repository with pagination, transactions, optimistic locking, soft delete and its own errors
 
 - Entry points: `@softistx/mongo`, `@softistx/mongo/migrations`, `@softistx/mongo/gridfs`
-- Peers: `mongodb` `>=7.0.0 <8`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
+- Peers: `mongodb` `>=7.6.0 <8`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
 - Read first: `node_modules/@softistx/mongo/README.md` (sections API and Traps)
 - Shipped docs:
   - `node_modules/@softistx/mongo/docs/README.md`: @softistx/mongo documentation
@@ -133,7 +133,7 @@ A typed MongoDB collection from a Zod schema: its indexes and $jsonSchema valida
 MongoDB for @softistx/backup: a full backup read at one cluster time, incremental ones from the change stream, and a restore that lands each collection whole or not at all
 
 - Entry points: `@softistx/mongo-backup`
-- Peers: `@softistx/backup` `^`, `mongodb` `>=7.0.0 <8`, `typescript` `^6.0.3 || ^7.0.0`
+- Peers: `@softistx/backup` `^`, `mongodb` `>=7.6.0 <8`, `typescript` `^6.0.3 || ^7.0.0`
 - Read first: `node_modules/@softistx/mongo-backup/README.md` (sections API and Traps)
 - Shipped docs:
   - `node_modules/@softistx/mongo-backup/docs/README.md`: `@softistx/mongo-backup` documentation
@@ -151,7 +151,7 @@ MongoDB for @softistx/backup: a full backup read at one cluster time, incrementa
 Keeps Meilisearch indexes in step with MongoDB collections, one or every collection an openMongo wires: a typed transform, a full reindex, and a change stream that resumes where it stopped
 
 - Entry points: `@softistx/mongo-meilisearch`
-- Peers: `@softistx/meilisearch` `^`, `@softistx/mongo` `^`, `meilisearch` `>=0.62.0 <1`, `mongodb` `>=7.0.0 <8`, `typescript` `^6.0.3 || ^7.0.0`
+- Peers: `@softistx/meilisearch` `^`, `@softistx/mongo` `^`, `meilisearch` `>=0.62.0 <1`, `mongodb` `>=7.6.0 <8`, `typescript` `^6.0.3 || ^7.0.0`
 - Read first: `node_modules/@softistx/mongo-meilisearch/README.md` (sections API and Traps)
 - Shipped docs:
   - `node_modules/@softistx/mongo-meilisearch/docs/README.md`: `@softistx/mongo-meilisearch` documentation

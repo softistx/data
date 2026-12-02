@@ -3,7 +3,7 @@
  * Rewrites the workspace to build against the newest version of each peer
  * the packages accept. For a peer range with alternatives, such as
  * `typescript: ^6.0.3 || ^7.0.0`, that is the last one — alternatives are
- * written oldest first. For a single range, such as `mongodb: >=7.0.0 <8`,
+ * written oldest first. For a single range, such as `mongodb: >=7.6.0 <8`,
  * it is the range itself, which an install without a lockfile resolves to
  * the newest version it allows. A sibling's `workspace:^` is the sibling.
  *
