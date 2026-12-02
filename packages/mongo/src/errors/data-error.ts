@@ -12,7 +12,8 @@ export type DataErrorCode =
 	| 'MIGRATION_LOCKED'
 	| 'CONNECTION'
 	| 'URI_CONFLICT'
-	| 'WRITE_STAGE';
+	| 'WRITE_STAGE'
+	| 'SEARCH_UNAVAILABLE';
 
 /** One reason a document failed the collection's `$jsonSchema` validator. */
 export interface ValidationIssue {

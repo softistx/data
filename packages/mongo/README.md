@@ -245,6 +245,14 @@ It is a deployment step, not a request-time one: writing a validator runs
 `collMod`, which needs the `dbAdmin` role that an application's own user does
 not have, and neither it nor an index build may run inside a transaction.
 
+Search and vector-search indexes are declared beside the others and synced the
+same way: `searchIndexes: [{ name, definition }, { name, type: 'vectorSearch',
+definition: { fields: [{ type: 'autoEmbed', path: 'body', model: 'voyage-4' }] } }]`.
+`sync` creates them, updates a changed definition in place (`updateSearchIndex`)
+and reports them as `searchIndexes`; a server without mongot is reported
+(`unavailable`), or refused with `requireSearch: true`. See
+[Search and vector search](docs/guide/search.md).
+
 `validation: { level: 'off' }` writes no validator at all, and removes one that
 is already there. `{ action: 'warn' }` logs a document that fails instead of
 refusing it, which is how a validator is rolled out onto a collection that is
@@ -888,6 +896,7 @@ application never reads a numeric code:
 | `MigrationError` | `MIGRATION` | a migration failed, or the list does not match the records — from `@softistx/mongo/migrations` |
 | `MigrationLockedError` | `MIGRATION_LOCKED` | another run holds the migration lock, or this one lost it — from `@softistx/mongo/migrations` |
 | `ConnectionError` | `CONNECTION` | `closeMongo()` closed every client while this `connectMongo` was still connecting. It carries no URI: a connection string holds the password |
+| `SearchUnavailableError` | `SEARCH_UNAVAILABLE` | a `$search` / `$vectorSearch` stage or a search-index command reached a server with no mongot (`serverCode` 31082); `sync` throws it only with `requireSearch: true`, and otherwise reports `searchIndexes.unavailable` |
 | `WriteStageError` | `WRITE_STAGE` | `aggregateRead` was given a `$out` or `$merge` at any depth, or a stage it cannot read (a `Map`, `toBSON`); a deliberate exception to the bare `TypeError` of a refused argument, since a pipeline can come from a request |
 | `UriConflictError` | `URI_CONFLICT` | `connectMongo` for a URI already connected with other options (`TypeError` before 0.30.0). A mistake in the code, not a race: pass the same options everywhere. It carries no URI |
 | `DataError` | `DATABASE` | any other server error, with its `serverCode` (match on that: `serverCodeName` is `undefined` on a write error, see [the errors guide](docs/guide/errors.md#what-they-carry)) — and the one answer MongoDB should never give: an `upsert` answered with no document, which says so and asks for a report |
@@ -1353,6 +1362,10 @@ const withRelations = await members.populate(await members.findMany(), {
   takes no collation or hint; `raw.distinct` does.
 - A bad measure, `sort` or `limit` rejects with a `TypeError`, as every
   method here rejects rather than throws.
+  `$search`, `$vectorSearch`, `$scoreFusion` and `$rankFusion` may open the
+  pipeline (the soft-delete `$match` then follows them), their `input.pipelines`
+  are checked for write stages, and `withScore('searchScore')` / `Scored<Doc>`
+  type the score — see [Search and vector search](docs/guide/search.md).
 
 ## Wiring
 
@@ -1592,6 +1605,7 @@ page-number `paginate`; `raw` and `aggregate` are not scoped either. See
 | `UpdateOptions` | what `update` and `updateMany` take after the patch: `{ audit: false }` for a silent update; `updateMany` also takes `{ withDeleted: true }` with an `$addToSet`/`$pull` patch. Not the driver's `UpdateOptions` |
 | `NewDocumentOf`, `Patch`, `ManyPatch`, `BookkeepingPatch` (the `$addToSet`/`$pull` patch `updateMany` takes with `withDeleted: true`), `ExpectedVersion`, `WritableDocumentOf`, `WritableFieldOf`, `WritablePath`, `RemovablePath`, `StampNameOf`, `VersionNameOf`, `SetByCollection`, `FixedOnUpdate` | what a write may say |
 | `DistinctOf`, `Group`, `GroupKeyOf`, `GroupByOptions`, `Measure`, `Measures`, `NumericFieldOf`, `Populated`, `Relations`, `ByRelation`, `OnRelation`, `ReferenceFieldOf`, `RelatedCollection`, `AggregateReadOptions` | what `distinct`, `groupBy`, `aggregateRead` and `populate` take and give |
+| `SearchIndex`, `VectorField`, `AutoEmbedField`, `VectorFilterField`, `VectorSearchDefinition`, `FullTextDefinition`, `ResolvedSearchIndex`, `SearchPath`, `Scored`, `ScoreMeta`, `ScoreStage`, `LiveSearchIndex`, `SearchIndexDiff` | what `searchIndexes`, `withScore` and the search-index diff take and give |
 | `WriteStageError` | what `aggregateRead` throws for a `$out`, a `$merge` or a stage it cannot read (`code: 'WRITE_STAGE'`, `stage`, `path`) |
 | `getCollection(dbOrClient, definition, options?)` | the typed collection, driver methods included |
 | `UpsertOf`, `UpsertArgs` | what `upsert` writes, and what `beforeUpsert` is given |
@@ -2053,6 +2067,7 @@ test suite.
 The guide pages, each with its own examples:
 [collections](docs/guide/collections.md),
 [documents](docs/guide/documents.md),
+[search](docs/guide/search.md),
 [upsert](docs/guide/upsert.md),
 [hooks](docs/guide/hooks.md),
 [sync](docs/guide/sync.md),

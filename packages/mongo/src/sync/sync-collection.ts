@@ -3,10 +3,12 @@ import type { AnyCollectionDefinition } from '../definition/define-collection';
 import {
 	applyIndexes,
 	applyOptions,
+	applySearchIndexes,
 	applyValidation,
 	createCollection,
 	type IndexesReport,
 	type OptionsReport,
+	type SearchIndexesReport,
 	type SyncStep,
 	type ValidatorOutcome,
 	validationFor,
@@ -32,6 +34,13 @@ export interface SyncOptions {
 	 * build inside a transaction, so do not pass one that is in a transaction.
 	 */
 	session?: ClientSession;
+	/**
+	 * Throw a `SearchUnavailableError` when a definition declares search
+	 * indexes and the server has no mongot, instead of reporting
+	 * `searchIndexes.unavailable` and going on. For a deploy that must not
+	 * ship without search.
+	 */
+	requireSearch?: boolean;
 }
 
 /** What `sync` found and did to one collection. */
@@ -43,6 +52,8 @@ export interface SyncReport {
 	validator: ValidatorOutcome;
 	options: OptionsReport;
 	indexes: IndexesReport;
+	/** Search and vector-search indexes; empty when the definition has none. */
+	searchIndexes: SearchIndexesReport;
 	dryRun: boolean;
 }
 
@@ -57,6 +68,9 @@ export interface SyncReport {
  * 3. writes the validator with `collMod` when it differs from the definition's;
  * 4. creates the indexes that are missing, and rebuilds those whose options
  *    changed — MongoDB refuses to alter an index in place.
+ *
+ * 5. creates, updates in place and reports the `searchIndexes` (they need
+ *    mongot; a server without it is reported, or refused with `requireSearch`).
  *
  * Run it twice and the second run sends nothing.
  *
@@ -102,12 +116,20 @@ export async function syncCollection(
 		options.dropUnknownIndexes ?? false,
 	);
 
+	const searchIndexes = await applySearchIndexes(
+		step,
+		created,
+		options.dropUnknownIndexes ?? false,
+		options.requireSearch ?? false,
+	);
+
 	return {
 		name: definition.name,
 		created,
 		validator,
 		options: optionsReport,
 		indexes,
+		searchIndexes,
 		dryRun,
 	};
 }

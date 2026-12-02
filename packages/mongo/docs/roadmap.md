@@ -5,10 +5,6 @@ item shipped in is the only number on this page.
 
 ## Now
 
-- **Search and vector-search indexes in `sync`, `$search` and `$vectorSearch`
-  in `aggregateRead`** — declare Atlas Search and vector-search indexes next to
-  a collection's other indexes and have `sync()` create and update them, and
-  run `$search` / `$vectorSearch` stages through `aggregateRead`.
 - **Silent updates** — `update` and `updateMany` take `{ audit: false }`: the
   version, `updatedAt` and `updatedBy` stay as they were and no `after` hook
   runs (the `before` hooks still do), in the transaction and with the same
@@ -87,6 +83,15 @@ _Nothing queued._
 
 ## Shipped
 
+- **Search and vector-search indexes** — `defineCollection({ searchIndexes })`
+  declares `search` and `vectorSearch` indexes (`autoEmbed` fields included);
+  `sync` creates them, updates a changed definition in place with
+  `updateSearchIndex`, reports them as `searchIndexes`, and reports a server
+  without mongot as `unavailable` (or throws a `SearchUnavailableError` with
+  `requireSearch: true`). `aggregateRead` runs `$search`, `$vectorSearch`,
+  `$scoreFusion` and `$rankFusion` with the soft-delete `$match` right after
+  them and write stages still refused; `withScore` and `Scored` type the score.
+  See [Search and vector search](guide/search.md).
 - **MongoDB 9.0** — the peer is `mongodb` `>=7.6.0 <8`, the first driver that
   supports it fully; servers 8.0, 8.3 and 9.0 are supported and the specs run
   on 9.0. `sync` no longer rebuilds an index the server reports with

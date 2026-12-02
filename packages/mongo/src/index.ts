@@ -1,3 +1,10 @@
+export {
+	type Scored,
+	type ScoreMeta,
+	type ScoreStage,
+	scoreMeta,
+	withScore,
+} from './collection/aggregation/search';
 export type {
 	AggregateReadOptions,
 	ByRelation,
@@ -134,6 +141,16 @@ export {
 	toObjectIds,
 	tryObjectId,
 } from './definition/object-id';
+export type {
+	AutoEmbedField,
+	FullTextDefinition,
+	ResolvedSearchIndex,
+	SearchIndex,
+	SearchPath,
+	VectorField,
+	VectorFilterField,
+	VectorSearchDefinition,
+} from './definition/search-indexes';
 export {
 	type ActorsChoice,
 	type ActorsOption,
@@ -182,6 +199,10 @@ export {
 	ValidationError,
 	type ValidationIssue,
 } from './errors/data-error';
+export {
+	isSearchUnavailable,
+	SearchUnavailableError,
+} from './errors/search-unavailable-error';
 export { toDataError } from './errors/to-data-error';
 export {
 	WiringError,
@@ -224,6 +245,12 @@ export {
 	registerCollection,
 	registeredCollections,
 } from './sync/registry';
+export {
+	definitionCovers,
+	diffSearchIndexes,
+	type LiveSearchIndex,
+	type SearchIndexDiff,
+} from './sync/search-diff';
 export { syncAll } from './sync/sync-all';
 export {
 	type SyncOptions,

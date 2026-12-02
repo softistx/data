@@ -2,6 +2,7 @@ import type { ClientSession, Db, Document, IndexDescription } from 'mongodb';
 import { creationOptionsOf } from '../definition/collection-options';
 import type { AnyCollectionDefinition } from '../definition/define-collection';
 import { toMongoJsonSchema } from '../definition/json-schema';
+import { SearchUnavailableError } from '../errors/search-unavailable-error';
 import { toDataError } from '../errors/to-data-error';
 import { diffIndexes, normalizeIndex } from './index-diff';
 import {
@@ -10,9 +11,11 @@ import {
 	immutableOptionsError,
 	type OptionMismatch,
 } from './options-diff';
+import { diffSearchIndexes } from './search-diff';
 import {
 	liveIndexes,
 	liveOptions,
+	liveSearchIndexes,
 	serverCode,
 	writeOptions,
 	writeValidation,
@@ -56,6 +59,22 @@ export interface IndexesReport {
 	recreated: string[];
 	dropped: string[];
 	unchanged: string[];
+}
+
+export interface SearchIndexesReport {
+	created: string[];
+	/** Changed in place with `updateSearchIndex`, which keeps the index serving. */
+	updated: string[];
+	/** There with another type, which cannot be updated: dropped and built again. */
+	recreated: string[];
+	dropped: string[];
+	unchanged: string[];
+	/**
+	 * The definition declares search indexes and the server has no mongot, so
+	 * none was compared or sent. Never set when `requireSearch` is on: sync
+	 * throws a `SearchUnavailableError` instead.
+	 */
+	unavailable: boolean;
 }
 
 export function validationFor(
@@ -188,4 +207,78 @@ export async function applyIndexes(
 		dropped,
 		unchanged: diff.unchanged,
 	};
+}
+
+/**
+ * Creates the search indexes that are missing, updates in place those whose
+ * definition changed, and rebuilds those whose type changed. A collection
+ * that declares none is left alone: its search indexes are not this package's.
+ *
+ * mongot builds an index in the background: a created or updated one is
+ * reported, not awaited, and is queryable a little later.
+ */
+export async function applySearchIndexes(
+	step: SyncStep,
+	created: boolean,
+	dropUnknown: boolean,
+	requireSearch: boolean,
+): Promise<SearchIndexesReport> {
+	const { db, definition, session, dryRun } = step;
+	const name = definition.name;
+	const report: SearchIndexesReport = {
+		created: [],
+		updated: [],
+		recreated: [],
+		dropped: [],
+		unchanged: [],
+		unavailable: false,
+	};
+	if (definition.searchIndexes.length === 0) return report;
+
+	const live =
+		dryRun && created ? [] : await liveSearchIndexes(db, name, session);
+	if (!live) {
+		if (requireSearch) {
+			throw new SearchUnavailableError(
+				`sync: "${name}" declares search indexes and the server has no search process (mongot). Run mongot beside it, or sync without \`requireSearch\` to skip them.`,
+				{ collection: name },
+			);
+		}
+		return { ...report, unavailable: true };
+	}
+
+	const diff = diffSearchIndexes(definition.searchIndexes, live);
+	const dropped = dropUnknown ? diff.extra : [];
+	const result: SearchIndexesReport = {
+		created: diff.create.map((index) => index.name),
+		updated: diff.update.map((index) => index.name),
+		recreated: diff.recreate.map((index) => index.name),
+		dropped,
+		unchanged: diff.unchanged,
+		unavailable: false,
+	};
+	if (dryRun) return result;
+
+	const collection = db.collection(name);
+	try {
+		for (const index of diff.update) {
+			await collection.updateSearchIndex(index.name, index.definition);
+		}
+		for (const index of [...result.recreated, ...dropped]) {
+			await collection.dropSearchIndex(index);
+		}
+		const build = [...diff.create, ...diff.recreate];
+		if (build.length > 0) {
+			await collection.createSearchIndexes(
+				build.map(({ name, type, definition }) => ({
+					name,
+					type,
+					definition,
+				})),
+			);
+		}
+	} catch (error) {
+		throw toDataError(error, { collection: name });
+	}
+	return result;
 }

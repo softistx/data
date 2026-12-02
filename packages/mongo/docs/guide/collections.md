@@ -37,6 +37,7 @@ server by [`sync`](sync.md).
 | `name` | `string` | — | the collection's name on the server |
 | `schema` | `z.ZodObject` | — | the documents, as they are stored. It must have an `_id` |
 | `indexes` | `CollectionIndex<Doc>[]` | `[]` | what `sync` creates, keyed on the schema's fields |
+| `searchIndexes` | `SearchIndex<Doc>[]` | `[]` | the `search` and `vectorSearch` indexes `sync` creates and updates in place (they need mongot): see [Search](search.md) |
 | `validation` | `{ level?, action? }` | `{ level: 'strict', action: 'error' }` | the `$jsonSchema` validator `sync` writes |
 | `options` | `MongoCollectionOptions` | `{}` | MongoDB's own collection options: capped, time series, collation, clustered |
 | `timestamps` | `true` / `{ createdAt?, updatedAt? }` | `false` | the `createdAt` and `updatedAt` stamps |
@@ -250,6 +251,7 @@ interface CollectionDefinition<Schema, Names> {
 	/** The declared schema, extended with whatever the stamp options added. */
 	readonly schema: Schema;
 	readonly indexes: readonly IndexDescription[];
+	readonly searchIndexes: readonly ResolvedSearchIndex[];
 	readonly validation: Required<ValidationConfig>;
 	readonly options: MongoCollectionOptions;
 	/** What each stamp is called here, or `false` when there is none. */
@@ -265,4 +267,5 @@ its field name from, so a rename is true rather than cosmetic.
 - [Documents](documents.md) — binding a definition to a database and writing
   through it.
 - [Sync](sync.md) — getting the validator and the indexes onto the server.
+- [Search and vector search](search.md) — `searchIndexes` and `$search` / `$vectorSearch`.
 - [Files](gridfs.md) — `defineBucket`, the same idea for GridFS.

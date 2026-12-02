@@ -3,6 +3,11 @@ import type { z } from 'zod';
 import { registerCollection } from '../sync/registry';
 import type { MongoCollectionOptions } from './collection-options';
 import {
+	type ResolvedSearchIndex,
+	resolveSearchIndexes,
+	type SearchIndex,
+} from './search-indexes';
+import {
 	type ActorsChoice,
 	type LockChoice,
 	resolveStampNames,
@@ -84,6 +89,14 @@ export interface CollectionConfig<
 	indexes?: readonly CollectionIndex<
 		NoInfer<z.output<StampedSchema<Shape, TS, SD, OL, AC>>>
 	>[];
+	/**
+	 * The search and vector-search indexes `sync` creates, updates in place
+	 * and reports on (they need a server with mongot). Same `NoInfer` as
+	 * `indexes`, for the same reason.
+	 */
+	searchIndexes?: readonly SearchIndex<
+		NoInfer<z.output<StampedSchema<Shape, TS, SD, OL, AC>>>
+	>[];
 	/** The `$jsonSchema` validator `sync` writes from the schema. */
 	validation?: ValidationConfig;
 	/**
@@ -120,6 +133,8 @@ export interface CollectionDefinition<
 	readonly schema: Schema;
 	/** As the driver takes them: `sync` hands these straight to MongoDB. */
 	readonly indexes: readonly IndexDescription[];
+	/** Search and vector-search indexes, `type` spelled out, for `sync`. */
+	readonly searchIndexes: readonly ResolvedSearchIndex[];
 	readonly validation: Required<ValidationConfig>;
 	/** MongoDB's own options, as `sync` creates the collection with them. */
 	readonly options: MongoCollectionOptions;
@@ -228,6 +243,7 @@ export function defineCollection<
 		name: config.name,
 		schema,
 		indexes: Object.freeze([...(config.indexes ?? [])]),
+		searchIndexes: resolveSearchIndexes(config.name, config.searchIndexes),
 		validation: Object.freeze(
 			resolveValidation(
 				config.name,

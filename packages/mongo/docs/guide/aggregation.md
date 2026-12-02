@@ -145,12 +145,18 @@ await events.aggregateRead([{ $sort: { createdAt: -1 } }, { $limit: 5 }]);
   `let`, `explain`, `raw`, `session`…) is a `TypeError` naming the call,
   because the driver would turn some of them into a stage or leave the
   session. The session is the collection's.
-- **A stage that must come first** (`$geoNear`, `$search`, `$searchMeta`,
-  `$vectorSearch`, `$listSearchIndexes`, `$documents`, `$collStats`,
-  `$indexStats`, `$planCacheStats`) cannot follow the added `$match`: the
-  server refuses it. Pass `withDeleted: true` and put the soft-delete
-  condition in the stage's own `query`/`filter`. A top-level `$changeStream`
-  is a `TypeError` (its cursor never ends; use `onChange`).
+- **A stage that must come first** (`$geoNear`, `$searchMeta`,
+  `$listSearchIndexes`, `$documents`, `$collStats`, `$indexStats`,
+  `$planCacheStats`) cannot follow the added `$match`: the server refuses it.
+  Pass `withDeleted: true` and put the soft-delete condition in the stage's
+  own `query`/`filter`. A top-level `$changeStream` is a `TypeError` (its
+  cursor never ends; use `onChange`).
+- **`$search`, `$vectorSearch`, `$scoreFusion` and `$rankFusion` are the
+  exception**: when one of them opens the pipeline, the soft-delete `$match`
+  goes right after it, and the fusion stages' `input.pipelines` are checked for
+  `$out` and `$merge` like a `$facet`. See [Search and vector
+  search](search.md), with `withScore` and `Scored` for the score.
+  Without a mongot the call rejects with a `SearchUnavailableError`.
 - The results are what the server returns: no schema parse, no `id`, and
   stored values such as `ObjectId` and `Date` as the driver reads them.
 

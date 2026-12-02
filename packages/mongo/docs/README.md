@@ -12,6 +12,7 @@ the errors, and the second example.
 | [Hooks](guide/hooks.md) | something must happen around every write: a normalised field, an audit line, a tenant |
 | [Tenancy](guide/tenancy.md) | one collection holds several tenants and no query may read or write another tenant's documents |
 | [Sync](guide/sync.md) | the validator and the indexes have to be on the server, in a deploy or in a test |
+| [Search and vector search](guide/search.md) | a collection needs `$search` / `$vectorSearch` indexes synced, and queries that keep soft-deleted documents out |
 | [Pagination](guide/pagination.md) | a list endpoint, by page number or by cursor |
 | [Transactions and locking](guide/transactions.md) | several writes must stand or fall together, or two writers race on one document |
 | [Change subscriptions](guide/changes.md) | something else has to hear about every change, and pick up where it left off |

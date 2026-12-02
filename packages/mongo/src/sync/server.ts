@@ -5,7 +5,9 @@ import type {
 	IndexDescriptionInfo,
 } from 'mongodb';
 import { DataError } from '../errors/data-error';
+import { isSearchUnavailable } from '../errors/search-unavailable-error';
 import { toDataError } from '../errors/to-data-error';
+import type { LiveSearchIndex } from './search-diff';
 import type { WantedValidation } from './validator-diff';
 
 /** What sync reads from the server and sends to it. Nothing here decides. */
@@ -108,4 +110,25 @@ export async function writeOptions(
 	session: ClientSession | undefined,
 ): Promise<void> {
 	await collMod(db, name, fields, session);
+}
+
+/**
+ * The search indexes of a collection: none when it does not exist yet, and
+ * `undefined` when the server has no mongot to ask.
+ */
+export async function liveSearchIndexes(
+	db: Db,
+	name: string,
+	session: ClientSession | undefined,
+): Promise<LiveSearchIndex[] | undefined> {
+	try {
+		return (await db
+			.collection(name)
+			.listSearchIndexes(session ? { session } : {})
+			.toArray()) as LiveSearchIndex[];
+	} catch (error) {
+		if (isSearchUnavailable(error)) return undefined;
+		if (serverCode(error) === 26) return [];
+		throw toDataError(error, { collection: name });
+	}
 }

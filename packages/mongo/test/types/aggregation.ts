@@ -3,7 +3,12 @@
 import type { Db, ObjectId } from 'mongodb';
 import { z } from 'zod';
 import type { ReadDocumentOf } from '../../src';
-import { defineCollection, getCollection } from '../../src';
+import {
+	defineCollection,
+	getCollection,
+	type Scored,
+	withScore,
+} from '../../src';
 import { members, teams } from '../relations';
 
 type Equal<A, B> =
@@ -170,3 +175,35 @@ export async function populations() {
 	}
 	void results;
 }
+
+export async function scoredSearch() {
+	const hits = await people.aggregateRead<
+		Scored<ReadDocumentOf<typeof members>>
+	>([
+		{ $search: { text: { query: 'ada', path: 'name' } } },
+		withScore('searchScore'),
+	]);
+	assertType<Equal<(typeof hits)[number]['score'], number>>(true);
+	const named = withScore('score', 'relevance');
+	assertType<Equal<keyof typeof named.$addFields, 'relevance'>>(true);
+}
+
+/** Search indexes are keyed on the schema's fields. */
+export const searchable = defineCollection({
+	name: 'searchable',
+	schema: z.object({ _id: z.string(), title: z.string() }),
+	searchIndexes: [
+		{ name: 'text', definition: { mappings: { dynamic: true } } },
+		{
+			name: 'vec',
+			type: 'vectorSearch',
+			definition: { fields: [{ type: 'filter', path: 'title' }] },
+		},
+		// @ts-expect-error a path is a field of the documents
+		{
+			name: 'bad',
+			type: 'vectorSearch',
+			definition: { fields: [{ type: 'filter', path: 'missing' }] },
+		},
+	],
+});
