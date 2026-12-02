@@ -94,7 +94,7 @@ function isPlain(value: unknown): value is Document {
  */
 export function resolveSearchIndexes(
 	collection: string,
-	indexes: readonly SearchIndex<any>[] | undefined,
+	indexes: readonly SearchIndex<never>[] | undefined,
 ): readonly ResolvedSearchIndex[] {
 	const names = new Set<string>();
 	const resolved = (indexes ?? []).map((index): ResolvedSearchIndex => {
