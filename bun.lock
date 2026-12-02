@@ -141,7 +141,7 @@
     },
     "packages/mongo": {
       "name": "@softistx/mongo",
-      "version": "0.31.1",
+      "version": "0.32.0",
       "devDependencies": {
         "@types/bun": "^1.4.5",
         "mongodb": "7.9.1",
@@ -156,7 +156,7 @@
     },
     "packages/mongo-backup": {
       "name": "@softistx/mongo-backup",
-      "version": "0.4.2",
+      "version": "0.5.0",
       "bin": {
         "nxgt-mongo-backup": "./dist/cli.js",
       },
@@ -177,7 +177,7 @@
     },
     "packages/mongo-meilisearch": {
       "name": "@softistx/mongo-meilisearch",
-      "version": "0.6.6",
+      "version": "0.7.0",
       "devDependencies": {
         "@softistx/meilisearch": "workspace:^",
         "@softistx/mongo": "workspace:^",

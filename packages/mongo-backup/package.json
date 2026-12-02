@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/mongo-backup",
-	"version": "0.4.2",
+	"version": "0.5.0",
 	"description": "MongoDB for @softistx/backup: a full backup read at one cluster time, incremental ones from the change stream, and a restore that lands each collection whole or not at all",
 	"license": "MIT",
 	"type": "module",
