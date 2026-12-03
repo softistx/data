@@ -1,5 +1,11 @@
 # @softistx/mongo-backup
 
+## 0.5.1
+
+### Patch Changes
+
+- [#481](https://github.com/softistx/data/pull/481) [`0b26c2e`](https://github.com/softistx/data/commit/0b26c2ebee1611b6d1691a663ff57bcca65acd19) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Docs: every `bunx` call of the `nxgt-mongo-backup` bin now names the package (`bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen <path>`), with a warning that the bare bin name is not an npm package.
+
 ## 0.5.0
 
 ### Minor Changes
