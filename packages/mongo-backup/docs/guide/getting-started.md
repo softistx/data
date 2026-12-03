@@ -6,8 +6,10 @@ each method returns and throws. The lower-level `mongoSource` it is built
 on comes after, from [Lower level](#lower-level).
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop.key
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key
 ```
+
+> Always run the bin with the scoped package, as above: `nxgt-mongo-backup` alone is not a package on npm, and `bunx nxgt-mongo-backup` would fetch whatever someone publishes under that name.
 
 ```ts
 import { mongoBackups } from '@softistx/mongo-backup';
@@ -55,7 +57,7 @@ with, and an **Ed25519 signing key**, which signs every manifest. Write it
 once, with the bin or from code:
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop.key
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key
 # key file written: /etc/backup/shop.key
 # recipient: age1…
 # keep a copy of it away from the backups

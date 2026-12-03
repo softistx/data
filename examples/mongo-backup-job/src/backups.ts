@@ -4,7 +4,7 @@ import type { MongoClient } from 'mongodb';
 /**
  * The shop database's backups, configured by the environment:
  * `MONGO_DB`, `BACKUP_PATH` (an absolute folder) and `BACKUP_KEY_FILE`
- * (written by `bunx nxgt-mongo-backup keygen`). A full backup a week,
+ * (written by `bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen`). A full backup a week,
  * incrementals in between, a rotation after each run: the defaults.
  */
 export function shopBackups(

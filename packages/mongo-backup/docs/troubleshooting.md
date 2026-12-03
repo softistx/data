@@ -393,7 +393,7 @@ write.
 **Fix:**
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop.key
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key
 ```
 
 A relative path is taken from the current folder. The command prints the
@@ -411,7 +411,7 @@ unreadable.
 new one to another path.
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop-2.key
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop-2.key
 ```
 
 Retire an old key file only once no backup made with it is kept, and keep
@@ -431,7 +431,7 @@ so nothing half-written is left at the path.
 same command again — it is not refused as already there.
 
 ```sh
-mkdir -p /etc/backup && bunx nxgt-mongo-backup keygen /etc/backup/shop.key
+mkdir -p /etc/backup && bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key
 ```
 
 ### `mongoBackups on "app": there is no key file there; write one with nxgt-mongo-backup keygen`
@@ -449,7 +449,7 @@ call reads the file again.
 **Fix:** write it there once, or point `keyFile` at the one you have.
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop.key
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key
 ```
 
 If backups were already made, do not write a new file in place of a lost
@@ -493,7 +493,7 @@ read with, and the key their manifests are signed with.
 was made, write a new one.
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop.key
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key
 ```
 
 ## Choosing the backup to restore

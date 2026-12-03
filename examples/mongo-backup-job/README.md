@@ -6,8 +6,10 @@ It is not published. Its guide is
 [Running it in production](../../packages/mongo-backup/docs/guide/operations.md).
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/shop-backup.key   # once; keep a copy apart
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/shop-backup.key   # once; keep a copy apart
 ```
+
+> Always run the bin with the scoped package, as above: `nxgt-mongo-backup` alone is not a package on npm, and `bunx nxgt-mongo-backup` would fetch whatever someone publishes under that name.
 
 | Command | What it does |
 | --- | --- |
