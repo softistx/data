@@ -21,8 +21,10 @@ and its lower-level source and target stay there for what it does not do.
   `Decimal128`.
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop.key   # once; keep a copy away from the backups
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key   # once; keep a copy away from the backups
 ```
+
+> Always run the bin with the scoped package, as above: `nxgt-mongo-backup` alone is not a package on npm, and `bunx nxgt-mongo-backup` would fetch whatever someone publishes under that name.
 
 ```ts
 import { mongoBackups } from '@softistx/mongo-backup';
@@ -76,7 +78,7 @@ bun add -d @types/bun typescript
 ## Setup
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop.key
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key
 # key file written: /etc/backup/shop.key
 # recipient: age1…
 # keep a copy of it away from the backups

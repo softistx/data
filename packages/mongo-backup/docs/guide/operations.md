@@ -43,9 +43,11 @@ try {
 ## The key file
 
 ```sh
-bunx nxgt-mongo-backup keygen /etc/backup/shop.key
+bunx --package @softistx/mongo-backup@^0.5 nxgt-mongo-backup keygen /etc/backup/shop.key
 # recipient: age1…
 ```
+
+> Always run the bin with the scoped package, as above: `nxgt-mongo-backup` alone is not a package on npm, and `bunx nxgt-mongo-backup` would fetch whatever someone publishes under that name.
 
 | It holds | Used for | Needed by |
 | --- | --- | --- |
