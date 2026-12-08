@@ -128,4 +128,22 @@ describe('toMongoJsonSchema', () => {
 			additionalProperties: false,
 		});
 	});
+
+	test('does not require a defaulted field, nested ones included', () => {
+		const schema = z.object({
+			name: z.string(),
+			flag: z.boolean().default(false),
+			inner: z.object({ a: z.string(), b: z.number().default(1) }),
+		});
+		const json = toMongoJsonSchema(schema) as {
+			required?: string[];
+			properties: {
+				flag: Record<string, unknown>;
+				inner: { required?: string[] };
+			};
+		};
+		expect(json.required).toEqual(['name', 'inner']);
+		expect(json.properties.flag['type']).toBe('boolean');
+		expect(json.properties.inner.required).toEqual(['a']);
+	});
 });

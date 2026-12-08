@@ -128,6 +128,30 @@ function inline(value: unknown, defs: Node, stack: string[]): unknown {
 }
 
 /**
+ * Zod's output mode lists a `.default()` field as required, since a parsed
+ * value always has it. A stored document written before the field existed
+ * lacks it, and would then fail every later update, so a defaulted field is
+ * left out of `required`; its type is still checked when it is present.
+ */
+function dropDefaultedFromRequired(
+	json: Record<string, unknown>,
+	shape: Record<string, z.ZodType>,
+): void {
+	const required = json['required'];
+	if (!Array.isArray(required)) return;
+	const kept = required.filter((key) => {
+		const type = (
+			shape[String(key)] as unknown as {
+				_zod?: { def?: { type?: string } };
+			}
+		)?._zod?.def?.type;
+		return type !== 'default' && type !== 'prefault';
+	});
+	if (kept.length === 0) delete json['required'];
+	else json['required'] = kept;
+}
+
+/**
  * A Zod schema as a MongoDB `$jsonSchema`, ready for a collection's validator.
  *
  * `z.toJSONSchema` alone is not one: MongoDB rejects `$schema`, `$ref`,
@@ -153,8 +177,15 @@ export function toMongoJsonSchema(schema: z.ZodType): Record<string, unknown> {
 		// it a bsonType instead, and `{}` is what it starts from.
 		unrepresentable: 'any',
 		override: (ctx) => {
-			const type = (ctx.zodSchema as { _zod: { def: { type: string } } })._zod
-				.def.type;
+			const def = (
+				ctx.zodSchema as {
+					_zod: { def: { type: string; shape?: Record<string, z.ZodType> } };
+				}
+			)._zod.def;
+			const type = def.type;
+			if (type === 'object' && def.shape !== undefined) {
+				dropDefaultedFromRequired(ctx.jsonSchema, def.shape);
+			}
 			if (type === 'date' && ctx.jsonSchema['bsonType'] === undefined) {
 				ctx.jsonSchema['bsonType'] = 'date';
 			}

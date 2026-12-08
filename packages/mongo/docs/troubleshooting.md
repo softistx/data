@@ -484,6 +484,14 @@ The usual cause is a field written but not declared: `z.object()` becomes
 through `raw` and through migrations are checked by the server too, and it is
 the only check they get.
 
+A document stored **before** a field existed is not refused for that field
+when the field has a `.default()`: the validator does not list a defaulted
+field in `required` (its type is still checked when present), so adding one is
+a safe, additive change. Run `sync` once to push the validator; older
+documents then accept updates, and reads fill the default. A field with no
+default is still required: make it `.optional()`, or give it a default, before
+old documents meet it.
+
 ### `Document 6721… of "users" is at version 4, not 3: it changed since it was read`
 
 **When:** `update(id, { version })` on a collection with the optimistic lock,
