@@ -47,7 +47,9 @@ server by [`sync`](sync.md).
 
 The schema is the one source of truth: `z.output` is what a read gives back,
 `z.input` what a write takes. A field with a default — `_id`, `createdAt` —
-is optional to write and always there once read.
+is optional to write and always there once read. The generated `$jsonSchema`
+validator does not list it in `required`, so a document stored before the
+field was added still accepts updates (its type is checked when present).
 
 ```ts
 import type { DocumentOf, ReadDocumentOf } from '@softistx/mongo';
