@@ -1,5 +1,11 @@
 # @softistx/mongo
 
+## 0.33.1
+
+### Patch Changes
+
+- [#484](https://github.com/softistx/data/pull/484) [`dd9a6d3`](https://github.com/softistx/data/commit/dd9a6d3e22f3009d79ff4ccc8555a49d582ef849) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Fix the generated `$jsonSchema` validator listing a field with a `.default()` as required. Adding a defaulted field to an existing collection no longer makes every older document fail updates with `Document failed validation`; the field's type is still checked when present.
+
 ## 0.33.0
 
 ### Minor Changes
