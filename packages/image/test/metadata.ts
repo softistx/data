@@ -62,20 +62,25 @@ function exifBody(options: ExifOptions = {}): Uint8Array {
 	return new Uint8Array(out);
 }
 
-/** A 132-byte ICC profile: a valid header (`acsp`) and an empty tag table. */
+/** The text a fixture profile carries, to search an output for. */
+export const ICC_TEXT = 'icc-secret-profile';
+
+/** An ICC profile: a valid header (`acsp`) and one `cprt` tag holding `ICC_TEXT`. */
 function iccProfile(): Uint8Array {
-	const profile = new Uint8Array(132);
+	const text = ascii(`text\0\0\0\0${ICC_TEXT}\0`);
+	const tableEnd = 128 + 4 + 12;
+	const size = tableEnd + text.length;
+	const profile = new Uint8Array(size);
 	const view = new DataView(profile.buffer);
-	view.setUint32(0, 132);
+	view.setUint32(0, size);
 	view.setUint32(8, 0x02100000);
-	profile.set(
-		[...'mntrRGB XYZ '].map((c) => c.charCodeAt(0)),
-		12,
-	);
-	profile.set(
-		[...'acsp'].map((c) => c.charCodeAt(0)),
-		36,
-	);
+	profile.set(ascii('mntrRGB XYZ '), 12);
+	profile.set(ascii('acsp'), 36);
+	view.setUint32(128, 1); // one tag
+	profile.set(ascii('cprt'), 132);
+	view.setUint32(136, tableEnd);
+	view.setUint32(140, text.length);
+	profile.set(text, tableEnd);
 	return profile;
 }
 
@@ -169,7 +174,7 @@ export function jpegMarkers(bytes: Uint8Array): number[] {
 	return markers;
 }
 
-/** The PNG with `tEXt`, `iTXt` and `eXIf` chunks (and `iCCP`) before its IDAT. */
+/** The PNG with `tEXt`, `zTXt`, `iTXt` and `eXIf` chunks (and `iCCP`) before its IDAT. */
 export function pngWithText(png: Uint8Array): Uint8Array {
 	const text = chunk('tEXt', ascii('Comment\0text-secret'));
 	const international = chunk(
@@ -180,11 +185,19 @@ export function pngWithText(png: Uint8Array): Uint8Array {
 			ascii('\0\0itxt-secret'),
 		]),
 	);
+	const compressed = chunk(
+		'zTXt',
+		concat([
+			ascii('Software\0\0'),
+			new Uint8Array(deflateSync(ascii('ztxt-secret'))),
+		]),
+	);
 	const withMeta = pngWithMetadata(png);
 	const at = idatOffset(withMeta);
 	return concat([
 		withMeta.subarray(0, at),
 		text,
+		compressed,
 		international,
 		withMeta.subarray(at),
 	]);
@@ -219,18 +232,19 @@ function riffChunk(type: string, payload: Uint8Array): Uint8Array {
 	return concat([header, payload, pad]);
 }
 
-/** The WebP wrapped in a `VP8X` header, with an `EXIF` and an `XMP ` chunk after its image. */
+/** The WebP wrapped in a `VP8X` header, with an `ICCP` chunk before its image and an `EXIF` and an `XMP ` chunk after it. */
 export function webpWithMetadata(
 	webp: Uint8Array,
 	size: { width: number; height: number },
 ): Uint8Array {
 	const extended = new Uint8Array(10);
-	extended[0] = 0x08 | 0x04; // EXIF and XMP present
+	extended[0] = 0x20 | 0x08 | 0x04; // ICC, EXIF and XMP present
 	extended.set(u24(size.width - 1), 4);
 	extended.set(u24(size.height - 1), 7);
 	const body = concat([
 		ascii('WEBP'),
 		riffChunk('VP8X', extended),
+		riffChunk('ICCP', iccProfile()),
 		webp.subarray(12), // the image's own chunk
 		riffChunk(
 			'EXIF',

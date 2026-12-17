@@ -2,6 +2,7 @@ import type { ImageInput } from '../input/read-input';
 import {
 	type RenderedImage,
 	type RenderFormatOption,
+	type RenderOptions,
 	renderImage,
 } from './render-image';
 
@@ -33,9 +34,10 @@ export function stripImage<F extends RenderFormatOption = 'same'>(
 	input: ImageInput,
 	options: StripOptions<F> = {},
 ): Promise<RenderedImage<F>> {
-	return renderImage(input, {
+	const render: RenderOptions<F> = {
 		...options,
 		fit: 'inside',
-		format: options.format ?? 'same',
-	} as never) as Promise<RenderedImage<F>>;
+		format: (options.format ?? 'same') as F,
+	};
+	return renderImage(input, render);
 }

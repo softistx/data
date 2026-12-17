@@ -20,8 +20,10 @@ import {
 	type RenderFormat,
 	type RenderFormatOption,
 	type RenderOptions,
+	refuseQuality,
 } from './options';
 import { insideTarget } from './size';
+import { stripMetadata } from './strip-metadata';
 
 export type {
 	CropRect,
@@ -120,6 +122,9 @@ export async function renderImage<F extends RenderFormatOption>(
 			'the upload is not a JPEG, PNG, WebP or HEIC',
 		);
 	}
+	const written = outputFormat(options.format, format);
+	// `'same'` resolved to a PNG: the same refusal as an explicit `'png'`.
+	if (written === 'png') refuseQuality(options.quality);
 	return limit(async () => {
 		signal?.throwIfAborted();
 		const image = await readDimensions(bytes, format, maxPixels);
@@ -140,23 +145,32 @@ export async function renderImage<F extends RenderFormatOption>(
 			size.fit === 'fill'
 				? { width: size.width, height: size.height }
 				: insideTarget(kept, size);
-		const written = outputFormat(options.format, format);
 		const encoding = { format: written, quality, maxPixels };
-		// Always through the clean PNG: Bun alone carries an ICC profile into its
-		// output, and `cropToPng` is what drops it (see `docs/guide/processing.md`).
-		const png = await cropToPng(
-			bytes,
-			format,
-			image,
-			crop ?? { x: 0, y: 0, ...image },
-			target,
-			maxPixels,
-		);
-		signal?.throwIfAborted();
-		const out = await encode(png, 'png', target, {
-			...encoding,
-			upright: false,
-		});
+		const realCrop =
+			crop !== undefined &&
+			(crop.x !== 0 ||
+				crop.y !== 0 ||
+				crop.width !== image.width ||
+				crop.height !== image.height);
+		let out: Uint8Array;
+		if (realCrop) {
+			// `Bun.Image` has no crop: the region is cut from a shrunk PNG.
+			const png = await cropToPng(
+				bytes,
+				format,
+				image,
+				crop,
+				target,
+				maxPixels,
+			);
+			signal?.throwIfAborted();
+			out = await encode(png, 'png', target, { ...encoding, upright: false });
+		} else {
+			out = await encode(bytes, format, target, { ...encoding, upright: true });
+		}
+		// Bun carries an ICC profile into what it encodes: drop every metadata
+		// block at the container level, whatever the path.
+		out = stripMetadata(out, written);
 		signal?.throwIfAborted();
 		return {
 			source: { format, ...image },

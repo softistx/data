@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { writePng } from '../../test/images';
 import {
+	ICC_TEXT,
 	jpegMarkers,
 	pngChunks,
 	pngWithText,
@@ -23,6 +24,11 @@ const base = scene(); // 400x200
 const png = writePng(base);
 const jpeg = () => new Bun.Image(png).jpeg().bytes();
 const text = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
+
+/** The flags byte of a WebP's `VP8X` chunk, 0 when it has none. */
+function webpFlags(bytes: Uint8Array): number {
+	return webpChunks(bytes)[0] === 'VP8X' ? (bytes[20] as number) : 0;
+}
 
 async function refused(
 	promise: Promise<unknown>,
@@ -138,31 +144,93 @@ describe('renderImage: metadata markers', () => {
 		expect(text(out.bytes)).not.toMatch(
 			/Exif|ICC_PROFILE|Photoshop|iptc-secret|comment-secret|trailer-secret/,
 		);
+		expect(text(out.bytes)).not.toContain(ICC_TEXT);
 		expect([...out.bytes.subarray(-2)]).toEqual([0xff, 0xd9]);
 	});
 
-	test('a PNG loses tEXt, iTXt, eXIf and iCCP', async () => {
+	test('a PNG loses tEXt, zTXt, iTXt, eXIf and iCCP', async () => {
 		const dirty = pngWithText(png);
 		expect(pngChunks(dirty)).toEqual(
-			expect.arrayContaining(['tEXt', 'iTXt', 'eXIf', 'iCCP']),
+			expect.arrayContaining(['tEXt', 'zTXt', 'iTXt', 'eXIf', 'iCCP']),
 		);
 		const out = await renderImage(dirty, { maxSide: 100, format: 'same' });
 		const kept = pngChunks(out.bytes);
 		for (const name of ['tEXt', 'iTXt', 'zTXt', 'eXIf', 'iCCP'])
 			expect(kept).not.toContain(name);
-		expect(text(out.bytes)).not.toMatch(/text-secret|itxt-secret/);
+		expect(text(out.bytes)).not.toMatch(/text-secret|itxt-secret|ztxt-secret/);
+		expect(text(out.bytes)).not.toContain(ICC_TEXT);
 	});
 
 	test('a WebP loses EXIF, XMP and ICCP', async () => {
 		const webp = await new Bun.Image(png).webp().bytes();
 		const dirty = webpWithMetadata(webp, { width: 400, height: 200 });
-		expect(webpChunks(dirty)).toEqual(expect.arrayContaining(['EXIF', 'XMP ']));
+		expect(webpChunks(dirty)).toEqual(
+			expect.arrayContaining(['ICCP', 'EXIF', 'XMP ']),
+		);
 		const out = await renderImage(dirty, { maxSide: 100, format: 'same' });
 		const kept = webpChunks(out.bytes);
 		for (const name of ['EXIF', 'XMP ', 'ICCP'])
 			expect(kept).not.toContain(name);
 		expect(text(out.bytes)).not.toMatch(/xmp-secret|Exif/);
+		expect(text(out.bytes)).not.toContain(ICC_TEXT);
+		// the VP8X flags no longer announce what was dropped
+		expect(webpFlags(out.bytes) & 0x2c).toBe(0);
 	});
+});
+
+describe('renderImage: metadata in fill mode', () => {
+	const crops = [
+		['without a crop', undefined],
+		['with a crop', { x: 20, y: 10, width: 200, height: 100 }],
+	] as const;
+	for (const [name, crop] of crops) {
+		test(`a JPEG is clean ${name}`, async () => {
+			const dirty = withIcc(
+				withComment(
+					withExif(await jpeg(), { orientation: 1, gps: true }),
+					'comment-secret',
+				),
+			);
+			const out = await renderImage(dirty, {
+				width: 100,
+				height: 50,
+				...(crop && { crop }),
+				format: 'jpeg',
+			});
+			const markers = jpegMarkers(out.bytes);
+			for (const marker of [0xe1, 0xe2, 0xfe])
+				expect(markers).not.toContain(marker);
+			expect(text(out.bytes)).not.toContain(ICC_TEXT);
+		});
+
+		test(`a PNG is clean ${name}`, async () => {
+			const out = await renderImage(pngWithText(png), {
+				width: 100,
+				height: 50,
+				...(crop && { crop }),
+				format: 'png',
+			});
+			const kept = pngChunks(out.bytes);
+			for (const chunkName of ['tEXt', 'zTXt', 'iTXt', 'eXIf', 'iCCP'])
+				expect(kept).not.toContain(chunkName);
+			expect(text(out.bytes)).not.toContain(ICC_TEXT);
+		});
+
+		test(`a WebP is clean ${name}`, async () => {
+			const webp = await new Bun.Image(png).webp().bytes();
+			const dirty = webpWithMetadata(webp, { width: 400, height: 200 });
+			const out = await renderImage(dirty, {
+				width: 100,
+				height: 50,
+				...(crop && { crop }),
+				format: 'webp',
+			});
+			const kept = webpChunks(out.bytes);
+			for (const chunkName of ['ICCP', 'EXIF', 'XMP '])
+				expect(kept).not.toContain(chunkName);
+			expect(text(out.bytes)).not.toContain(ICC_TEXT);
+		});
+	}
 });
 
 describe('stripImage', () => {
@@ -213,6 +281,17 @@ describe('renderImage: option refusals are ImageErrors', () => {
 			'INVALID_OPTIONS',
 			'options',
 		);
+	});
+
+	test("'same' resolving to PNG refuses a quality, like an explicit 'png'", async () => {
+		const options = { maxSide: 100, format: 'same', quality: 70 } as const;
+		const error = await rejection(renderImage(png, options));
+		expect(error).toBeInstanceOf(TypeError);
+		expect((error as Error).message).toMatch(
+			/quality applies to JPEG and WebP/,
+		);
+		// a JPEG upload keeps the quality
+		await renderImage(await jpeg(), options);
 	});
 
 	test('an unknown fit is a TypeError, like an unknown format', async () => {

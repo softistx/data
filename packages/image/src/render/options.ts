@@ -159,17 +159,22 @@ export function checkOptions(options: RenderOptions) {
 			`format must be 'jpeg', 'webp', 'png' or 'same', got ${String(format)}`,
 		);
 	}
-	if (format === 'png' && options.quality !== undefined) {
-		throw new TypeError(
-			'quality applies to JPEG and WebP only: a PNG is always lossless',
-		);
-	}
+	if (format === 'png') refuseQuality(options.quality);
 	return {
 		size: checkSize(options),
 		quality: whole('quality', options.quality ?? DEFAULT_QUALITY, 1, 100),
 		maxBytes: whole('maxBytes', options.maxBytes ?? DEFAULT_MAX_BYTES, 1),
 		maxPixels: whole('maxPixels', options.maxPixels ?? DEFAULT_MAX_PIXELS, 1),
 	};
+}
+
+/** A PNG is lossless: a `quality` beside it is a mistake of the caller. */
+export function refuseQuality(quality: number | undefined): void {
+	if (quality !== undefined) {
+		throw new TypeError(
+			'quality applies to JPEG and WebP only: a PNG is always lossless',
+		);
+	}
 }
 
 /** `'same'` as the upload's format; a HEIC is never written, so it becomes a JPEG. */
