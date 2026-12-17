@@ -42,7 +42,7 @@ bun add pdfjs-dist @napi-rs/canvas   # optional: only for @softistx/image/pdf
 
 | Subpath | Exports |
 | --- | --- |
-| `@softistx/image` | `defineImageSet`, `renderImage`, `stripImage`, `cropFromQuery`, `ImageError`, and the types `RenderOptions`, `RenderedImage`, `RenderFormat`, `CropRect`, `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
+| `@softistx/image` | `defineImageSet`, `renderImage`, `stripImage`, `cropFromQuery`, `ImageError`, and the types `RenderOptions`, `RenderedImage`, `RenderFormat`, `RenderFormatOption`, `FillSize`, `InsideSize`, `StripOptions`, `CropRect`, `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
 | `@softistx/image/pdf` | `renderPdfFirstPage`, and the types `PdfRenderOptions`, `PdfRenderedImage`, `PdfInput` (needs `pdfjs-dist` and `@napi-rs/canvas`) |
 | `@softistx/image/s3` | `bindImageStore`, `uploadImage`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
 
@@ -223,6 +223,8 @@ keeps the upload's own format (a HEIC becomes a JPEG).
 ```ts
 import { renderImage, stripImage } from '@softistx/image';
 
+const bytes = new Uint8Array(await request.arrayBuffer());
+
 const small = await renderImage(bytes, { maxSide: 1024, format: 'same' });
 // a 9000x2 upload gives 1024x1; a 600x400 one stays 600x400
 
@@ -235,6 +237,14 @@ Without a cap, a side over 8192 pixels is `TOO_LARGE` (reason `dimensions`),
 never a crash. An option out of range, or `maxSide` beside a `width`, is an
 `ImageError` with code `INVALID_OPTIONS`, so a handler that answers `ImageError`
 with a 422 never returns a 500 for it.
+
+**Migrating.** Until this release a bad `quality`, `width`, `height`,
+`maxBytes`, `maxPixels` or `crop` made `renderImage` throw a `TypeError`; it is
+now `ImageError('INVALID_OPTIONS')` (reason `options`), so a handler that
+answers only `ImageError` with a 4xx now covers it too, and a `TypeError`
+branch no longer sees it. A wrong kind of option (an unknown `format` or `fit`,
+or `quality` with PNG, explicit or through `format: 'same'` on a PNG upload)
+stays a `TypeError`.
 
 ## Thumbnail of a PDF
 
@@ -339,26 +349,30 @@ See [Render one picture](#render-one-picture).
 
 ```ts
 type CropRect = { x: number; y: number; width: number; height: number };
-type RenderOptions<F extends RenderFormatOption = RenderFormatOption> = {
+type RenderFormatOption = 'jpeg' | 'webp' | 'png' | 'same'; // 'same': the upload's own (a HEIC gives a JPEG)
+type CommonOptions<F extends RenderFormatOption> = {
 	crop?: CropRect; // upright picture; default: all of it
-	// A size: exact (stretched, never enlarged)...
-	width: number; // 1 to 8192
-	height: number; // 1 to 8192
-	// ...or inside (ratio kept, never enlarged): maxSide alone, or fit: 'inside' with a box.
-	maxSide?: number; // 1 to 8192, the long side's cap
-	fit?: 'fill' | 'inside'; // 'inside' with width and/or height, each optional
-	format: F; // 'jpeg' | 'webp' | 'png' | 'same'
-	quality?: number; // 1 to 100, default 80; a TypeError with 'png'
+	format: F;
+	quality?: number; // 1 to 100, default 80; a TypeError with 'png' (or 'same' on a PNG)
 	maxBytes?: number; // default 5 MiB
 	maxPixels?: number; // default 25 000 000
 	signal?: AbortSignal;
 };
+// Exactly width x height, stretched, never enlarged:
+type FillSize = { fit?: 'fill'; width: number; height: number; maxSide?: never };
+// The ratio kept, the long side capped, never enlarged: maxSide alone, or a box.
+type InsideSize =
+	| { fit?: 'inside'; maxSide: number; width?: never; height?: never }
+	| { fit: 'inside'; maxSide?: never; width?: number; height?: number };
+// Each side 1 to 8192.
+type RenderOptions<F extends RenderFormatOption = RenderFormatOption> =
+	CommonOptions<F> & (FillSize | InsideSize);
 type RenderedImage<F extends RenderFormatOption = RenderFormatOption> = {
 	source: { format: 'jpeg' | 'png' | 'webp' | 'heic'; width: number; height: number };
 	bytes: Uint8Array;
 	width: number;
 	height: number;
-	contentType: 'image/jpeg' | 'image/webp' | 'image/png'; // follows F
+	contentType: 'image/jpeg' | 'image/webp' | 'image/png'; // follows F; with 'same', the upload's own (a HEIC gives image/jpeg)
 };
 ```
 
@@ -588,6 +602,14 @@ Each is a `@ts-expect-error` case in `test/types/process.ts` or
   WebP is ignored, so a `crop` is in the stored frame for those.
 - **The wait queue behind `concurrency` is unbounded**, and each waiting call
   holds its upload's bytes (up to `maxBytes`). Cap uploads before `process`.
+- **`renderImage` option errors changed class.** A bad `quality`, size or limit
+  is `ImageError('INVALID_OPTIONS')`, no longer a `TypeError` (a bad `crop` was
+  already `INVALID_CROP`): a handler that mapped `TypeError` to a 500 and
+  `ImageError` to a 4xx now answers 4xx. Only the wrong kind of option stays a
+  `TypeError`.
+- **`fit: 'inside'` with no cap is not unbounded.** Without `maxSide`, `width`
+  or `height`, a picture whose long side is over 8192 pixels is `TOO_LARGE`
+  (`dimensions`) rather than capped: pass `maxSide` to shrink it.
 - **A bad `crop` is an `ImageError`** (`INVALID_CROP`), not a `RangeError`:
   answer it with a 4xx like the other refusals.
 
