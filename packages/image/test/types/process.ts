@@ -1,6 +1,6 @@
 // What `process` and `defineImageSet` refuse. Checked by `tsc --noEmit`, never run.
 import type { ImageInput, ImageSet, ImageSetOptions } from '../../src';
-import { ImageError } from '../../src';
+import { ImageError, renderImage, stripImage } from '../../src';
 import { defineImageSet } from '../../src/set/define-image-set';
 
 const set = defineImageSet({ sizes: [64] });
@@ -81,3 +81,26 @@ new ImageError('BAD_CROP', 'crop');
 new ImageError('INVALID_CROP', 'shape');
 void inputs;
 void notAnInput;
+
+// renderImage: a size is exact (width and height) or inside (maxSide, or a box).
+renderImage(new Uint8Array(), { maxSide: 1024, format: 'same' });
+renderImage(new Uint8Array(), { fit: 'inside', width: 800, format: 'jpeg' });
+renderImage(new Uint8Array(), { width: 8, height: 8, format: 'png' });
+
+// @ts-expect-error a maxSide cannot sit beside a width
+renderImage(new Uint8Array(), { maxSide: 8, width: 8, format: 'png' });
+
+// @ts-expect-error the exact size needs both sides
+renderImage(new Uint8Array(), { width: 8, format: 'png' });
+
+// @ts-expect-error a size is required: use maxSide or fit: 'inside'
+renderImage(new Uint8Array(), { format: 'png' });
+
+// stripImage keeps the size: no maxSide, no width, no height, no crop.
+stripImage(new Uint8Array(), { format: 'jpeg', quality: 70 });
+
+// @ts-expect-error stripImage has no maxSide: use renderImage to cap
+stripImage(new Uint8Array(), { maxSide: 1024 });
+
+// @ts-expect-error stripImage has no crop
+stripImage(new Uint8Array(), { crop: { x: 0, y: 0, width: 1, height: 1 } });

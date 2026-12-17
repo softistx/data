@@ -1,0 +1,7 @@
+---
+'@softistx/image': minor
+---
+
+`renderImage` keeps the ratio when asked: `maxSide` (or `fit: 'inside'` with a `width` and/or `height`) caps the long side without ever enlarging, applies the EXIF orientation first, and `format: 'same'` keeps the upload's format. New `stripImage(input)` re-encodes at the source size with every metadata block dropped. A side over 8192 pixels is a `TOO_LARGE` `ImageError` (`reason: 'dimensions'`), and an out-of-range or inconsistent option is a new `INVALID_OPTIONS` `ImageError` instead of a `TypeError`, so a handler that answers an `ImageError` with a 4xx no longer returns a 500. Every output of `renderImage` is now cleaned at the container level, so an ICC profile (JPEG APP2, PNG `iCCP`, WebP `ICCP` with its `VP8X` flag), which `Bun.Image` carries into its output, is dropped too, as documented; only a real crop goes through a shrunk PNG, which costs about twice the memory and roughly 15 times the time of the direct path (measured on a 4000x3000 JPEG: +18 MB and 10 ms against +35 MB and 150 ms).
+
+Migrating: a bad `quality`, `width`, `height`, `maxSide`, `maxBytes` or `maxPixels` that `renderImage` used to refuse with a `TypeError` is now `ImageError('INVALID_OPTIONS')` (`reason: 'options'`); a handler that answered only `ImageError` with a 4xx now answers these too. A wrong kind of option (an unknown `format` or `fit`, or `quality` with PNG, explicit or through `format: 'same'` on a PNG upload) stays a `TypeError`.

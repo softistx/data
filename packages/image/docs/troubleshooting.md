@@ -4,9 +4,10 @@ Two kinds of failure come out of this package.
 
 - **`ImageError`** is a refusal of the upload. It has a `code`
   (`TOO_LARGE`, `UNSUPPORTED_TYPE`, `UNDECODABLE`, `TOO_SMALL` or
-  `INVALID_CROP`) and a `reason` (`bytes`, `pixels`, `format`,
-  `heic-unavailable`, `decode`, `dimensions` or `crop`). It is raised before anything is stored, and its message never
-  quotes the uploaded bytes. When Bun's own error caused it, that error is
+  `INVALID_CROP` or `INVALID_OPTIONS`) and a `reason` (`bytes`, `pixels`, `format`,
+  `heic-unavailable`, `decode`, `dimensions`, `crop` or `options`). It is raised before anything is stored, and its message never
+  quotes the uploaded bytes. `INVALID_OPTIONS` comes from `renderImage` and
+  `stripImage` only: the options of `defineImageSet` stay a `TypeError`. When Bun's own error caused it, that error is
   `error.cause`.
 - **`TypeError` and `RangeError`** are for what the caller wrote: a bad option,
   an input of the wrong type, a size the set does not have. They
@@ -51,7 +52,9 @@ Any other error is not this package's: it is rethrown untouched (see
   - [`a crop is { x, y, width, height }, whole numbers: ...`](#renderimage)
   - [`a <w>x<h> crop at (<x>, <y>) does not fit the <w>x<h> image`](#renderimage)
   - [`the crop is <w>x<h>, under the <w>x<h> asked for`](#renderimage)
-  - [`format must be 'jpeg', 'webp' or 'png', got <value>` and the quality `TypeError`](#renderimage)
+  - [`the picture would be <w>x<h>, over 8192 on a side; cap it with maxSide`](#renderimage)
+  - [`<option> must be a whole number of <range>, got <value>` from `renderImage` (`INVALID_OPTIONS`)](#renderimage)
+  - [`format must be 'jpeg', 'webp', 'png' or 'same', got <value>` and the quality `TypeError`](#renderimage)
 - **Storage (`@softistx/image/s3`)**
   - [`<call>: size <n> is not one of the set's sizes (<sizes>)`](#call-size-n-is-not-one-of-the-sets-sizes-sizes)
   - [An S3 error from `replace`](#an-s3-error-from-replace)
@@ -597,17 +600,45 @@ await renderImage(blob, {
 });
 ```
 
-### `format must be 'jpeg', 'webp' or 'png', got <value>`, and the `quality` `TypeError`
+### `the picture would be <w>x<h>, over 8192 on a side; cap it with maxSide`
+
+`ImageError`, `code: 'TOO_LARGE'`, `reason: 'dimensions'`.
+
+**When:** `renderImage` with `fit: 'inside'` (or `stripImage`) and no cap, on a
+picture with a side over 8192 pixels, for example a 9000x2 strip.
+**Why:** an output side is 1 to 8192, and the picture is never enlarged, so
+without a cap there is nothing to bring it back in range. It is a refusal of
+the upload, not a bug.
+**Fix:** pass a `maxSide` (or a `width` and `height` box), or answer 413 or 422.
+
+```ts
+await renderImage(blob, { maxSide: 1024, format: 'same' }); // 9000x2 gives 1024x1
+```
+
+### `<option> must be a whole number of <range>, got <value>`, from `renderImage`
+
+`ImageError`, `code: 'INVALID_OPTIONS'`, `reason: 'options'`. The same code
+covers `maxSide cannot be set beside width or height`,
+`maxSide applies to fit: 'inside', not 'fill'` and
+`fit: 'fill' needs a width and a height; use maxSide or fit: 'inside' to keep the ratio`.
+
+**When:** `renderImage` or `stripImage` with a `width`, `height`, `maxSide`,
+`quality`, `maxBytes` or `maxPixels` that is not a whole number in range, or a
+combination that has no meaning.
+**Why:** sizes often come from a request, so a bad one is a refusal a handler
+answers with a 4xx, not a `TypeError` that would become a 500.
+**Fix:** keep sizes between 1 and 8192, set `maxSide` alone, or give both
+`width` and `height` for the exact size.
+
+### `format must be 'jpeg', 'webp', 'png' or 'same', got <value>`, `fit must be 'fill' or 'inside', got <value>`, and the `quality` `TypeError`
 
 `TypeError`.
 
-**When:** `renderImage` with another `format`, a `quality` beside
-`format: 'png'` (`quality applies to JPEG and WebP only: a PNG is always lossless`),
-or a `width`, `height`, `quality`, `maxBytes` or `maxPixels` that is not a whole
-number in range (`<option> must be a whole number of <range>, got <value>`).
+**When:** `renderImage` with another `format`, another `fit`, or a `quality`
+beside `format: 'png'` (`quality applies to JPEG and WebP only: a PNG is always lossless`).
 **Why:** these are the caller's code, checked on every call.
-**Fix:** pass `'jpeg'`, `'webp'` or `'png'`, leave `quality` out for PNG, and keep
-`width` and `height` between 1 and 8192.
+**Fix:** pass `'jpeg'`, `'webp'`, `'png'` or `'same'`, `'fill'` or `'inside'`, and
+leave `quality` out for PNG.
 
 ## Storage
 

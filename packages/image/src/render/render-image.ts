@@ -12,86 +12,32 @@ import {
 } from '../process/geometry';
 import { guarded, readDimensions, shrink } from '../process/process';
 import { createLimit } from '../set/limit';
-import { isWhole } from '../set/whole';
+import {
+	checkOptions,
+	outputFormat,
+	RENDER_CONTENT_TYPES,
+	type RenderedImage,
+	type RenderFormat,
+	type RenderFormatOption,
+	type RenderOptions,
+	refuseQuality,
+} from './options';
+import { insideTarget } from './size';
+import { stripMetadata } from './strip-metadata';
 
-/** The formats `renderImage` writes. */
-export type RenderFormat = 'jpeg' | 'webp' | 'png';
-
-/** The content type of each render format. */
-export const RENDER_CONTENT_TYPES = Object.freeze({
-	jpeg: 'image/jpeg',
-	webp: 'image/webp',
-	png: 'image/png',
-} as const);
-
-/** A rectangle to keep, in pixels of the auto-oriented picture. */
-export type CropRect = Rect;
-
-export type RenderOptions<F extends RenderFormat = RenderFormat> = {
-	/** The rectangle to keep. Default: the whole (upright) picture. */
-	crop?: CropRect;
-	/** The output width, 1 to 8192. The crop is never enlarged to it. */
-	width: number;
-	/** The output height, 1 to 8192. The crop is never enlarged to it. */
-	height: number;
-	format: F;
-	/** JPEG or WebP quality, 1 to 100. Default 80. Refused with `png`. */
-	quality?: number;
-	/** The upload's byte limit. Default 5 MiB. */
-	maxBytes?: number;
-	/** The most pixels the upload may claim. Default 25 000 000. */
-	maxPixels?: number;
-	/** Aborts the call: it rejects with the signal's reason. */
-	signal?: AbortSignal;
-};
-
-export type RenderedImage<F extends RenderFormat = RenderFormat> = {
-	/** The upload as read: its format and its oriented size. */
-	source: { format: SniffedFormat; width: number; height: number };
-	bytes: Uint8Array;
-	width: number;
-	height: number;
-	contentType: (typeof RENDER_CONTENT_TYPES)[F];
-};
-
-const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
-const DEFAULT_MAX_PIXELS = 25_000_000;
-const DEFAULT_QUALITY = 80;
-const MAX_SIDE = 8192;
+export type {
+	CropRect,
+	FillSize,
+	InsideSize,
+	RenderedImage,
+	RenderFormat,
+	RenderFormatOption,
+	RenderOptions,
+} from './options';
+export { RENDER_CONTENT_TYPES } from './options';
 
 /** Calls of `renderImage` decode two at a time, like a set's default. */
 const limit = createLimit(2);
-
-function whole(name: string, value: unknown, min: number, max?: number) {
-	if (!isWhole(value, min, max)) {
-		const range = max === undefined ? `${min} or more` : `${min} to ${max}`;
-		throw new TypeError(
-			`${name} must be a whole number of ${range}, got ${String(value)}`,
-		);
-	}
-	return value;
-}
-
-function checkOptions(options: RenderOptions) {
-	const { format } = options;
-	if (format !== 'jpeg' && format !== 'webp' && format !== 'png') {
-		throw new TypeError(
-			`format must be 'jpeg', 'webp' or 'png', got ${String(format)}`,
-		);
-	}
-	if (format === 'png' && options.quality !== undefined) {
-		throw new TypeError(
-			'quality applies to JPEG and WebP only: a PNG is always lossless',
-		);
-	}
-	return {
-		width: whole('width', options.width, 1, MAX_SIDE),
-		height: whole('height', options.height, 1, MAX_SIDE),
-		quality: whole('quality', options.quality ?? DEFAULT_QUALITY, 1, 100),
-		maxBytes: whole('maxBytes', options.maxBytes ?? DEFAULT_MAX_BYTES, 1),
-		maxPixels: whole('maxPixels', options.maxPixels ?? DEFAULT_MAX_PIXELS, 1),
-	};
-}
 
 function encode(
 	bytes: Uint8Array,
@@ -137,11 +83,68 @@ async function cropToPng(
 	return encodePng(region);
 }
 
-const coversImage = (crop: Rect, image: Dimensions) =>
-	crop.x === 0 &&
-	crop.y === 0 &&
-	crop.width === image.width &&
-	crop.height === image.height;
+/**
+ * The picture or its crop at the target size. Bun carries an ICC profile into
+ * what it encodes, so the caller drops the metadata at the container level.
+ */
+async function encodeRegion(
+	bytes: Uint8Array,
+	format: SniffedFormat,
+	image: Dimensions,
+	crop: Rect | undefined,
+	target: Dimensions,
+	encoding: Omit<Encoding, 'upright'>,
+	signal: AbortSignal | undefined,
+): Promise<Uint8Array> {
+	const realCrop =
+		crop !== undefined &&
+		(crop.x !== 0 ||
+			crop.y !== 0 ||
+			crop.width !== image.width ||
+			crop.height !== image.height);
+	if (!realCrop)
+		return encode(bytes, format, target, { ...encoding, upright: true });
+	// `Bun.Image` has no crop: the region is cut from a shrunk PNG.
+	const png = await cropToPng(
+		bytes,
+		format,
+		image,
+		crop,
+		target,
+		encoding.maxPixels,
+	);
+	signal?.throwIfAborted();
+	return encode(png, 'png', target, { ...encoding, upright: false });
+}
+
+function sniffOrRefuse(bytes: Uint8Array): SniffedFormat {
+	const format = sniffFormat(bytes);
+	if (format === undefined) {
+		throw new ImageError(
+			'UNSUPPORTED_TYPE',
+			'format',
+			'the upload is not a JPEG, PNG, WebP or HEIC',
+		);
+	}
+	return format;
+}
+
+/** The output size for the kept area: refuses a fill the area is too small for. */
+function targetOf(
+	size: ReturnType<typeof checkOptions>['size'],
+	kept: Dimensions,
+	cropped: boolean,
+): Dimensions {
+	if (size.fit !== 'fill') return insideTarget(kept, size);
+	if (kept.width < size.width || kept.height < size.height) {
+		throw new ImageError(
+			'TOO_SMALL',
+			'dimensions',
+			`the ${cropped ? 'crop' : 'image'} is ${kept.width}x${kept.height}, under the ${size.width}x${size.height} asked for`,
+		);
+	}
+	return { width: size.width, height: size.height };
+}
 
 /**
  * One picture from an upload: checked by its first bytes, the optional
@@ -150,6 +153,11 @@ const coversImage = (crop: Rect, image: Dimensions) =>
  * orientation and refusals as `ImageSet.process`; `INVALID_CROP` for a
  * rectangle that is badly shaped or outside the picture, `TOO_SMALL` when the
  * crop is smaller than `width` x `height` on either side.
+ *
+ * With `maxSide` (or `fit: 'inside'` and a `width` and/or `height`) the ratio
+ * is kept and the long side capped instead: nothing is enlarged, and a
+ * `format: 'same'` keeps the upload's format. A side over 8192 pixels is
+ * `TOO_LARGE` (`dimensions`), and an option out of range is `INVALID_OPTIONS`.
  *
  * ```ts
  * const { bytes, contentType } = await renderImage(blob, {
@@ -160,60 +168,37 @@ const coversImage = (crop: Rect, image: Dimensions) =>
  * });
  * ```
  */
-export async function renderImage<F extends RenderFormat>(
+export async function renderImage<F extends RenderFormatOption>(
 	input: ImageInput,
 	options: RenderOptions<F>,
 ): Promise<RenderedImage<F>> {
-	const { width, height, quality, maxBytes, maxPixels } = checkOptions(options);
+	const { size, quality, maxBytes, maxPixels } = checkOptions(options);
 	const { signal, crop } = options;
 	signal?.throwIfAborted();
 	const bytes = await readInput(input, maxBytes);
 	signal?.throwIfAborted();
-	const format = sniffFormat(bytes);
-	if (format === undefined) {
-		throw new ImageError(
-			'UNSUPPORTED_TYPE',
-			'format',
-			'the upload is not a JPEG, PNG, WebP or HEIC',
-		);
-	}
+	const format = sniffOrRefuse(bytes);
+	const written = outputFormat(options.format, format);
+	// `'same'` resolved to a PNG: the same refusal as an explicit `'png'`.
+	if (written === 'png') refuseQuality(options.quality);
 	return limit(async () => {
 		signal?.throwIfAborted();
 		const image = await readDimensions(bytes, format, maxPixels);
 		signal?.throwIfAborted();
 		if (crop !== undefined) assertRectFits(crop, image);
-		const kept = crop ?? image;
-		if (kept.width < width || kept.height < height) {
-			throw new ImageError(
-				'TOO_SMALL',
-				'dimensions',
-				`the ${crop ? 'crop' : 'image'} is ${kept.width}x${kept.height}, under the ${width}x${height} asked for`,
-			);
-		}
-		const target = { width, height };
-		const encoding = { format: options.format, quality, maxPixels };
-		let out: Uint8Array;
-		if (crop === undefined || coversImage(crop, image)) {
-			out = await encode(bytes, format, target, { ...encoding, upright: true });
-		} else {
-			const png = await cropToPng(
-				bytes,
-				format,
-				image,
-				crop,
-				target,
-				maxPixels,
-			);
-			signal?.throwIfAborted();
-			out = await encode(png, 'png', target, { ...encoding, upright: false });
-		}
+		const target = targetOf(size, crop ?? image, crop !== undefined);
+		const encoding = { format: written, quality, maxPixels };
+		const out = stripMetadata(
+			await encodeRegion(bytes, format, image, crop, target, encoding, signal),
+			written,
+		);
 		signal?.throwIfAborted();
 		return {
 			source: { format, ...image },
 			bytes: out,
-			width,
-			height,
-			contentType: RENDER_CONTENT_TYPES[options.format],
-		};
+			width: target.width,
+			height: target.height,
+			contentType: RENDER_CONTENT_TYPES[written],
+		} as RenderedImage<F>;
 	});
 }
