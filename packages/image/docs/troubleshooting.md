@@ -6,7 +6,8 @@ Two kinds of failure come out of this package.
   (`TOO_LARGE`, `UNSUPPORTED_TYPE`, `UNDECODABLE`, `TOO_SMALL` or
   `INVALID_CROP` or `INVALID_OPTIONS`) and a `reason` (`bytes`, `pixels`, `format`,
   `heic-unavailable`, `decode`, `dimensions`, `crop` or `options`). It is raised before anything is stored, and its message never
-  quotes the uploaded bytes. When Bun's own error caused it, that error is
+  quotes the uploaded bytes. `INVALID_OPTIONS` comes from `renderImage` and
+  `stripImage` only: the options of `defineImageSet` stay a `TypeError`. When Bun's own error caused it, that error is
   `error.cause`.
 - **`TypeError` and `RangeError`** are for what the caller wrote: a bad option,
   an input of the wrong type, a size the set does not have. They

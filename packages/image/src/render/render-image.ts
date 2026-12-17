@@ -84,6 +84,69 @@ async function cropToPng(
 }
 
 /**
+ * The picture or its crop at the target size. Bun carries an ICC profile into
+ * what it encodes, so the caller drops the metadata at the container level.
+ */
+async function encodeRegion(
+	bytes: Uint8Array,
+	format: SniffedFormat,
+	image: Dimensions,
+	crop: Rect | undefined,
+	target: Dimensions,
+	encoding: Omit<Encoding, 'upright'>,
+	signal: AbortSignal | undefined,
+): Promise<Uint8Array> {
+	const realCrop =
+		crop !== undefined &&
+		(crop.x !== 0 ||
+			crop.y !== 0 ||
+			crop.width !== image.width ||
+			crop.height !== image.height);
+	if (!realCrop)
+		return encode(bytes, format, target, { ...encoding, upright: true });
+	// `Bun.Image` has no crop: the region is cut from a shrunk PNG.
+	const png = await cropToPng(
+		bytes,
+		format,
+		image,
+		crop,
+		target,
+		encoding.maxPixels,
+	);
+	signal?.throwIfAborted();
+	return encode(png, 'png', target, { ...encoding, upright: false });
+}
+
+function sniffOrRefuse(bytes: Uint8Array): SniffedFormat {
+	const format = sniffFormat(bytes);
+	if (format === undefined) {
+		throw new ImageError(
+			'UNSUPPORTED_TYPE',
+			'format',
+			'the upload is not a JPEG, PNG, WebP or HEIC',
+		);
+	}
+	return format;
+}
+
+/** The output size for the kept area: refuses a fill the area is too small for. */
+function targetOf(
+	size: ReturnType<typeof checkOptions>['size'],
+	kept: Dimensions,
+	cropped: boolean,
+): Dimensions {
+	if (size.fit !== 'fill') return insideTarget(kept, size);
+	if (kept.width < size.width || kept.height < size.height) {
+		throw new ImageError(
+			'TOO_SMALL',
+			'dimensions',
+			`the ${cropped ? 'crop' : 'image'} is ${kept.width}x${kept.height}, under the ${size.width}x${size.height} asked for`,
+		);
+	}
+	return { width: size.width, height: size.height };
+}
+
+/**
  * One picture from an upload: checked by its first bytes, the optional
  * rectangle `crop` kept, resized to `width` x `height` (never enlarged) and
  * encoded as JPEG, WebP or PNG with every metadata stripped. Same limits,
@@ -114,14 +177,7 @@ export async function renderImage<F extends RenderFormatOption>(
 	signal?.throwIfAborted();
 	const bytes = await readInput(input, maxBytes);
 	signal?.throwIfAborted();
-	const format = sniffFormat(bytes);
-	if (format === undefined) {
-		throw new ImageError(
-			'UNSUPPORTED_TYPE',
-			'format',
-			'the upload is not a JPEG, PNG, WebP or HEIC',
-		);
-	}
+	const format = sniffOrRefuse(bytes);
 	const written = outputFormat(options.format, format);
 	// `'same'` resolved to a PNG: the same refusal as an explicit `'png'`.
 	if (written === 'png') refuseQuality(options.quality);
@@ -130,47 +186,12 @@ export async function renderImage<F extends RenderFormatOption>(
 		const image = await readDimensions(bytes, format, maxPixels);
 		signal?.throwIfAborted();
 		if (crop !== undefined) assertRectFits(crop, image);
-		const kept = crop ?? image;
-		if (
-			size.fit === 'fill' &&
-			(kept.width < size.width || kept.height < size.height)
-		) {
-			throw new ImageError(
-				'TOO_SMALL',
-				'dimensions',
-				`the ${crop ? 'crop' : 'image'} is ${kept.width}x${kept.height}, under the ${size.width}x${size.height} asked for`,
-			);
-		}
-		const target =
-			size.fit === 'fill'
-				? { width: size.width, height: size.height }
-				: insideTarget(kept, size);
+		const target = targetOf(size, crop ?? image, crop !== undefined);
 		const encoding = { format: written, quality, maxPixels };
-		const realCrop =
-			crop !== undefined &&
-			(crop.x !== 0 ||
-				crop.y !== 0 ||
-				crop.width !== image.width ||
-				crop.height !== image.height);
-		let out: Uint8Array;
-		if (realCrop) {
-			// `Bun.Image` has no crop: the region is cut from a shrunk PNG.
-			const png = await cropToPng(
-				bytes,
-				format,
-				image,
-				crop,
-				target,
-				maxPixels,
-			);
-			signal?.throwIfAborted();
-			out = await encode(png, 'png', target, { ...encoding, upright: false });
-		} else {
-			out = await encode(bytes, format, target, { ...encoding, upright: true });
-		}
-		// Bun carries an ICC profile into what it encodes: drop every metadata
-		// block at the container level, whatever the path.
-		out = stripMetadata(out, written);
+		const out = stripMetadata(
+			await encodeRegion(bytes, format, image, crop, target, encoding, signal),
+			written,
+		);
 		signal?.throwIfAborted();
 		return {
 			source: { format, ...image },

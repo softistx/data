@@ -37,16 +37,31 @@ const DROPPED_SEGMENTS = new Set([
 	0xef, 0xfe,
 ]);
 
+function isStandalone(marker: number): boolean {
+	return marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8);
+}
+
 function stripJpeg(bytes: Uint8Array): Uint8Array {
+	if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
 	const kept: Uint8Array[] = [bytes.subarray(0, 2)];
 	let at = 2;
-	while (at + 4 <= bytes.length && bytes[at] === 0xff) {
-		const marker = bytes[at + 1] as number;
+	while (at + 2 <= bytes.length && bytes[at] === 0xff) {
+		let start = at;
+		while (bytes[start + 1] === 0xff) start++; // fill bytes before a marker
+		const marker = bytes[start + 1] as number;
 		if (marker === 0xda) break; // SOS: the scan runs to the end
+		if (isStandalone(marker)) {
+			kept.push(bytes.subarray(start, start + 2));
+			at = start + 2;
+			continue;
+		}
+		if (start + 4 > bytes.length) return bytes;
 		const end =
-			at + 2 + (((bytes[at + 2] as number) << 8) | (bytes[at + 3] as number));
+			start +
+			2 +
+			(((bytes[start + 2] as number) << 8) | (bytes[start + 3] as number));
 		if (end > bytes.length) return bytes;
-		if (!DROPPED_SEGMENTS.has(marker)) kept.push(bytes.subarray(at, end));
+		if (!DROPPED_SEGMENTS.has(marker)) kept.push(bytes.subarray(start, end));
 		at = end;
 	}
 	kept.push(bytes.subarray(at));
@@ -81,6 +96,13 @@ const DROPPED_RIFF = new Set(['ICCP', 'EXIF', 'XMP ']);
 const VP8X_METADATA_FLAGS = 0x20 | 0x08 | 0x04; // ICC, EXIF, XMP
 
 function stripWebp(bytes: Uint8Array): Uint8Array {
+	if (
+		bytes.length < 12 ||
+		String.fromCharCode(...bytes.subarray(0, 4)) !== 'RIFF' ||
+		String.fromCharCode(...bytes.subarray(8, 12)) !== 'WEBP'
+	) {
+		return bytes;
+	}
 	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const kept: Uint8Array[] = [];
 	let at = 12;

@@ -138,4 +138,10 @@ wrong kind of option (an unknown `format` or `fit`, a `quality` with `png`) is a
 
 ## Memory and concurrency of `renderImage`
 
-`Bun.Image` decodes the upload in full, up to `maxPixels` (25 million pixels, roughly 100 MB as RGBA) per call, and shrinks and encodes it in one pass; the metadata blocks of the result are then dropped at the container level, with no pixel decoded (`Bun.Image` itself carries an ICC profile into its output). Only a real crop (a rectangle smaller than the picture) goes through a shrunk PNG that is read while it inflates, which costs more. Measured with `/usr/bin/time -l` on Bun 1.4.5, a 4000x3000 JPEG capped to 1024 on the long side added about 18 MB of peak resident memory and took about 10 ms with no crop, and about 35 MB and 150 ms with a crop of the whole picture minus one pixel on each side; the figure grows with the upload's pixels, so rely on `maxPixels` as the bound. `renderImage` has its own limit of two simultaneous decodes, separate from the one of an image set and not configurable. `signal` is checked between steps, not in the middle of a decode. With `fit: 'fill'`, give a crop of the same ratio as `width` by `height`, or the picture is stretched.
+`Bun.Image` decodes the upload in full, up to `maxPixels` (25 million pixels, roughly 100 MB as RGBA) per call, and shrinks and encodes it in one pass; the metadata blocks of the result are then dropped at the container level, with no pixel decoded (`Bun.Image` itself carries an ICC profile into its output).
+
+Only a real crop (a rectangle smaller than the picture) goes through a shrunk PNG that is read while it inflates, which costs more.
+
+Measured with `/usr/bin/time -l` on Bun 1.4.5 on a 4000x3000 JPEG capped to 1024 on the long side added about 18 MB of peak resident memory and took about 10 ms with no crop, and about 35 MB and 150 ms with a crop of the whole picture minus one pixel on each side; the figures (18 MB and 35 MB) are for that 4000x3000 JPEG and grow with the upload's pixels, so rely on `maxPixels` as the bound.
+
+`renderImage` has its own limit of two simultaneous decodes, separate from the one of an image set and not configurable. `signal` is checked between steps, not in the middle of a decode. With `fit: 'fill'`, give a crop of the same ratio as `width` by `height`, or the picture is stretched.

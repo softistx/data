@@ -2,7 +2,9 @@
 
 Avatar and photo uploads on **Bun's own `Bun.Image`**: an upload is checked by
 its first bytes, cropped to a square, resized and re-encoded to WebP (or PNG), with
-every piece of metadata stripped. `renderImage` makes one picture of any ratio, from a rectangle, as JPEG too, or keeps the ratio under a cap; `stripImage` only drops the metadata. Refusals are thrown before anything is
+every piece of metadata stripped. `renderImage` makes one picture of any ratio,
+from a rectangle, as JPEG too, or keeps the ratio under a cap; `stripImage` only
+drops the metadata. Refusals are thrown before anything is
 stored, and `@softistx/image/s3` stores the result in a `@softistx/s3` bucket.
 
 ```ts
@@ -186,8 +188,9 @@ Orientation is applied for a JPEG only; a PNG or WebP orientation tag is ignored
 ## Render one picture
 
 `defineImageSet` makes squares. For one picture of any ratio, optionally a
-rectangle of the upload, and as **JPEG**, WebP or PNG, call `renderImage`. It
-takes the same input types and applies the same checks as a set: the first-bytes
+rectangle of the upload, and as **JPEG**, WebP or PNG (or `format: 'same'`, the
+upload's own), call `renderImage`; `stripImage` re-encodes at the source size
+with the metadata dropped. `renderImage` takes the same input types and applies the same checks as a set: the first-bytes
 sniffing, `maxBytes` and `maxPixels`, EXIF orientation, every metadata
 stripped, and at most two decodes at a time.
 
@@ -236,10 +239,10 @@ const clean = await stripImage(bytes); // same format, same size, metadata dropp
 Without a cap, a side over 8192 pixels is `TOO_LARGE` (reason `dimensions`),
 never a crash. An option out of range, or `maxSide` beside a `width`, is an
 `ImageError` with code `INVALID_OPTIONS`, so a handler that answers `ImageError`
-with a 422 never returns a 500 for it.
+with a 400 never returns a 500 for it.
 
 **Migrating.** Until this release a bad `quality`, `width`, `height`,
-`maxBytes`, `maxPixels` or `crop` made `renderImage` throw a `TypeError`; it is
+`maxSide`, `maxBytes` or `maxPixels` made `renderImage` throw a `TypeError`; it is
 now `ImageError('INVALID_OPTIONS')` (reason `options`), so a handler that
 answers only `ImageError` with a 4xx now covers it too, and a `TypeError`
 branch no longer sees it. A wrong kind of option (an unknown `format` or `fit`,
@@ -278,6 +281,7 @@ lossless WebP. `quality` and `lossless` are WebP's: either one beside
 ```ts
 import { defineImageSet } from '@softistx/image';
 
+const bytes = new Uint8Array(await request.arrayBuffer());
 const forPdf = defineImageSet({ sizes: [512], format: 'png' });
 const [logo] = (await forPdf.process(bytes)).variants;
 await Bun.write(`logo-512.${forPdf.format}`, logo.bytes); // image/png
@@ -292,6 +296,7 @@ file.
 ```ts
 import { defineImageSet } from '@softistx/image';
 
+const bytes = new Uint8Array(await request.arrayBuffer());
 const [large, small] = (await defineImageSet().process(bytes)).variants;
 await Bun.write('avatar-256.webp', large.bytes);
 await Bun.write('avatar-64.webp', small.bytes);
