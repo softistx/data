@@ -21,7 +21,14 @@ export type ImageErrorCode =
 	 * does not fit the image. It can come from a request, so it is a refusal
 	 * to answer with a 4xx, not a bug to answer with a 500.
 	 */
-	| 'INVALID_CROP';
+	| 'INVALID_CROP'
+	/**
+	 * An option of `renderImage` or `stripImage` is out of range or
+	 * inconsistent (a side over 8192, a `maxSide` beside a `width`). The
+	 * values often come from a request, so it is a refusal to answer with a
+	 * 4xx, not a bug.
+	 */
+	| 'INVALID_OPTIONS';
 
 /**
  * Why a refusal happened, for a caller that answers differently per cause.
@@ -33,8 +40,10 @@ export type ImageErrorCode =
  * - `heic-unavailable`: a HEIC, on a machine whose Bun cannot decode one
  *   (Linux; HEIC decodes on macOS and Windows only).
  * - `decode`: the format is right and the content is damaged or unsupported.
- * - `dimensions`: the image is under the smallest side asked for.
+ * - `dimensions`: the image is under the smallest side asked for, or a side
+ *   is over 8192 pixels (`TOO_LARGE`, with `fit: 'inside'`).
  * - `crop`: the crop is badly shaped, or does not fit the image.
+ * - `options`: an option is out of range or inconsistent.
  */
 export type ImageErrorReason =
 	| 'bytes'
@@ -43,7 +52,8 @@ export type ImageErrorReason =
 	| 'heic-unavailable'
 	| 'decode'
 	| 'dimensions'
-	| 'crop';
+	| 'crop'
+	| 'options';
 
 /**
  * This package's error class for refusals. Every one of them is thrown

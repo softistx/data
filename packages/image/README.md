@@ -2,7 +2,7 @@
 
 Avatar and photo uploads on **Bun's own `Bun.Image`**: an upload is checked by
 its first bytes, cropped to a square, resized and re-encoded to WebP (or PNG), with
-every piece of metadata stripped. `renderImage` makes one picture of any ratio, from a rectangle, as JPEG too. Refusals are thrown before anything is
+every piece of metadata stripped. `renderImage` makes one picture of any ratio, from a rectangle, as JPEG too, or keeps the ratio under a cap; `stripImage` only drops the metadata. Refusals are thrown before anything is
 stored, and `@softistx/image/s3` stores the result in a `@softistx/s3` bucket.
 
 ```ts
@@ -42,7 +42,7 @@ bun add pdfjs-dist @napi-rs/canvas   # optional: only for @softistx/image/pdf
 
 | Subpath | Exports |
 | --- | --- |
-| `@softistx/image` | `defineImageSet`, `renderImage`, `cropFromQuery`, `ImageError`, and the types `RenderOptions`, `RenderedImage`, `RenderFormat`, `CropRect`, `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
+| `@softistx/image` | `defineImageSet`, `renderImage`, `stripImage`, `cropFromQuery`, `ImageError`, and the types `RenderOptions`, `RenderedImage`, `RenderFormat`, `CropRect`, `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
 | `@softistx/image/pdf` | `renderPdfFirstPage`, and the types `PdfRenderOptions`, `PdfRenderedImage`, `PdfInput` (needs `pdfjs-dist` and `@napi-rs/canvas`) |
 | `@softistx/image/s3` | `bindImageStore`, `uploadImage`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
 
@@ -77,6 +77,7 @@ app.post('/avatar', async (c) => {
 				UNDECODABLE: 422,
 				TOO_SMALL: 422,
 				INVALID_CROP: 400,
+				INVALID_OPTIONS: 400,
 			} as const satisfies Record<ImageErrorCode, number>;
 			return c.json(
 				{ error: error.code, reason: error.reason },
@@ -212,6 +213,29 @@ either side is `TOO_SMALL`, so a caller clamps its target to the crop. Without
 (`x`, `y` of 0 or more, `width`, `height` of 1 or more) or does not fit the
 picture is `INVALID_CROP`. `signal` aborts the call with its reason.
 
+### Keep the ratio, cap the long side
+
+For an avatar or any picture you only want bounded, pass `maxSide` instead of
+`width` and `height`. The ratio is kept, the EXIF orientation is applied first,
+every metadata block is dropped, and nothing is ever enlarged. `format: 'same'`
+keeps the upload's own format (a HEIC becomes a JPEG).
+
+```ts
+import { renderImage, stripImage } from '@softistx/image';
+
+const small = await renderImage(bytes, { maxSide: 1024, format: 'same' });
+// a 9000x2 upload gives 1024x1; a 600x400 one stays 600x400
+
+const boxed = await renderImage(bytes, { fit: 'inside', width: 800, height: 600, format: 'webp' });
+
+const clean = await stripImage(bytes); // same format, same size, metadata dropped
+```
+
+Without a cap, a side over 8192 pixels is `TOO_LARGE` (reason `dimensions`),
+never a crash. An option out of range, or `maxSide` beside a `width`, is an
+`ImageError` with code `INVALID_OPTIONS`, so a handler that answers `ImageError`
+with a 422 never returns a 500 for it.
+
 ## Thumbnail of a PDF
 
 `renderPdfFirstPage` draws page 1 of a PDF as JPEG, WebP or PNG, with the same
@@ -310,27 +334,47 @@ type ImageVariant<F extends ImageFormat = ImageFormat> = {
 
 ### `renderImage(input, options)`
 
-`<F extends 'jpeg' | 'webp' | 'png'>(input: ImageInput, options: RenderOptions<F>) => Promise<RenderedImage<F>>`.
+`<F extends 'jpeg' | 'webp' | 'png' | 'same'>(input: ImageInput, options: RenderOptions<F>) => Promise<RenderedImage<F>>`.
 See [Render one picture](#render-one-picture).
 
 ```ts
 type CropRect = { x: number; y: number; width: number; height: number };
-type RenderOptions<F extends RenderFormat = RenderFormat> = {
+type RenderOptions<F extends RenderFormatOption = RenderFormatOption> = {
 	crop?: CropRect; // upright picture; default: all of it
+	// A size: exact (stretched, never enlarged)...
 	width: number; // 1 to 8192
 	height: number; // 1 to 8192
-	format: F; // 'jpeg' | 'webp' | 'png'
+	// ...or inside (ratio kept, never enlarged): maxSide alone, or fit: 'inside' with a box.
+	maxSide?: number; // 1 to 8192, the long side's cap
+	fit?: 'fill' | 'inside'; // 'inside' with width and/or height, each optional
+	format: F; // 'jpeg' | 'webp' | 'png' | 'same'
 	quality?: number; // 1 to 100, default 80; a TypeError with 'png'
 	maxBytes?: number; // default 5 MiB
 	maxPixels?: number; // default 25 000 000
 	signal?: AbortSignal;
 };
-type RenderedImage<F extends RenderFormat = RenderFormat> = {
+type RenderedImage<F extends RenderFormatOption = RenderFormatOption> = {
 	source: { format: 'jpeg' | 'png' | 'webp' | 'heic'; width: number; height: number };
 	bytes: Uint8Array;
 	width: number;
 	height: number;
 	contentType: 'image/jpeg' | 'image/webp' | 'image/png'; // follows F
+};
+```
+
+### `stripImage(input, options?)`
+
+`<F extends 'jpeg' | 'webp' | 'png' | 'same' = 'same'>(input: ImageInput, options?: StripOptions<F>) => Promise<RenderedImage<F>>`.
+`renderImage(input, { fit: 'inside', format: 'same' })`: the picture upright,
+re-encoded at its own size, every metadata block dropped.
+
+```ts
+type StripOptions<F> = {
+	format?: F; // default 'same'
+	quality?: number;
+	maxBytes?: number;
+	maxPixels?: number;
+	signal?: AbortSignal;
 };
 ```
 
@@ -370,7 +414,8 @@ type ImageErrorCode =
 	| 'UNSUPPORTED_TYPE'
 	| 'UNDECODABLE'
 	| 'TOO_SMALL'
-	| 'INVALID_CROP';
+	| 'INVALID_CROP'
+	| 'INVALID_OPTIONS';
 type ImageErrorReason =
 	| 'bytes'
 	| 'pixels'
@@ -378,7 +423,8 @@ type ImageErrorReason =
 	| 'heic-unavailable'
 	| 'decode'
 	| 'dimensions'
-	| 'crop';
+	| 'crop'
+	| 'options';
 ```
 
 ### `cropFromQuery(params)`
@@ -453,6 +499,8 @@ check failed. Every one is thrown before anything is stored.
 | `UNDECODABLE` | `decode` | the format is right and the content is damaged or unsupported (for a PDF: damaged, password-protected or without a page) |
 | `TOO_SMALL` | `dimensions` | the short side, or the crop, is under `minSide`; for `renderImage`, the crop (or picture) is smaller than `width` x `height` on either side |
 | `INVALID_CROP` | `crop` | the `crop` is not three whole numbers of 0 or more (`{ x, y, width, height }` for `renderImage`), or does not fit the image |
+| `INVALID_OPTIONS` | `options` | a `renderImage` or `stripImage` option is out of range (a side over 8192, a bad `quality`, `maxBytes` or `maxPixels`) or inconsistent (`maxSide` beside `width`, no size in the exact mode) |
+| `TOO_LARGE` | `dimensions` | with `fit: 'inside'` and no cap, a side of the output would be over 8192 pixels: pass `maxSide` |
 
 ```ts
 import { defineImageSet, ImageError } from '@softistx/image';
@@ -467,7 +515,7 @@ try {
 ```
 
 Other errors (an S3 failure, an out-of-memory) are not turned into an
-`ImageError`. A bad **option** or a wrong **input type** is a `TypeError`, and a
+`ImageError`. A bad **option** of a set, a wrong kind of `renderImage` option (an unknown `format` or `fit`, a `quality` with `png`) or a wrong **input type** is a `TypeError`, and a
 `size` the store does not have is a `RangeError`: all three are the caller's
 code, not the upload.
 
@@ -478,7 +526,9 @@ The exact messages of the other errors, each explained in
 - `TypeError`: [`a stream chunk must be a Uint8Array`](docs/troubleshooting.md#a-stream-chunk-must-be-a-uint8array)
 - `TypeError` from an option: [`<option> must be a whole number of <min> or more, got <value>`, `<option> must be a whole number of <min> to <max>, got <value>`, `sizes must be a non-empty array of whole numbers`, `sizes must be unique, got [<sizes>]`](docs/troubleshooting.md#input-and-options)
 - `ImageError` `INVALID_CROP`: [`a crop is { x, y, size }, three whole numbers of 0 or more`](docs/troubleshooting.md#a-crop-is--x-y-size--three-whole-numbers-of-0-or-more)
-- `TypeError` from `renderImage`: [`format must be 'jpeg', 'webp' or 'png', got <value>`, `quality applies to JPEG and WebP only: a PNG is always lossless`](docs/troubleshooting.md#renderimage)
+- `TypeError` from `renderImage`: [`format must be 'jpeg', 'webp', 'png' or 'same', got <value>`, `fit must be 'fill' or 'inside', got <value>`, `quality applies to JPEG and WebP only: a PNG is always lossless`](docs/troubleshooting.md#renderimage)
+- `ImageError` `INVALID_OPTIONS` from `renderImage`: [`<option> must be a whole number of <range>, got <value>`, `maxSide cannot be set beside width or height`](docs/troubleshooting.md#renderimage)
+- `ImageError` `TOO_LARGE` from `renderImage`: [`the picture would be <w>x<h>, over 8192 on a side; cap it with maxSide`](docs/troubleshooting.md#renderimage)
 - `ImageError` `INVALID_CROP` from `renderImage`: [`a crop is { x, y, width, height }, whole numbers: ...`, `a <w>x<h> crop at (<x>, <y>) does not fit the <w>x<h> image`](docs/troubleshooting.md#renderimage)
 - `ImageError` `TOO_SMALL` from `renderImage`: [`the crop is <w>x<h>, under the <w>x<h> asked for`](docs/troubleshooting.md#renderimage)
 - `ImageError` `INVALID_CROP`: [`a <size>px crop at (<x>, <y>) does not fit the <w>x<h> image`](docs/troubleshooting.md#a-sizepx-crop-at-x-y-does-not-fit-the-wxh-image)

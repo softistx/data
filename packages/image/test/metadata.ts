@@ -132,3 +132,118 @@ export function webpChunks(bytes: Uint8Array): string[] {
 	}
 	return names;
 }
+
+/** The JPEG with an APP13 (Photoshop IPTC) segment spliced in after its SOI. */
+export function withIptc(jpeg: Uint8Array): Uint8Array {
+	const app13 = segment(
+		0xed,
+		concat([ascii('Photoshop 3.0\0'), ascii('8BIM'), ascii('iptc-secret')]),
+	);
+	return concat([jpeg.subarray(0, 2), app13, jpeg.subarray(2)]);
+}
+
+/** The JPEG with a COM segment spliced in after its SOI. */
+export function withComment(jpeg: Uint8Array, text: string): Uint8Array {
+	return concat([
+		jpeg.subarray(0, 2),
+		segment(0xfe, ascii(text)),
+		jpeg.subarray(2),
+	]);
+}
+
+/** The JPEG with bytes appended after its EOI. */
+export function withTrailer(jpeg: Uint8Array, text: string): Uint8Array {
+	return concat([jpeg, ascii(text)]);
+}
+
+/** The marker bytes of a JPEG's segments before its scan, in order. */
+export function jpegMarkers(bytes: Uint8Array): number[] {
+	const markers: number[] = [];
+	for (let at = 2; at + 4 <= bytes.length; ) {
+		if (bytes[at] !== 0xff) break;
+		const marker = bytes[at + 1] as number;
+		markers.push(marker);
+		if (marker === 0xda) break; // SOS: the entropy-coded data follows
+		at += 2 + (((bytes[at + 2] as number) << 8) | (bytes[at + 3] as number));
+	}
+	return markers;
+}
+
+/** The PNG with `tEXt`, `iTXt` and `eXIf` chunks (and `iCCP`) before its IDAT. */
+export function pngWithText(png: Uint8Array): Uint8Array {
+	const text = chunk('tEXt', ascii('Comment\0text-secret'));
+	const international = chunk(
+		'iTXt',
+		concat([
+			ascii('Author\0'),
+			new Uint8Array([0, 0]),
+			ascii('\0\0itxt-secret'),
+		]),
+	);
+	const withMeta = pngWithMetadata(png);
+	const at = idatOffset(withMeta);
+	return concat([
+		withMeta.subarray(0, at),
+		text,
+		international,
+		withMeta.subarray(at),
+	]);
+}
+
+/** The offset of a PNG's first IDAT chunk, found by walking its chunks. */
+function idatOffset(bytes: Uint8Array): number {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	let at = 8;
+	while (String.fromCharCode(...bytes.subarray(at + 4, at + 8)) !== 'IDAT') {
+		at += 12 + view.getUint32(at);
+	}
+	return at;
+}
+
+/** The chunk types of a PNG, in order. */
+export function pngChunks(bytes: Uint8Array): string[] {
+	const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	const names: string[] = [];
+	for (let at = 8; at + 8 <= bytes.length; ) {
+		names.push(String.fromCharCode(...bytes.subarray(at + 4, at + 8)));
+		at += 12 + view.getUint32(at);
+	}
+	return names;
+}
+
+function riffChunk(type: string, payload: Uint8Array): Uint8Array {
+	const header = new Uint8Array(8);
+	header.set(ascii(type));
+	new DataView(header.buffer).setUint32(4, payload.length, true);
+	const pad = payload.length & 1 ? new Uint8Array(1) : new Uint8Array(0);
+	return concat([header, payload, pad]);
+}
+
+/** The WebP wrapped in a `VP8X` header, with an `EXIF` and an `XMP ` chunk after its image. */
+export function webpWithMetadata(
+	webp: Uint8Array,
+	size: { width: number; height: number },
+): Uint8Array {
+	const extended = new Uint8Array(10);
+	extended[0] = 0x08 | 0x04; // EXIF and XMP present
+	extended.set(u24(size.width - 1), 4);
+	extended.set(u24(size.height - 1), 7);
+	const body = concat([
+		ascii('WEBP'),
+		riffChunk('VP8X', extended),
+		webp.subarray(12), // the image's own chunk
+		riffChunk(
+			'EXIF',
+			concat([ascii('Exif\0\0'), exifBody({ orientation: 1, gps: true })]),
+		),
+		riffChunk('XMP ', ascii('<x:xmpmeta>xmp-secret</x:xmpmeta>')),
+	]);
+	const riff = new Uint8Array(8);
+	riff.set(ascii('RIFF'));
+	new DataView(riff.buffer).setUint32(4, body.length, true);
+	return concat([riff, body]);
+}
+
+function u24(value: number): number[] {
+	return [value & 0xff, (value >> 8) & 0xff, (value >> 16) & 0xff];
+}

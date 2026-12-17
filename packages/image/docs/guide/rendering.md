@@ -59,6 +59,53 @@ either side is `TOO_SMALL` (`dimensions`), because a picture is never enlarged;
 the caller clamps its target (see
 [troubleshooting](../troubleshooting.md#renderimage)). Both are 1 to 8192.
 
+## Keeping the ratio: `maxSide` and `fit: 'inside'`
+
+When you only want a picture bounded (an avatar, a thumbnail), not a fixed
+size, ask for an **inside** size. The ratio is kept, the EXIF orientation is
+applied before the sides are read (a portrait phone photo is capped on its
+upright height), and nothing is ever enlarged.
+
+```ts
+// The long side at most 1024: a 9000x2 upload gives 1024x1, a 600x400 stays 600x400.
+await renderImage(bytes, { maxSide: 1024, format: 'same' });
+
+// A box: 800 wide at most, 600 tall at most. Either side may be left out.
+await renderImage(bytes, { fit: 'inside', width: 800, height: 600, format: 'webp' });
+```
+
+- `maxSide` is the long side's cap; it cannot be set beside `width` or `height`.
+- `fit: 'inside'` with a `width` and/or a `height` fits the picture in that box;
+  a side left out is unbounded.
+- Each output side is at least 1 pixel (a 9000x2 upload under `maxSide: 1024` is
+  1024x1, not 1024x0).
+- `crop` still works: the cap applies to the crop.
+- With no cap at all, the output keeps the source size, and a side over 8192
+  pixels is `TOO_LARGE` (`reason: 'dimensions'`), an `ImageError` and not a
+  crash. Pass `maxSide` to shrink it instead.
+
+### `stripImage`
+
+`stripImage(input)` is `renderImage(input, { fit: 'inside', format: 'same' })`:
+the picture upright, in its own format and size, with every metadata block
+dropped.
+
+```ts
+import { stripImage } from '@softistx/image';
+
+const { bytes, contentType } = await stripImage(await request.blob());
+```
+
+It takes `format`, `quality`, `maxBytes`, `maxPixels` and `signal`.
+
+### What is dropped
+
+Every render, whatever its size mode, re-encodes the picture from its pixels.
+Nothing else of the upload is kept: JPEG APP1 (EXIF, GPS), APP2 (ICC), APP13
+(IPTC) and COM segments and any bytes after the end of the image; PNG `tEXt`,
+`zTXt`, `iTXt`, `eXIf` and `iCCP` chunks; WebP `EXIF`, `XMP ` and `ICCP`
+chunks. The pixels are not converted to sRGB.
+
 ## Formats
 
 | `format` | `contentType` | `quality` |
@@ -66,6 +113,7 @@ the caller clamps its target (see
 | `'jpeg'` | `image/jpeg` | 1 to 100, default 80 |
 | `'webp'` | `image/webp` | 1 to 100, default 80 |
 | `'png'` | `image/png` | not allowed (`TypeError`) |
+| `'same'` | the upload's own (a HEIC gives `image/jpeg`) | as the format it resolves to |
 
 The result is `{ source, bytes, width, height, contentType }`; `source` is the
 upload as read (its format and upright size), so a client can learn the size to
@@ -80,9 +128,12 @@ A Bun step already running is not interrupted: it finishes, its result dropped.
 ## Refusals
 
 The same `ImageError`s as a set (`TOO_LARGE`, `UNSUPPORTED_TYPE`, `UNDECODABLE`),
-plus `INVALID_CROP` for the rectangle and `TOO_SMALL` for the target. A bad
-option is a `TypeError`. See [troubleshooting](../troubleshooting.md#renderimage).
+plus `INVALID_CROP` for the rectangle, `TOO_SMALL` for the target, and
+`INVALID_OPTIONS` for a size or limit out of range or inconsistent (it can come
+from a request, so it is an `ImageError` a handler answers with a 4xx). Only a
+wrong kind of option (an unknown `format` or `fit`, a `quality` with `png`) is a
+`TypeError`. See [troubleshooting](../troubleshooting.md#renderimage).
 
 ## Memory and concurrency of `renderImage`
 
-Without a crop (or with a crop that covers the whole image), `renderImage` hands the upload to `Bun.Image`, which decodes the full frame, up to `maxPixels` (25 million pixels, roughly 100 MB as RGBA) per call. With a crop, the image is first shrunk and streamed, so the held memory is much smaller. These figures are estimates, not measurements. `renderImage` has its own limit of two simultaneous decodes, separate from the one of an image set and not configurable. `signal` is checked between steps, not in the middle of a decode. With `fit: 'fill'`, give a crop of the same ratio as `width` by `height`, or the picture is stretched.
+Every call first shrinks the upload once to a PNG (never below twice the output size), which `Bun.Image` decodes in full, up to `maxPixels` (25 million pixels, roughly 100 MB as RGBA) per call; the crop (the whole picture when there is none) is then read out of that PNG while it inflates, so the full-size pixels are not held a second time. Going through that PNG is what removes the ICC profile, which `Bun.Image` would otherwise carry into its output. These figures are estimates, not measurements. `renderImage` has its own limit of two simultaneous decodes, separate from the one of an image set and not configurable. `signal` is checked between steps, not in the middle of a decode. With `fit: 'fill'`, give a crop of the same ratio as `width` by `height`, or the picture is stretched.

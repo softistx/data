@@ -4,11 +4,16 @@ export { ImageError } from './errors/image-error';
 export type { ImageInput } from './input/read-input';
 export type {
 	CropRect,
+	FillSize,
+	InsideSize,
 	RenderedImage,
 	RenderFormat,
+	RenderFormatOption,
 	RenderOptions,
 } from './render/render-image';
 export { renderImage } from './render/render-image';
+export type { StripOptions } from './render/strip-image';
+export { stripImage } from './render/strip-image';
 export { defineImageSet } from './set/define-image-set';
 export type {
 	ImageContentType,

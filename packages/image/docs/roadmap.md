@@ -66,6 +66,12 @@ _Nothing queued._
   of any ratio from a `{ x, y, width, height }` crop of the upright picture, as
   JPEG, WebP or PNG, never enlarging, with the set's limits and metadata
   stripping.
+- **Aspect-keeping renders and `stripImage`** — `renderImage` takes `maxSide`
+  (or `fit: 'inside'` with a `width` and/or `height`) to keep the ratio and cap
+  the long side, never enlarging, and `format: 'same'` to keep the upload's
+  format. `stripImage` re-encodes at the source size with every metadata block
+  dropped. A side over 8192 pixels is a `TOO_LARGE` `ImageError`, and an option
+  out of range is an `INVALID_OPTIONS` `ImageError`, never a `TypeError`.
 
 Everything released is in [`CHANGELOG.md`](https://github.com/softistx/data/blob/develop/packages/image/CHANGELOG.md) — it is not in
 the published package, only in the repository.

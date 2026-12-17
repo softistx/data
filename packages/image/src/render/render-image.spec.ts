@@ -246,20 +246,35 @@ describe('renderImage: refusals', () => {
 		);
 	});
 
-	test('bad options are a TypeError naming the option', async () => {
+	test('a wrong kind of option is a TypeError naming the option', async () => {
+		const ok = { width: 10, height: 10, format: 'png' } as const;
+		const bad: [object, RegExp][] = [
+			[
+				{ ...ok, format: 'gif' },
+				/format must be 'jpeg', 'webp', 'png' or 'same'/,
+			],
+			[{ ...ok, quality: 50 }, /quality applies to JPEG and WebP only/],
+		];
+		for (const [options, message] of bad) {
+			const error = await rejection(renderImage(png, options as never));
+			expect(error).toBeInstanceOf(TypeError);
+			expect((error as Error).message).toMatch(message);
+		}
+	});
+
+	test('an out-of-range option is an INVALID_OPTIONS refusal naming the option', async () => {
 		const ok = { width: 10, height: 10, format: 'png' } as const;
 		const bad: [object, RegExp][] = [
 			[{ ...ok, width: 0 }, /width must be a whole number of 1 to 8192/],
 			[{ ...ok, height: 1.5 }, /height must be/],
-			[{ ...ok, format: 'gif' }, /format must be 'jpeg', 'webp' or 'png'/],
-			[{ ...ok, quality: 50 }, /quality applies to JPEG and WebP only/],
 			[{ ...ok, format: 'jpeg', quality: 101 }, /quality must be/],
 			[{ ...ok, maxBytes: 0 }, /maxBytes must be/],
 			[{ ...ok, maxPixels: 0 }, /maxPixels must be/],
 		];
 		for (const [options, message] of bad) {
 			const error = await rejection(renderImage(png, options as never));
-			expect(error).toBeInstanceOf(TypeError);
+			expect(error).toBeInstanceOf(ImageError);
+			expect((error as ImageError).code).toBe('INVALID_OPTIONS');
 			expect((error as Error).message).toMatch(message);
 		}
 	});
