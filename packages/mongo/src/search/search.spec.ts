@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
 	escapeRegex,
+	foldedPattern,
 	searchFilter,
 	searchKey,
 	searchText,
@@ -21,6 +22,8 @@ function run<T extends Record<string, unknown>>(
 				return (cond as Record<string, unknown>[]).every((c) =>
 					matches(doc, c),
 				);
+			if (key === '$or')
+				return (cond as Record<string, unknown>[]).some((c) => matches(doc, c));
 			const value = doc[key];
 			const values = Array.isArray(value) ? value : [value];
 			if (cond instanceof RegExp)
@@ -137,5 +140,64 @@ describe('searchFilter', () => {
 		expect(f.$and).toHaveLength(2);
 		expect(run(f, docs).map((d) => d.name)).toEqual(['Éloïse Martin']);
 		expect(searchFilter('x', { field: 'k' })).toHaveProperty('k.$all');
+	});
+});
+
+describe('foldedPattern and raw mode', () => {
+	test('an unaccented letter matches accented forms', () => {
+		expect(foldedPattern('e').test('Éloïse')).toBe(true);
+		expect(foldedPattern('eloise').test('Éloïse Martin')).toBe(true);
+		expect(foldedPattern('z').test('Éloïse')).toBe(false);
+	});
+	test('oe, ae and ss match their ligatures', () => {
+		expect(foldedPattern('oe').test('cœur')).toBe(true);
+		expect(foldedPattern('coeur').test('Cœur')).toBe(true);
+		expect(foldedPattern('ae').test('Æther')).toBe(true);
+		expect(foldedPattern('strasse').test('Straße')).toBe(true);
+		expect(foldedPattern('oe').test('poème')).toBe(true);
+	});
+	test('a typed accent or capital is folded first', () => {
+		expect(foldedPattern('Ç').test('facade')).toBe(true);
+		expect(foldedPattern('ç').test('Façade')).toBe(true);
+		expect(foldedPattern('É').test('ecole')).toBe(true);
+	});
+	test('is unanchored and case-insensitive', () => {
+		expect(foldedPattern('artin').test('MARTIN')).toBe(true);
+		expect(foldedPattern('artin').flags).toBe('i');
+	});
+	test('regex specials are escaped', () => {
+		expect(foldedPattern('a.b').test('axb')).toBe(false);
+		expect(foldedPattern('a.b').test('a.b')).toBe(true);
+		expect(foldedPattern('(x').test('(x')).toBe(true);
+		expect(() => foldedPattern('[*+?^$|\\')).not.toThrow();
+	});
+	const docs = [
+		{ name: 'Éloïse Martin', city: 'Besançon' },
+		{ name: 'Jean Dupont', city: 'Nîmes' },
+	];
+	test('empty query gives {}', () => {
+		expect(searchFilter('', { field: 'name', mode: 'raw' })).toEqual({});
+		expect(searchFilter(null, { field: ['name'], mode: 'raw' })).toEqual({});
+	});
+	test('one field', () => {
+		const f = searchFilter('eloise mar', { field: 'name', mode: 'raw' });
+		expect(run(f, docs).map((d) => d.name)).toEqual(['Éloïse Martin']);
+	});
+	test('words are ANDed, each in any of the fields', () => {
+		const opts = { field: ['name', 'city'], mode: 'raw' } as const;
+		const f = searchFilter('martin besancon', opts) as { $and: unknown[] };
+		expect(f.$and).toHaveLength(2);
+		expect(run(f, docs).map((d) => d.name)).toEqual(['Éloïse Martin']);
+		expect(run(searchFilter('martin nimes', opts), docs)).toEqual([]);
+		expect(run(searchFilter('dupont nimes', opts), docs)).toHaveLength(1);
+	});
+	test('maxWords applies and several fields need raw mode', () => {
+		const f = searchFilter('a b c', {
+			field: 'n',
+			mode: 'raw',
+			maxWords: 2,
+		}) as { $and: unknown[] };
+		expect(f.$and).toHaveLength(2);
+		expect(() => searchFilter('a', { field: ['x', 'y'] })).toThrow(TypeError);
 	});
 });
