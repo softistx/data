@@ -67,7 +67,8 @@ code lists everything on an empty box.
 | `searchKey(text)` | NFD, marks dropped, lower case, ligatures spelled out (`œ`→`oe`, `æ`→`ae`, `ß`→`ss`), spaces collapsed |
 | `searchWords(text)` | the unique folded words, split on anything that is not a letter or a digit (`jean-pierre` is two words) |
 | `escapeRegex(text)` | a literal text for a `RegExp` |
-| `searchFilter(typed, { field = 'searchWords', maxWords = 4, mode = 'words' })` | one `$all` of unanchored patterns, one per typed word; the first `maxWords` words are kept |
+| `searchFilter(typed, { field = 'searchWords', maxWords = 4, mode = 'words' })` | one `$all` of unanchored patterns, one per typed word; the first `maxWords` words are kept; `mode: 'raw'` also takes an array of fields |
+| `foldedPattern(word)` | an unanchored, case-insensitive `RegExp` for a field that keeps the text as typed: `e` also matches `é`, `c` matches `ç`, `oe`/`ae`/`ss` match `œ`/`æ`/`ß` |
 | `searchText(...parts)` | one folded string from several parts (`null`, `undefined` and empty parts skipped) |
 
 ## One text field instead of an array
@@ -79,6 +80,27 @@ and ask for `mode: 'text'`:
 searchFilter(typed, { field: 'searchText', mode: 'text' });
 // { $and: [{ searchText: /mar/ }, { searchText: /el/ }] }
 ```
+
+## A field that keeps the text as typed
+
+When a collection stores its text unfolded (accents and case kept) and a
+derived field is not an option, use `mode: 'raw'`. Each typed word becomes a
+`foldedPattern` and is matched against the field, or against any of several
+fields; the words are ANDed:
+
+```ts
+searchFilter('eloise besancon', { field: ['name', 'city'], mode: 'raw' });
+// { $and: [
+//   { $or: [{ name: /[eèéê…]l…/i }, { city: /…/i }] },
+//   { $or: [{ name: /…/i }, { city: /…/i }] },
+// ] }
+```
+
+A raw query cannot use an index well (the patterns are unanchored and
+case-insensitive, so MongoDB scans the documents or the whole index). It suits
+small or tenant-scoped collections, with an indexed equality filter beside it
+(a tenant, a status). Prefer the derived `searchWords` field when the
+collection is large.
 
 ## Cost
 

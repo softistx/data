@@ -74,17 +74,84 @@ export function searchText(
 		.join(' ');
 }
 
+const ACCENTED: Readonly<Record<string, string>> = {
+	a: 'àáâãäåāăąǎ',
+	c: 'çćĉċč',
+	d: 'ďđ',
+	e: 'èéêëēĕėęěẽ',
+	g: 'ĝğġģ',
+	h: 'ĥħ',
+	i: 'ìíîïĩīĭįıǐ',
+	j: 'ĵ',
+	k: 'ķ',
+	l: 'ĺļľŀł',
+	n: 'ñńņňŉ',
+	o: 'òóôõöøōŏőǒ',
+	r: 'ŕŗř',
+	s: 'śŝşšș',
+	t: 'ţťŧț',
+	u: 'ùúûüũūŭůűųǔ',
+	w: 'ŵ',
+	y: 'ýÿŷ',
+	z: 'źżž',
+};
+
+const LETTER_CLASS: Readonly<Record<string, string>> = Object.fromEntries(
+	Object.entries(ACCENTED).map(([base, forms]) => [base, `[${base}${forms}]`]),
+);
+
+// `oe`, `ae` and `ss` also match the ligature the stored text may hold.
+const DIGRAPHS: Readonly<Record<string, string>> = {
+	oe: 'œ',
+	ae: 'æ',
+	ss: 'ß',
+};
+
+function letterPattern(char: string): string {
+	return LETTER_CLASS[char] ?? escapeRegex(char);
+}
+
+/**
+ * An unanchored, case-insensitive `RegExp` for one typed word, to query a
+ * field that holds the text as typed (accents and case kept): each base
+ * letter also matches its accented forms (`e` finds `é`, `c` finds `ç`), and
+ * `oe`, `ae` and `ss` also match `œ`, `æ` and `ß`. The word is folded with
+ * `searchKey` first (so `Ç` and `é` work as typed) and regex specials are
+ * escaped.
+ */
+export function foldedPattern(word: string): RegExp {
+	const key = searchKey(word);
+	let source = '';
+	for (let i = 0; i < key.length; i++) {
+		const pair = key.slice(i, i + 2);
+		const ligature = DIGRAPHS[pair];
+		if (ligature) {
+			source += `(?:${letterPattern(pair[0] as string)}${letterPattern(pair[1] as string)}|${ligature})`;
+			i++;
+		} else {
+			source += letterPattern(key[i] as string);
+		}
+	}
+	return new RegExp(source, 'i');
+}
+
 export type SearchFilterOptions = {
-	/** The field to query. `searchWords` by default. */
-	field?: string;
+	/**
+	 * The field to query. `searchWords` by default. With `mode: 'raw'`, one
+	 * field or an array of fields.
+	 */
+	field?: string | readonly string[];
 	/** The typed words kept, the first ones. 4 by default. */
 	maxWords?: number;
 	/**
 	 * `words` (default): the field is an array built by `searchWords`, queried
 	 * with one `$all`. `text`: the field is one string built by `searchText`,
-	 * queried with an `$and` of regular expressions.
+	 * queried with an `$and` of regular expressions. `raw`: the field(s) hold
+	 * the text as typed (accents and case kept), queried with `foldedPattern`;
+	 * words ANDed, each word in any of the fields. No index serves it well:
+	 * use it on small or tenant-scoped collections.
 	 */
-	mode?: 'words' | 'text';
+	mode?: 'words' | 'text' | 'raw';
 };
 
 /**
@@ -108,6 +175,18 @@ export function searchFilter(
 	}
 	const words = searchWords(typed ?? '').slice(0, maxWords);
 	if (words.length === 0) return {};
+	if (mode === 'raw') {
+		const fields = typeof field === 'string' ? [field] : [...field];
+		if (fields.length === 0)
+			throw new RangeError('searchFilter: raw mode needs at least one field');
+		return {
+			$and: words.map((word) => ({
+				$or: fields.map((f) => ({ [f]: foldedPattern(word) })),
+			})),
+		};
+	}
+	if (typeof field !== 'string')
+		throw new TypeError('searchFilter: several fields need mode "raw"');
 	const patterns = words.map((word) => new RegExp(escapeRegex(word)));
 	if (mode === 'text')
 		return { $and: patterns.map((pattern) => ({ [field]: pattern })) };

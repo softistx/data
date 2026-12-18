@@ -85,7 +85,7 @@ const db = client.db('app');
 | `@softistx/mongo` | the collections: definitions, `getCollection`, the queries, change streams and the errors, and the [wiring](#wiring): `defineMongo`, `openMongo` and `discoverCollections`. Not migrations, and not files — those are the two subpaths below |
 | `@softistx/mongo/migrations` | [migrations](#migrations): `defineMigration`, `migrate`, `rollback`, `migrationStatus`, `MigrationError`, `MigrationLockedError` |
 | `@softistx/mongo/gridfs` | [files](#files): `defineBucket`, `getFiles`, `FileHandle`, `parseRange`, `resetBucketSync`, the option types `TypedPutOptions` and `PutOnceOptions`, and the errors it raises |
-| `@softistx/mongo/search` | [text search](#text-search): `searchFilter`, `searchWords`, `searchKey`, `searchText`, `escapeRegex` |
+| `@softistx/mongo/search` | [text search](#text-search): `searchFilter`, `searchWords`, `searchKey`, `searchText`, `foldedPattern`, `escapeRegex` |
 
 ## Definition
 
@@ -1597,8 +1597,14 @@ import { searchFilter, searchWords } from '@softistx/mongo/search';
 const found = await collection.findMany({ filter: searchFilter(typed) }); // {} when nothing was typed
 ```
 
+A collection that keeps its text unfolded can use
+`searchFilter(typed, { field: ['name', 'city'], mode: 'raw' })` (built on
+`foldedPattern(word)`): it matches accents and `œ`/`æ`/`ß` without a derived
+field, but a raw query cannot use an index well, so it suits small or
+tenant-scoped collections.
+
 `searchFilter(typed, { field, maxWords = 4, mode })`, `searchWords`,
-`searchKey`, `searchText` and `escapeRegex` are documented, with the index
+`searchKey`, `searchText`, `foldedPattern` and `escapeRegex` are documented, with the index
 recipe and a migration from an anchored `^word` helper, in
 [docs/guide/text-search.md](docs/guide/text-search.md).
 
