@@ -13,6 +13,7 @@ the errors, and the second example.
 | [Tenancy](guide/tenancy.md) | one collection holds several tenants and no query may read or write another tenant's documents |
 | [Sync](guide/sync.md) | the validator and the indexes have to be on the server, in a deploy or in a test |
 | [Search and vector search](guide/search.md) | a collection needs `$search` / `$vectorSearch` indexes synced, and queries that keep soft-deleted documents out |
+| [Text search inside words](guide/text-search.md) | a list's search box has to find `artin` in `Martin`, accents and case folded, words in any order |
 | [Pagination](guide/pagination.md) | a list endpoint, by page number or by cursor |
 | [Transactions and locking](guide/transactions.md) | several writes must stand or fall together, or two writers race on one document |
 | [Change subscriptions](guide/changes.md) | something else has to hear about every change, and pick up where it left off |
@@ -36,6 +37,6 @@ and `openMongo` over everything the other pages describe. Their refusals,
 `WiringError`, are in [Errors](guide/errors.md#wiring-errors).
 
 Every example is TypeScript, imports from `@softistx/mongo` — or
-`@softistx/mongo/migrations`, `@softistx/mongo/gridfs` — and assumes a `db` from
+`@softistx/mongo/migrations`, `@softistx/mongo/gridfs`, `@softistx/mongo/search` — and assumes a `db` from
 [Connecting](guide/connecting.md) and the definitions of
 [Collections](guide/collections.md).

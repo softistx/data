@@ -1,0 +1,105 @@
+# Text search inside words
+
+`@softistx/mongo/search` is a small, dependency-free helper for the search box
+of a list: a person types a fragment, and every document with a word
+**containing** that fragment comes back. Typing `artin` finds `Éloïse Martin`.
+Accents, case and ligatures never matter, and the words are ANDed in any
+order. It needs no search server: it is a plain MongoDB query.
+
+```ts
+import { searchFilter, searchWords } from '@softistx/mongo/search';
+```
+
+## The recipe: a derived field and its index
+
+Store the folded words of the document in a derived array, and index it
+(a multikey index):
+
+```ts
+import { defineCollection, getCollection, id } from '@softistx/mongo';
+import { searchWords } from '@softistx/mongo/search';
+import { z } from 'zod';
+
+export const contacts = defineCollection({
+	name: 'contacts',
+	schema: z.object({
+		_id: id(),
+		name: z.string(),
+		email: z.string().optional(),
+		searchWords: z.array(z.string()).default([]),
+	}),
+	indexes: [{ key: { searchWords: 1 } }],
+});
+
+// keep the derived field in step on every write (see [Hooks](hooks.md))
+const words = (v: { name: string; email?: string }) => searchWords(`${v.name} ${v.email ?? ''}`);
+const collection = getCollection(db, contacts, {
+	hooks: {
+		beforeCreate: ({ values }) => ({ values: { ...values, searchWords: words(values) } }),
+	},
+});
+```
+
+An `update` that changes `name` or `email` sets `searchWords` too (a
+`beforeUpdate` hook, or the caller's patch).
+
+Query it with `searchFilter`, spread into any filter:
+
+```ts
+const found = await collection.findMany({ filter: { ...searchFilter(typed) } });
+```
+
+`searchFilter(typed)` is `{}` when nothing searchable was typed, so the same
+code lists everything on an empty box.
+
+| Typed | Finds `Éloïse Martin` (`eloise@example.org`) |
+| --- | --- |
+| `artin`, `MARTIN` | yes: inside a word, any case |
+| `mar el`, `el mar` | yes: words in any order |
+| `eloïse`, `eloise` | yes: accents folded on both sides |
+| `0612`, `eloise@exam` | yes: a partial number or email (split into words) |
+| `martin zzz` | no: every typed word must match |
+
+## The functions
+
+| Export | What it does |
+| --- | --- |
+| `searchKey(text)` | NFD, marks dropped, lower case, ligatures spelled out (`œ`→`oe`, `æ`→`ae`, `ß`→`ss`), spaces collapsed |
+| `searchWords(text)` | the unique folded words, split on anything that is not a letter or a digit (`jean-pierre` is two words) |
+| `escapeRegex(text)` | a literal text for a `RegExp` |
+| `searchFilter(typed, { field = 'searchWords', maxWords = 4, mode = 'words' })` | one `$all` of unanchored patterns, one per typed word; the first `maxWords` words are kept |
+| `searchText(...parts)` | one folded string from several parts (`null`, `undefined` and empty parts skipped) |
+
+## One text field instead of an array
+
+When the document keeps one folded string, store `searchText(name, email)`
+and ask for `mode: 'text'`:
+
+```ts
+searchFilter(typed, { field: 'searchText', mode: 'text' });
+// { $and: [{ searchText: /mar/ }, { searchText: /el/ }] }
+```
+
+## Cost
+
+An unanchored regular expression cannot walk an index's order: MongoDB scans
+the index keys of the array (not the documents), which is cheap for a list of
+thousands to hundreds of thousands of rows, and a full collection scan only
+when the field is not indexed. Combine it with an equality filter that is
+indexed (a tenant, a status) and the scan stays inside it. For millions of
+rows, or ranking and typo tolerance, use a search engine
+(`@softistx/mongo-meilisearch`) or `$search` ([Search](search.md)).
+
+## Migrating from an anchored `^word` helper
+
+An anchored helper builds `{ name: /^word/i }` or a `$all` of `^word`
+patterns, so a fragment inside a word finds nothing.
+
+1. Add the derived field and its index (above), and backfill it once with a
+   [migration](migrations.md) that sets `searchWords: searchWords(...)`.
+2. Replace the helper's call by `searchFilter(typed)`.
+3. Delete the helper and its normalisation: `searchKey` is the same fold,
+   plus ligatures.
+
+Matching now also finds `Martin` for `artin`, so a list may return more rows
+than before: that is the point.
