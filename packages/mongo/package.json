@@ -29,6 +29,11 @@
 			"import": "./dist/gridfs/index.js",
 			"default": "./dist/gridfs/index.js"
 		},
+		"./search": {
+			"types": "./dist/search/index.d.ts",
+			"import": "./dist/search/index.js",
+			"default": "./dist/search/index.js"
+		},
 		"./package.json": "./package.json"
 	},
 	"keywords": [
@@ -58,7 +63,8 @@
 		"entrypoints": [
 			"src/index.ts",
 			"src/migrations/index.ts",
-			"src/gridfs/index.ts"
+			"src/gridfs/index.ts",
+			"src/search/index.ts"
 		]
 	},
 	"devDependencies": {

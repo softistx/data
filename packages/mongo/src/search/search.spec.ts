@@ -1,0 +1,141 @@
+import { describe, expect, test } from 'bun:test';
+import {
+	escapeRegex,
+	searchFilter,
+	searchKey,
+	searchText,
+	searchWords,
+} from './index';
+
+/** Applies a `searchFilter` result to stored documents, as MongoDB would. */
+function run<T extends Record<string, unknown>>(
+	filter: Record<string, unknown>,
+	docs: T[],
+) {
+	const matches = (
+		doc: Record<string, unknown>,
+		f: Record<string, unknown>,
+	): boolean =>
+		Object.entries(f).every(([key, cond]) => {
+			if (key === '$and')
+				return (cond as Record<string, unknown>[]).every((c) =>
+					matches(doc, c),
+				);
+			const value = doc[key];
+			const values = Array.isArray(value) ? value : [value];
+			if (cond instanceof RegExp)
+				return values.some((v) => typeof v === 'string' && cond.test(v));
+			const all = (cond as { $all: RegExp[] }).$all;
+			return all.every((re) =>
+				values.some((v) => typeof v === 'string' && re.test(v)),
+			);
+		});
+	return docs.filter((d) => matches(d, filter));
+}
+
+type Person = { name: string; searchWords: string[]; text: string };
+const person = (name: string, extra = ''): Person => ({
+	name,
+	searchWords: searchWords(`${name} ${extra}`),
+	text: searchText(name, extra),
+});
+const docs: Person[] = [
+	person('Éloïse Martin', 'eloise@example.org 0612345678'),
+	person('Loetitia Dupont'),
+	person('Jean-Pierre Durand'),
+];
+const names = (typed: string, opts = {}) =>
+	run(searchFilter(typed, opts), docs).map((d) => d.name);
+
+describe('searchKey', () => {
+	test('folds accents, case, ligatures and spaces', () => {
+		expect(searchKey('  Éloïse   MARTIN ')).toBe('eloise martin');
+		expect(searchKey('Lœtitia')).toBe(searchKey('Loetitia'));
+		expect(searchKey('Æon Straße')).toBe('aeon strasse');
+	});
+});
+
+describe('searchWords', () => {
+	test('splits on non letters and digits, unique, in order', () => {
+		expect(searchWords('Jean-Pierre, jean_Pierre 42')).toEqual([
+			'jean',
+			'pierre',
+			'42',
+		]);
+		expect(searchWords('   ')).toEqual([]);
+	});
+});
+
+describe('escapeRegex', () => {
+	test('escapes metacharacters', () => {
+		const text = 'a.b*c+d?e^f$g{h}i(j)k|l[m]n\\o';
+		expect(new RegExp(escapeRegex(text)).test(text)).toBe(true);
+		expect(new RegExp(escapeRegex('a.c')).test('abc')).toBe(false);
+	});
+});
+
+describe('searchText', () => {
+	test('joins folded parts and skips empty ones', () => {
+		expect(searchText('Éloïse', null, undefined, '', 'Martin', 12)).toBe(
+			'eloise martin 12',
+		);
+	});
+});
+
+describe('searchFilter', () => {
+	test('shape', () => {
+		const f = searchFilter('ab cd') as { searchWords: { $all: RegExp[] } };
+		expect(f.searchWords.$all.map(String)).toEqual(['/ab/', '/cd/']);
+	});
+	test('matches inside words, in any order', () => {
+		expect(names('artin')).toEqual(['Éloïse Martin']);
+		expect(names('mar el')).toEqual(['Éloïse Martin']);
+		expect(names('el mar')).toEqual(['Éloïse Martin']);
+		expect(names('MARTIN')).toEqual(['Éloïse Martin']);
+	});
+	test('ligatures and accents fold on both sides', () => {
+		expect(names('Lœtitia')).toEqual(['Loetitia Dupont']);
+		expect(names('eloïse')).toEqual(['Éloïse Martin']);
+	});
+	test('hyphenated typed words split', () => {
+		expect(names('jean-pierre')).toEqual(['Jean-Pierre Durand']);
+		expect(names('pierre jean')).toEqual(['Jean-Pierre Durand']);
+	});
+	test('partial number and email', () => {
+		expect(names('0612')).toEqual(['Éloïse Martin']);
+		expect(names('eloise@exam')).toEqual(['Éloïse Martin']);
+	});
+	test('metacharacters are literal', () => {
+		// punctuation is never a searchable word, so it can not act as a pattern
+		expect(searchFilter('.*')).toEqual({});
+		expect(names('.*martin')).toEqual(['Éloïse Martin']);
+		expect(searchFilter('a+b')).toEqual(searchFilter('a b'));
+	});
+	test('a word with no match excludes the document', () => {
+		expect(names('martin zzz')).toEqual([]);
+	});
+	test('maxWords keeps the first words', () => {
+		const f = searchFilter('a b c d e', {}) as {
+			searchWords: { $all: RegExp[] };
+		};
+		expect(f.searchWords.$all).toHaveLength(4);
+		const g = searchFilter('a b c', { maxWords: 2 }) as {
+			searchWords: { $all: RegExp[] };
+		};
+		expect(g.searchWords.$all.map(String)).toEqual(['/a/', '/b/']);
+		expect(() => searchFilter('a', { maxWords: 0 })).toThrow(RangeError);
+	});
+	test('nothing searchable gives {}', () => {
+		expect(searchFilter('')).toEqual({});
+		expect(searchFilter('  -- ')).toEqual({});
+		expect(searchFilter(undefined)).toEqual({});
+	});
+	test('text mode and custom field', () => {
+		const f = searchFilter('mar el', { field: 'text', mode: 'text' }) as {
+			$and: unknown[];
+		};
+		expect(f.$and).toHaveLength(2);
+		expect(run(f, docs).map((d) => d.name)).toEqual(['Éloïse Martin']);
+		expect(searchFilter('x', { field: 'k' })).toHaveProperty('k.$all');
+	});
+});

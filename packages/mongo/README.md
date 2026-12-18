@@ -85,6 +85,7 @@ const db = client.db('app');
 | `@softistx/mongo` | the collections: definitions, `getCollection`, the queries, change streams and the errors, and the [wiring](#wiring): `defineMongo`, `openMongo` and `discoverCollections`. Not migrations, and not files — those are the two subpaths below |
 | `@softistx/mongo/migrations` | [migrations](#migrations): `defineMigration`, `migrate`, `rollback`, `migrationStatus`, `MigrationError`, `MigrationLockedError` |
 | `@softistx/mongo/gridfs` | [files](#files): `defineBucket`, `getFiles`, `FileHandle`, `parseRange`, `resetBucketSync`, the option types `TypedPutOptions` and `PutOnceOptions`, and the errors it raises |
+| `@softistx/mongo/search` | [text search](#text-search): `searchFilter`, `searchWords`, `searchKey`, `searchText`, `escapeRegex` |
 
 ## Definition
 
@@ -1581,6 +1582,25 @@ tenant. Another field name: `scopeToTenant(c, id, { field: 'orgId' })` with
 field. Not on a scope: `upsert`, `distinct`, `groupBy`, `aggregateRead`, `populate` and
 page-number `paginate`; `raw` and `aggregate` are not scoped either. See
 [Tenancy](docs/guide/tenancy.md).
+
+## Text search
+
+`@softistx/mongo/search` finds each typed word **inside** the stored words
+(`artin` finds `Éloïse Martin`), accents, case and ligatures folded, words
+ANDed in any order. Keep a derived, indexed array and query it:
+
+```ts
+import { searchFilter, searchWords } from '@softistx/mongo/search';
+
+// on every write: searchWords: searchWords(`${doc.name} ${doc.email ?? ''}`)
+// index: { searchWords: 1 }
+const found = await collection.findMany({ filter: searchFilter(typed) }); // {} when nothing was typed
+```
+
+`searchFilter(typed, { field, maxWords = 4, mode })`, `searchWords`,
+`searchKey`, `searchText` and `escapeRegex` are documented, with the index
+recipe and a migration from an anchored `^word` helper, in
+[docs/guide/text-search.md](docs/guide/text-search.md).
 
 ## Not included
 

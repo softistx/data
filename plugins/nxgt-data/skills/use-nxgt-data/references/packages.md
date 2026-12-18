@@ -99,7 +99,7 @@ A typed Meilisearch index: its definition, its settings synced idempotently, and
 
 A typed MongoDB collection from a Zod schema: its indexes and $jsonSchema validator synced idempotently, a typed repository with pagination, transactions, optimistic locking, soft delete and its own errors
 
-- Entry points: `@softistx/mongo`, `@softistx/mongo/migrations`, `@softistx/mongo/gridfs`
+- Entry points: `@softistx/mongo`, `@softistx/mongo/migrations`, `@softistx/mongo/gridfs`, `@softistx/mongo/search`
 - Peers: `mongodb` `>=7.6.0 <8`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
 - Read first: `node_modules/@softistx/mongo/README.md` (sections API and Traps)
 - Shipped docs:
@@ -117,6 +117,7 @@ A typed MongoDB collection from a Zod schema: its indexes and $jsonSchema valida
   - `node_modules/@softistx/mongo/docs/guide/search.md`: Search and vector search
   - `node_modules/@softistx/mongo/docs/guide/sync.md`: Sync
   - `node_modules/@softistx/mongo/docs/guide/tenancy.md`: Tenancy
+  - `node_modules/@softistx/mongo/docs/guide/text-search.md`: Text search inside words
   - `node_modules/@softistx/mongo/docs/guide/transactions.md`: Transactions and locking
   - `node_modules/@softistx/mongo/docs/guide/upsert.md`: Upsert
   - `node_modules/@softistx/mongo/docs/guide/wiring/actor-and-transactions.md`: The actor, sessions and transactions
