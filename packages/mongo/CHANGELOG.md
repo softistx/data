@@ -1,5 +1,11 @@
 # @softistx/mongo
 
+## 0.35.0
+
+### Minor Changes
+
+- [#493](https://github.com/softistx/data/pull/493) [`f8c3c51`](https://github.com/softistx/data/commit/f8c3c511dda443cfa48e00ac65aab221524e2f1c) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `@softistx/mongo/search` gains `foldedPattern(word)`, an unanchored, case-insensitive `RegExp` where each base letter also matches its accented forms and `oe`/`ae`/`ss` match `œ`/`æ`/`ß`, and `searchFilter(typed, { field, mode: 'raw' })` for fields that keep the text as typed. `field` takes one field or an array; the typed words are ANDed and each may match any field. A raw query cannot use an index well: use it on small or tenant-scoped collections.
+
 ## 0.34.0
 
 ### Minor Changes

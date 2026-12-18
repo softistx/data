@@ -1,5 +1,12 @@
 # @softistx/mongo-meilisearch
 
+## 0.7.3
+
+### Patch Changes
+
+- Updated dependencies [[`f8c3c51`](https://github.com/softistx/data/commit/f8c3c511dda443cfa48e00ac65aab221524e2f1c)]:
+  - @softistx/mongo@0.35.0
+
 ## 0.7.2
 
 ### Patch Changes
