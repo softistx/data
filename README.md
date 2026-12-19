@@ -31,7 +31,7 @@ incrementals in between, each verified, the rotation, and a restore drill.
 
 ## Development
 
-Bun 1.4.5.
+Bun 1.5.0.
 
 ```sh
 bun install

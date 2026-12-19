@@ -17,12 +17,13 @@ describe('effectiveType', () => {
 	});
 
 	test('falls back to what a Blob knows about itself', () => {
-		// A text `Blob` adds the charset itself — measured on bun 1.4.2 — so
-		// what a body reports is not what a definition names. That is the
-		// whole reason `essenceOf` exists.
+		// A `Blob` reports the type it was given (Bun 1.5; Bun 1.4 added the
+		// charset to a text type), while `Bun.file` still adds one — so what a
+		// body reports is not always what a definition names. That is the
+		// reason `essenceOf` exists.
 		expect(
 			effectiveType(new Blob(['a'], { type: 'text/plain' }), undefined),
-		).toBe('text/plain;charset=utf-8');
+		).toBe('text/plain');
 	});
 
 	test('is undefined when nothing knows, including a typeless Blob', () => {

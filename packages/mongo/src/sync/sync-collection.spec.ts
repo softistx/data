@@ -119,7 +119,8 @@ describe('syncCollection', () => {
 		const validator = options?.['validator'] as
 			| { $jsonSchema: { required: string[] } }
 			| undefined;
-		expect(validator?.$jsonSchema.required).toEqual(['_id', 'email']);
+		// `id()` is defaulted, so it is left out of `required` (#484).
+		expect(validator?.$jsonSchema.required).toEqual(['email']);
 	});
 
 	test('rebuilds an index whose options changed, since MongoDB cannot alter one', async () => {

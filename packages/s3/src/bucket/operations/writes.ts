@@ -142,11 +142,13 @@ function headOf(
 	type: string | undefined,
 	options: PutOptions,
 ): Required<Pick<PutRequest, 'headers' | 'signed'>> {
-	// Bun's own rule for the type it stores, measured: the type as a `Blob`
-	// normalises it (lower case, `;charset=utf-8` on a text type).
+	// Bun's own rule for the type it stores, measured on Bun 1.5: the type as
+	// `Bun.file` normalises it (lower case, `;charset=utf-8` on a text type).
+	// A `Blob` stopped adding the charset in Bun 1.5, so it no longer matches.
 	const headers: Record<string, string> = {
-		'Content-Type': new Blob([], { type: type ?? 'application/octet-stream' })
-			.type,
+		'Content-Type': Bun.file('/dev/null', {
+			type: type ?? 'application/octet-stream',
+		}).type,
 	};
 	if (options.contentDisposition) {
 		headers['Content-Disposition'] = options.contentDisposition;

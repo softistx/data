@@ -49,12 +49,12 @@
 		]
 	},
 	"devDependencies": {
-		"@electric-sql/pglite": "0.6.0",
+		"@electric-sql/pglite": "0.6.3",
 		"@softistx/drizzle": "workspace:^",
 		"@softistx/meilisearch": "workspace:^",
-		"@types/bun": "^1.4.5",
+		"@types/bun": "^1.5.0",
 		"drizzle-orm": "1.0.0-rc.4",
-		"meilisearch": "0.63.0"
+		"meilisearch": "0.64.2"
 	},
 	"peerDependencies": {
 		"@softistx/drizzle": "workspace:^",
