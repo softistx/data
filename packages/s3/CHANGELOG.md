@@ -1,5 +1,11 @@
 # @softistx/s3
 
+## 0.13.3
+
+### Patch Changes
+
+- [#499](https://github.com/softistx/data/pull/499) [`4ffd72c`](https://github.com/softistx/data/commit/4ffd72cf22b8f576dca6cd771b1e01cd2503b6ce) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Fix: a put under a deadline sends the content type as `Bun.file` normalises it (lower case, `;charset=utf-8` on a text type), as Bun 1.5 no longer adds the charset to a `Blob`'s type, so it stores the same type as a put without one.
+
 ## 0.13.2
 
 ### Patch Changes
