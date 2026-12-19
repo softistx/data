@@ -48,8 +48,8 @@
 		]
 	},
 	"devDependencies": {
-		"@types/bun": "^1.4.5",
-		"meilisearch": "0.63.0"
+		"@types/bun": "^1.5.0",
+		"meilisearch": "0.64.2"
 	},
 	"peerDependencies": {
 		"meilisearch": ">=0.62.0 <1",

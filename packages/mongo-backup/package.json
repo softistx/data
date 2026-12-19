@@ -56,8 +56,8 @@
 	},
 	"devDependencies": {
 		"@softistx/backup": "workspace:^",
-		"@types/bun": "^1.4.5",
-		"mongodb": "7.9.1",
+		"@types/bun": "^1.5.0",
+		"mongodb": "7.10.1",
 		"mongodb-memory-server-core": "11.4.0"
 	},
 	"peerDependencies": {

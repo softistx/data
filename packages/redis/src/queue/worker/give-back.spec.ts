@@ -43,7 +43,9 @@ function spied(onComplete: () => void) {
 				return (...args: Parameters<RedisClient['evalsha']>) => {
 					if (args[0] === COMPLETE.sha && seen.completes++ === 0) onComplete();
 					if (args[0] === RELEASE.sha) seen.releases++;
-					return target.evalsha(...args);
+					return (
+						target.evalsha as (...rest: unknown[]) => Promise<unknown>
+					).call(target, ...args);
 				};
 			}
 			const value = Reflect.get(target, prop, target);

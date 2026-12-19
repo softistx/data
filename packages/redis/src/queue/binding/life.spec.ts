@@ -155,7 +155,9 @@ describe('a wired queue and its Redis closing', () => {
 			get(target, prop) {
 				if (prop === 'evalsha') {
 					return async (...args: Parameters<typeof real.evalsha>) => {
-						const reply = await target.evalsha(...args);
+						const reply = await (
+							target.evalsha as (...rest: unknown[]) => Promise<unknown>
+						).call(target, ...args);
 						life.state = 'closed';
 						return reply;
 					};
