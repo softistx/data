@@ -201,3 +201,42 @@ describe('foldedPattern and raw mode', () => {
 		expect(() => searchFilter('a', { field: ['x', 'y'] })).toThrow(TypeError);
 	});
 });
+
+describe('raw mode on text stored in NFD', () => {
+	const stored = 'Résumé Ça Ælfric Straße 2024';
+	const docs = [
+		{ name: stored.normalize('NFC'), form: 'NFC' },
+		{ name: stored.normalize('NFD'), form: 'NFD' },
+	];
+	const forms = (typed: string) =>
+		run(searchFilter(typed, { field: 'name', mode: 'raw' }), docs).map(
+			(d) => d.form,
+		);
+
+	test.each([
+		'resume',
+		'résumé',
+		'RÉSUMÉ'.normalize('NFD'),
+		'esu',
+		'ca resume',
+		'aelfric',
+		'strasse',
+		'2024 sum',
+	])('%j finds both compositions', (typed) => {
+		expect(forms(typed)).toEqual(['NFC', 'NFD']);
+	});
+
+	test('the marks of a digraph are skipped too', () => {
+		expect(foldedPattern('oe').test('o\u0302e')).toBe(true);
+		expect(foldedPattern('ss').test('s\u0301s')).toBe(true);
+	});
+
+	test('only combining marks are skipped', () => {
+		expect(foldedPattern('rs').test('re\u0301s')).toBe(false);
+		expect(foldedPattern('ab').test('a b')).toBe(false);
+	});
+
+	test('a kana voiced mark is skipped', () => {
+		expect(foldedPattern('かき').test('がき'.normalize('NFD'))).toBe(true);
+	});
+});
