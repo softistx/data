@@ -1,5 +1,11 @@
 # @softistx/mongo
 
+## 0.35.2
+
+### Patch Changes
+
+- [#505](https://github.com/softistx/data/pull/505) [`1c7e1da`](https://github.com/softistx/data/commit/1c7e1da6471118cae3f13309067d684a9c1577f9) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `searchFilter` in `raw` mode, and `foldedPattern`, now match text stored decomposed (NFD, as macOS file names often are) as well as composed (NFC) text: combining marks between two letters are skipped. There is nothing to change in an app; a workaround that normalised stored text for this can stay or go.
+
 ## 0.35.1
 
 ### Patch Changes
