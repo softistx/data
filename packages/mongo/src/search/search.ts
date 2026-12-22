@@ -5,43 +5,18 @@
 // word must occur somewhere inside one stored word, in any order. Accents,
 // case and ligatures never matter, on either side.
 
-import { baseLetter, DIGRAPHS, LETTER_CLASS } from './folding';
+import { foldedPattern } from './pattern';
+import { escapeRegex, searchKey } from './text';
 
-const LIGATURES: Readonly<Record<string, string>> = {
-	œ: 'oe',
-	æ: 'ae',
-	ß: 'ss',
-	ĳ: 'ij',
-	ﬁ: 'fi',
-	ﬂ: 'fl',
-};
-
-const MARKS = /\p{M}+/gu;
-const LIGATURE = /[œæßĳﬁﬂ]/gu;
 const NOT_WORD = /[^\p{L}\p{N}]+/u;
-const SPACES = /\s+/gu;
-const REGEX_SPECIALS = /[.*+?^${}()|[\]\\\-/]/gu;
+// Raw mode splits the text before it is folded, so a word keeps its marks.
+const NOT_TYPED_WORD = /[^\p{L}\p{M}\p{N}]+/u;
 
 /** The most typed words `searchFilter` keeps by default. */
 export const DEFAULT_MAX_WORDS = 4;
 
 /** The field `searchFilter` reads by default. */
 export const DEFAULT_SEARCH_FIELD = 'searchWords';
-
-/**
- * Folds a text for comparison: Unicode NFD, combining marks dropped, lower
- * case, ligatures spelled out (`œ` becomes `oe`, `æ` `ae`, `ß` `ss`) and
- * whitespace collapsed to single spaces, trimmed.
- */
-export function searchKey(text: string): string {
-	return text
-		.normalize('NFD')
-		.replace(MARKS, '')
-		.toLowerCase()
-		.replace(LIGATURE, (c) => LIGATURES[c] ?? c)
-		.replace(SPACES, ' ')
-		.trim();
-}
 
 /**
  * The unique folded words of a text, split on anything that is not a letter
@@ -53,11 +28,6 @@ export function searchWords(text: string): string[] {
 		.split(NOT_WORD)
 		.filter((word) => word !== '');
 	return [...new Set(words)];
-}
-
-/** Escapes a text so a regular expression matches it literally. */
-export function escapeRegex(text: string): string {
-	return text.replace(REGEX_SPECIALS, '\\$&');
 }
 
 /**
@@ -76,42 +46,16 @@ export function searchText(
 		.join(' ');
 }
 
-// The combining marks a decomposed (NFD) text puts after a base letter:
-// diacritics, and the two Japanese voiced marks. The characters themselves go
-// into the pattern, not `\uXXXX` or `\p{M}`: MongoDB's PCRE2 has no `\u`, and
-// the driver drops the `u` flag `\p{M}` needs in JavaScript.
-const MARK_RUN = '[\u0300-\u036f\u3099\u309a]*';
-
-function letterPattern(char: string): string {
-	return LETTER_CLASS[char] ?? escapeRegex(char);
-}
-
-/**
- * An unanchored, case-insensitive `RegExp` for one typed word, to query a
- * field that holds the text as typed (accents and case kept): each base
- * letter also matches its Latin forms (`e` finds `é` and `ệ`, `c` finds `ç`,
- * `d` finds `đ`, `o` finds `ø`), and `oe`, `ae` and `ss` also match `œ`, `æ` and `ß`. Combining marks between
- * two letters are skipped, so a decomposed (NFD) text, as macOS file names
- * often are, matches like a composed one. The word is folded with
- * `searchKey` first (so `Ç` and `é` work as typed) and regex specials are
- * escaped.
- */
-export function foldedPattern(word: string): RegExp {
-	const key = Array.from(searchKey(word), baseLetter).join('');
-	const parts: string[] = [];
-	for (let i = 0; i < key.length; i++) {
-		const pair = key.slice(i, i + 2);
-		const ligature = DIGRAPHS[pair];
-		if (ligature) {
-			parts.push(
-				`(?:${letterPattern(pair[0] as string)}${MARK_RUN}${letterPattern(pair[1] as string)}|${ligature})`,
-			);
-			i++;
-		} else {
-			parts.push(letterPattern(key[i] as string));
-		}
+// One pattern per typed word, from the word as typed: a folded Hangul
+// syllable or vowel sign can not be matched against composed stored text.
+function rawPatterns(typed: string, maxWords: number): RegExp[] {
+	const patterns = new Map<string, RegExp>();
+	for (const word of typed.normalize('NFC').split(NOT_TYPED_WORD)) {
+		if (searchKey(word) === '') continue;
+		const pattern = foldedPattern(word);
+		patterns.set(pattern.source, pattern);
 	}
-	return new RegExp(parts.join(MARK_RUN), 'i');
+	return [...patterns.values()].slice(0, maxWords);
 }
 
 export type SearchFilterOptions = {
@@ -159,8 +103,8 @@ export function searchFilter(
 		if (fields.length === 0)
 			throw new RangeError('searchFilter: raw mode needs at least one field');
 		return {
-			$and: words.map((word) => ({
-				$or: fields.map((f) => ({ [f]: foldedPattern(word) })),
+			$and: rawPatterns(typed ?? '', maxWords).map((pattern) => ({
+				$or: fields.map((f) => ({ [f]: pattern })),
 			})),
 		};
 	}

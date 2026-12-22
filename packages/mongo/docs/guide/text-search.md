@@ -68,7 +68,7 @@ code lists everything on an empty box.
 | `searchWords(text)` | the unique folded words, split on anything that is not a letter or a digit (`jean-pierre` is two words) |
 | `escapeRegex(text)` | a literal text for a `RegExp` |
 | `searchFilter(typed, { field = 'searchWords', maxWords = 4, mode = 'words' })` | one `$all` of unanchored patterns, one per typed word; the first `maxWords` words are kept; `mode: 'raw'` also takes an array of fields |
-| `foldedPattern(word)` | an unanchored, case-insensitive `RegExp` for a field that keeps the text as typed: `e` also matches `é` and `ệ`, `c` matches `ç`, `d` matches `đ`, `oe`/`ae`/`ss` match `œ`/`æ`/`ß`; NFC and NFD stored text both match |
+| `foldedPattern(word)` | an unanchored, case-insensitive `RegExp` for a field that keeps the text as typed: `e` also matches `é` and `ệ`, `c` matches `ç`, `d` matches `đ`, `и` matches `й`, `oe`/`ae`/`ss`/`ij`/`fi`/`fl` match `œ`/`æ`/`ß`/`ĳ`/`ﬁ`/`ﬂ`; NFC and NFD stored text both match |
 | `searchText(...parts)` | one folded string from several parts (`null`, `undefined` and empty parts skipped) |
 
 ## One text field instead of an array
@@ -96,20 +96,41 @@ searchFilter('eloise besancon', { field: ['name', 'city'], mode: 'raw' });
 // ] }
 ```
 
-Text stored decomposed (NFD: `é` as `e` followed by a combining accent, as
-macOS file names often are) matches like composed (NFC) text: the pattern
-skips the diacritics (U+0300 to U+036F) and the Japanese voiced marks between
-two letters. You do not need to normalise on write.
+A typed word always finds a stored text that contains it, in any script,
+whether the text is stored composed (NFC) or decomposed (NFD: `é` as `e`
+followed by a combining accent, as macOS file names often are). You do not need
+to normalise on write. Between two letters the pattern skips the diacritics
+(U+0300 to U+036F), the Japanese voiced marks, and the marks typed at that
+place, such as Devanagari vowel signs.
 
-The accent folding of raw mode covers the Latin letters of U+00C0 to U+024F
-and U+1E00 to U+1EFF, stacked diacritics included (`nguyen` finds `Nguyễn`),
-and the letters with no decomposition (`đ`, `ð`, `ø`, `ł`, `ħ`, `ŧ`, the
-dotless `ı`): `duc` finds `Đức`. `words` and `text` modes fold with
-`searchKey`, which drops combining marks only, so there those letters stay as
-they are (`duc` does not find `Đức`). A letter of another
-script that Unicode composes (`й`, `ά`, `が`, a Korean syllable) is found in
-NFD text but not in NFC text; use `searchWords` or `searchText` for those, or
-store that field in NFD.
+Accents fold both ways, as in `words` and `text` modes: a letter typed with or
+without its accent finds both. It holds for every letter Unicode composes from
+a base letter and marks:
+
+| Typed | Also finds |
+| --- | --- |
+| `viet`, `nguyen` | `Việt`, `Nguyễn` |
+| `иод`, `йод` | `Йод`, `иод` |
+| `елка` | `Ёлка` |
+| `αλφα` | `Άλφα` |
+| `カイト` | `ガイド` |
+| `하` | `한`, as in decomposed text |
+
+So `и` finds `й` and `е` finds `ё`, although Russian counts `й` as its own
+letter: `searchKey` already folds them, and the three modes agree. A search
+returns a few more rows rather than missing one typed without the breve.
+Hiragana and katakana stay distinct.
+
+Only the first 256 letters of a typed word are matched, so that a pasted text
+can not exceed the server's pattern limit.
+
+Other marks are not skipped unless typed: a word typed without Arabic harakat
+or Hebrew points does not find the pointed text in raw mode.
+
+Raw mode also folds the letters with no decomposition (`đ`, `ð`, `ø`, `ł`,
+`ħ`, `ŧ`, the dotless `ı`): `duc` finds `Đức`. `words` and `text` modes fold
+with `searchKey`, which drops combining marks only, so there those letters stay
+as they are (`duc` does not find `Đức`).
 
 A raw query cannot use an index well (the patterns are unanchored and
 case-insensitive, so MongoDB scans the documents or the whole index). It suits
