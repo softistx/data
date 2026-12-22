@@ -1,5 +1,16 @@
 # @softistx/mongo
 
+## 0.35.1
+
+### Patch Changes
+
+- [#502](https://github.com/softistx/data/pull/502) [`4661508`](https://github.com/softistx/data/commit/466150877dc90f8b95d3f29b0d63630161b29a26) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `aggregate()` on a session-bound collection (`withSession`, a transaction) now
+  runs in that session, so it sees the transaction's own writes. Before, it read
+  outside the transaction unless `{ session }` was passed. A `session` given in
+  the call still wins, and `raw.aggregate` is unchanged. A `$out` or `$merge`
+  pipeline on a collection bound to a transaction is now refused by MongoDB; run
+  it on the unbound collection.
+
 ## 0.35.0
 
 ### Minor Changes
