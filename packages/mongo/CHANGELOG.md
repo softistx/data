@@ -1,5 +1,16 @@
 # @softistx/mongo
 
+## 0.35.4
+
+### Patch Changes
+
+- [#512](https://github.com/softistx/data/pull/512) [`a7c981c`](https://github.com/softistx/data/commit/a7c981c45ca578ef14a1ab1df3fea81ddf8b1761) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `searchFilter` in `raw` mode, and `foldedPattern`, find a text stored composed
+  (NFC) by its own spelling: Cyrillic `й` and `ё`, voiced kana, Hangul, Greek,
+  Devanagari vowel signs and the `ﬁ`, `ﬂ`, `ĳ` ligatures were missed. Accents
+  fold both ways in every script, so `и` now finds `й` and `е` finds `ё`, as
+  `words` and `text` modes already did. Only the pattern changes: no stored value
+  to rebuild.
+
 ## 0.35.3
 
 ### Patch Changes
