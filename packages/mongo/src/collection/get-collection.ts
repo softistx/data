@@ -7,6 +7,7 @@ import type {
 import type { StampNames } from '../definition/stamps';
 import { type SyncOptions, syncCollection } from '../sync/sync-collection';
 import { aggregateRead } from './aggregation/aggregate-read';
+import { boundAggregate } from './aggregation/bound-aggregate';
 import { distinct } from './aggregation/distinct';
 import { type GroupByRuntime, groupBy } from './aggregation/group-by';
 import { populate } from './aggregation/populate';
@@ -79,7 +80,8 @@ function databaseOf(source: CollectionSource, name: string | undefined): Db {
  *
  * Every operation runs in the collection's session, which `withSession` sets:
  * MongoDB has no ambient session, so a write inside a transaction that was not
- * given one is not part of it and is not rolled back.
+ * given one is not part of it and is not rolled back. The driver's `aggregate`
+ * takes it too, unless the call gives its own; the other driver methods do not.
  */
 export function getCollection<
 	Schema extends z.ZodObject,
@@ -183,6 +185,7 @@ function build<Def>(
 	const api = apiOf(ctx, rebuild, () => proxy);
 	const collection = ctx.collection;
 	const autoSync = options.autoSync === true;
+	const aggregate = ctx.session && boundAggregate(ctx, ctx.session);
 
 	/**
 	 * This package's methods first, the driver's collection behind them. A
@@ -198,6 +201,7 @@ function build<Def>(
 				const own = Reflect.get(target, key, receiver);
 				return autoSync ? gated(db, definition, key, own) : own;
 			}
+			if (key === 'aggregate' && aggregate) return aggregate;
 			const value = (collection as unknown as Fields)[key as string];
 			return typeof value === 'function' ? value.bind(collection) : value;
 		},

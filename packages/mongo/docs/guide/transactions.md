@@ -36,12 +36,21 @@ await withTransaction(client, async (session) => {
 });
 ```
 
-A driver method on the same object — `aggregate`, `bulkWrite`,
-`countDocuments` — takes its session the driver's way, in its options. The
-collection's own is `collection.session`, for passing along:
+The driver's `aggregate` on a bound collection runs in that session too, unless
+the call gives its own `session`. So a pipeline with `$out` or `$merge`, which
+MongoDB refuses in a transaction, is refused there; `raw.aggregate` is the
+driver's, with no session.
 
 ```ts
-await scoped.aggregate(pipeline, { session: scoped.session }).toArray();
+await scoped.aggregate(pipeline).toArray(); // sees the transaction's writes
+```
+
+Every other driver method on the same object — `bulkWrite`, `countDocuments`,
+`find` — takes its session the driver's way, in its options. The collection's
+own is `collection.session`, for passing along:
+
+```ts
+await scoped.countDocuments({}, { session: scoped.session });
 ```
 
 A [hook](hooks.md) gets the session in its context, which is how an `after`

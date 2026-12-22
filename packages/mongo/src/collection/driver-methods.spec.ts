@@ -129,7 +129,7 @@ describe('getCollection’s source', () => {
 });
 
 describe('withSession', () => {
-	test('binds our methods, and the driver’s take the session their own way', async () => {
+	test('binds our methods, and other driver methods take the session their own way', async () => {
 		const collection = await seed();
 
 		await withTransaction(t.client, async (session) => {
@@ -151,6 +151,31 @@ describe('withSession', () => {
 		});
 
 		expect(await collection.count()).toBe(3);
+	});
+
+	test('binds the driver’s aggregate, so it sees the transaction’s writes', async () => {
+		const collection = await seed();
+
+		await withTransaction(t.client, async (session) => {
+			const bound = collection.withSession(session);
+			await bound.create({ email: 'inside@example.com' });
+			const count = [{ $count: 'n' }];
+			const read = async (target: typeof bound, options?: object) =>
+				(await target.aggregate<{ n: number }>(count, options).toArray())[0]?.n;
+
+			expect(await read(bound)).toBe(3);
+			// Other options are merged with the session, not in place of it.
+			expect(await read(bound, { allowDiskUse: true })).toBe(3);
+			expect(await read(bound, { session: undefined })).toBe(3);
+			// An unbound collection and `raw` are the driver's, as they were.
+			expect(await read(collection)).toBe(2);
+			expect((await bound.raw.aggregate(count).toArray())[0]?.['n']).toBe(2);
+
+			// A session the caller passes wins over the collection's.
+			await t.client.withSession(async (other) => {
+				expect(await read(bound, { session: other })).toBe(2);
+			});
+		});
 	});
 
 	test('gives back a new collection, and leaves the first alone', async () => {

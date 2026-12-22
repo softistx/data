@@ -86,6 +86,10 @@ Each rule is stated once, in the docs the package ships.
 - **Write after the commit.** Search indexing and cache fills happen once the
   transaction has committed: Traps of `drizzle-meilisearch`, and the
   transactions guides of `mongo` and `drizzle`.
+- **A bound `@softistx/mongo` collection passes its session to our methods and
+  to `aggregate` only.** `countDocuments`, `bulkWrite` and the other driver
+  methods need `{ session: collection.session }`, or they run outside the
+  transaction: the transactions guide of `mongo`.
 - **`aggregateRead` guarantees no writes and the soft-delete filter on the
   collection's root documents, nothing more.** `@softistx/mongo`'s
   `aggregateRead` refuses `$out` and `$merge` at any depth (`WriteStageError`),

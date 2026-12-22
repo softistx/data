@@ -242,7 +242,8 @@ populate<Doc extends ReadDocumentOf<Def>, const R>(
 
 The driver's aggregation is on the same object, and `raw` is its collection:
 neither filters soft-deleted documents out, and neither reads the strings
-that arrive from outside.
+that arrive from outside. On a collection bound with `withSession`,
+`.aggregate()` runs in that session unless you pass another.
 
 ```ts
 await collection.aggregate([
@@ -252,7 +253,8 @@ await collection.aggregate([
 ```
 
 There is no pipeline builder here, on purpose: the helpers above cover the
-common cases, and `.aggregate()` is the driver's own, untouched.
+common cases, and `.aggregate()` is the driver's own, given only the bound
+session.
 
 ## Next
 
