@@ -832,9 +832,10 @@ rolled back with it. `collection.withSession(session)` is how a collection
 takes it, and it returns a new collection rather than changing the one you
 have.
 
-`withSession` binds **this package's** methods. A driver method on the same
-object — `aggregate`, `bulkWrite`, `countDocuments` — takes its session the
-driver's way, in its options: `collection.aggregate(pipeline, { session })`.
+`withSession` binds **this package's** methods and the driver's `aggregate`,
+which runs in the session unless the call gives its own. Every other driver
+method on the same object — `bulkWrite`, `countDocuments` — takes its session
+the driver's way, in its options: `collection.countDocuments({}, { session })`.
 
 Given a session that is already in a transaction, `withTransaction` joins it.
 MongoDB has no savepoints, so an inner failure takes the whole transaction
@@ -1611,7 +1612,8 @@ recipe and a migration from an anchored `^word` helper, in
 ## Not included
 
 - **No aggregation pipeline builder.** The helpers above cover the common
-  cases; `.aggregate()` and `raw` are the driver's own, untouched.
+  cases; `.aggregate()` is the driver's own, given only the collection's
+  session, and `raw` is untouched.
 - **No migration files or CLI.** Migrations are a list in code, run from a
   script of yours: nothing reads a directory, and there is no binary to
   configure.
@@ -1769,10 +1771,12 @@ operator, and getting it subtly wrong is worse than being honest about it.
 - **There is no ambient session.** An operation inside `withTransaction` that
   was not given the session is not part of the transaction. Use
   `collection.withSession(session)` for every one of them.
-- **A driver method does not take the collection's session.** `withSession`
-  binds this package's methods; `collection.aggregate(…)` is the driver's own,
-  so it wants `{ session }` in its options like anywhere else. The session is
-  on the collection as `collection.session` when you need to pass it along.
+- **A driver method other than `aggregate` does not take the collection's
+  session.** `withSession` binds this package's methods and `aggregate`;
+  `collection.countDocuments(…)` is the driver's own, so it wants `{ session }`
+  in its options like anywhere else. The session is on the collection as
+  `collection.session` when you need to pass it along. `raw.aggregate` takes
+  none either.
 - **Under `exactOptionalPropertyTypes`, the driver refuses `session:
   undefined`.** A hook's, a migration's and a collection's `session` is
   `undefined` outside a transaction, and the driver types its option

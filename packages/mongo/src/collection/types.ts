@@ -464,8 +464,10 @@ export interface CollectionApi<Def> {
 	 * The same collection, bound to a session. MongoDB has no ambient session:
 	 * without this, an operation inside a transaction runs outside it.
 	 *
-	 * It binds **this package's** methods. A driver method reached through the
-	 * collection takes its session the driver's way, in its options.
+	 * It binds **this package's** methods and the driver's `aggregate`, which
+	 * runs in the session unless the call gives its own. Every other driver
+	 * method reached through the collection takes its session the driver's way,
+	 * in its options.
 	 */
 	withSession(session: ClientSession | undefined): TypedCollection<Def>;
 	/** The same collection, stamping this actor into the `*By` fields. */

@@ -784,6 +784,8 @@ meant:
 ```ts
 await events.aggregateRead(pipeline);                  // reads only
 await events.aggregate([...pipeline, { $out: 'copy' }]).toArray(); // the driver's, unfiltered
+// On a bound collection it runs in the session, and MongoDB refuses $out and
+// $merge in a transaction: use the unbound collection.
 ```
 
 ### `The server of "articles" has no search process (mongot): …` / `sync: "articles" declares search indexes and the server has no search process (mongot).`
