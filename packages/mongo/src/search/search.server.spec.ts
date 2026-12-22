@@ -29,3 +29,29 @@ describe('raw mode on a server', () => {
 		},
 	);
 });
+
+describe('raw mode on stacked and base-letter accents', () => {
+	beforeAll(async () => {
+		const stored = 'Nguyễn Đức Søren Łódź';
+		await server.db.collection('people').insertMany([
+			{ name: stored.normalize('NFC'), form: 'NFC' },
+			{ name: stored.normalize('NFD'), form: 'NFD' },
+			{ name: stored.toUpperCase(), form: 'upper' },
+		]);
+	});
+
+	test.each(['nguyen duc', 'soren', 'lodz', 'Đức'])(
+		'%j finds every stored form',
+		async (typed) => {
+			const found = await server.db
+				.collection('people')
+				.find(searchFilter(typed, { field: 'name', mode: 'raw' }))
+				.toArray();
+			expect(found.map((d) => d['form']).sort()).toEqual([
+				'NFC',
+				'NFD',
+				'upper',
+			]);
+		},
+	);
+});
