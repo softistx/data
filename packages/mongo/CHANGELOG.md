@@ -1,5 +1,11 @@
 # @softistx/mongo
 
+## 0.35.3
+
+### Patch Changes
+
+- [#508](https://github.com/softistx/data/pull/508) [`509ae0c`](https://github.com/softistx/data/commit/509ae0cebc978c27373a5e496a4a7367430bb5ce) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `foldedPattern` (and `searchFilter` in `raw` mode) now finds letters with stacked diacritics (`nguyen` finds `Nguyễn`, `viet` finds `Việt`) and letters with no decomposition (`duc` finds `Đức`, `soren` finds `Søren`, `lodz` finds `Łódź`), typed either way. The letter classes are read from Unicode data instead of a hand-written list.
+
 ## 0.35.2
 
 ### Patch Changes
