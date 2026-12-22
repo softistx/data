@@ -1600,9 +1600,9 @@ const found = await collection.findMany({ filter: searchFilter(typed) }); // {} 
 
 A collection that keeps its text unfolded can use
 `searchFilter(typed, { field: ['name', 'city'], mode: 'raw' })` (built on
-`foldedPattern(word)`): it matches accents and `œ`/`æ`/`ß` without a derived
-field, but a raw query cannot use an index well, so it suits small or
-tenant-scoped collections.
+`foldedPattern(word)`): it matches accents and `œ`/`æ`/`ß`, in composed (NFC)
+or decomposed (NFD) text, without a derived field, but a raw query cannot use
+an index well, so it suits small or tenant-scoped collections.
 
 `searchFilter(typed, { field, maxWords = 4, mode })`, `searchWords`,
 `searchKey`, `searchText`, `foldedPattern` and `escapeRegex` are documented, with the index

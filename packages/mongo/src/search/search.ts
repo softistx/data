@@ -107,6 +107,12 @@ const DIGRAPHS: Readonly<Record<string, string>> = {
 	ss: 'ß',
 };
 
+// The combining marks a decomposed (NFD) text puts after a base letter:
+// diacritics, and the two Japanese voiced marks. The characters themselves go
+// into the pattern, not `\uXXXX` or `\p{M}`: MongoDB's PCRE2 has no `\u`, and
+// the driver drops the `u` flag `\p{M}` needs in JavaScript.
+const MARK_RUN = '[\u0300-\u036f\u3099\u309a]*';
+
 function letterPattern(char: string): string {
 	return LETTER_CLASS[char] ?? escapeRegex(char);
 }
@@ -115,24 +121,28 @@ function letterPattern(char: string): string {
  * An unanchored, case-insensitive `RegExp` for one typed word, to query a
  * field that holds the text as typed (accents and case kept): each base
  * letter also matches its accented forms (`e` finds `é`, `c` finds `ç`), and
- * `oe`, `ae` and `ss` also match `œ`, `æ` and `ß`. The word is folded with
+ * `oe`, `ae` and `ss` also match `œ`, `æ` and `ß`. Combining marks between
+ * two letters are skipped, so a decomposed (NFD) text, as macOS file names
+ * often are, matches like a composed one. The word is folded with
  * `searchKey` first (so `Ç` and `é` work as typed) and regex specials are
  * escaped.
  */
 export function foldedPattern(word: string): RegExp {
 	const key = searchKey(word);
-	let source = '';
+	const parts: string[] = [];
 	for (let i = 0; i < key.length; i++) {
 		const pair = key.slice(i, i + 2);
 		const ligature = DIGRAPHS[pair];
 		if (ligature) {
-			source += `(?:${letterPattern(pair[0] as string)}${letterPattern(pair[1] as string)}|${ligature})`;
+			parts.push(
+				`(?:${letterPattern(pair[0] as string)}${MARK_RUN}${letterPattern(pair[1] as string)}|${ligature})`,
+			);
 			i++;
 		} else {
-			source += letterPattern(key[i] as string);
+			parts.push(letterPattern(key[i] as string));
 		}
 	}
-	return new RegExp(source, 'i');
+	return new RegExp(parts.join(MARK_RUN), 'i');
 }
 
 export type SearchFilterOptions = {
