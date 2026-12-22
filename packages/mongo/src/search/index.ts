@@ -1,11 +1,10 @@
+export { foldedPattern } from './pattern';
 export {
 	DEFAULT_MAX_WORDS,
 	DEFAULT_SEARCH_FIELD,
-	escapeRegex,
-	foldedPattern,
 	type SearchFilterOptions,
 	searchFilter,
-	searchKey,
 	searchText,
 	searchWords,
 } from './search';
+export { escapeRegex, searchKey } from './text';

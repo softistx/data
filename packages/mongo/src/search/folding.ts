@@ -1,5 +1,5 @@
-// The regex classes `foldedPattern` uses: for each base letter, every Latin
-// letter that folds to it, read from Unicode data rather than listed by hand.
+// The regex classes `foldedPattern` uses: for each base letter, every letter
+// that folds to it, read from Unicode data rather than listed by hand.
 
 const MARKS = /\p{M}+/gu;
 
@@ -8,6 +8,19 @@ const MARKS = /\p{M}+/gu;
 const LATIN_RANGES = [
 	[0x00c0, 0x024f],
 	[0x1e00, 0x1eff],
+] as const;
+
+// Every other script, built on first use. Hangul syllables (U+AC00 to U+D7AF)
+// are composed by rule in `pattern.ts`, and surrogates are not characters.
+const OTHER_RANGES = [
+	[0x0080, 0xabff],
+	[0xf900, 0xffff],
+	// Scripts beyond the first plane that have two cases or composed letters:
+	// JavaScript ignores case there only through these classes.
+	[0x10400, 0x11fff],
+	[0x16e40, 0x16eff],
+	[0x1e900, 0x1e95f],
+	[0x2f800, 0x2fa1f],
 ] as const;
 
 // Letters with no canonical decomposition to their base letter (a stroke, a
@@ -35,13 +48,17 @@ export function baseLetter(char: string): string {
 }
 
 function foldOf(char: string): string {
-	return baseLetter(char.normalize('NFD').replace(MARKS, '').toLowerCase());
+	return baseLetter(
+		char.normalize('NFD').replace(MARKS, '').toLowerCase().normalize('NFC'),
+	);
 }
 
 // Code points by the letter they fold to, in ascending order.
-function collectForms(): Map<string, number[]> {
+function collectForms(
+	ranges: ReadonlyArray<readonly [number, number]>,
+): Map<string, number[]> {
 	const forms = new Map<string, number[]>();
-	for (const [from, to] of LATIN_RANGES) {
+	for (const [from, to] of ranges) {
 		for (let code = from; code <= to; code++) {
 			const fold = foldOf(String.fromCodePoint(code));
 			const codes = forms.get(fold);
@@ -69,7 +86,9 @@ function classBody(codes: readonly number[]): string {
 	return body;
 }
 
-const FORMS = collectForms();
+const FORMS = collectForms(LATIN_RANGES);
+
+let otherForms: Map<string, number[]> | undefined;
 
 /** `a` to `z`, each as a class of the letter and its Latin forms. */
 export const LETTER_CLASS: Readonly<Record<string, string>> =
@@ -80,9 +99,29 @@ export const LETTER_CLASS: Readonly<Record<string, string>> =
 		]),
 	);
 
-// `oe`, `ae` and `ss` also match the ligature the stored text may hold.
+/**
+ * A pattern for one folded character that is not `a` to `z`: the character and
+ * every one that folds to it (`и` and `й`, `か` and `が`). `literal` is the
+ * character, already escaped for a regular expression.
+ */
+export function otherClass(char: string, literal: string): string {
+	otherForms ??= collectForms(OTHER_RANGES);
+	const own = char.codePointAt(0) as number;
+	const codes = (otherForms.get(char) ?? []).filter((code) => code !== own);
+	if (codes.length === 0) return literal;
+	// Without the `u` flag a class can not hold a surrogate pair.
+	const all = [own, ...codes];
+	if (all.every((code) => code <= 0xffff))
+		return `[${literal}${classBody(codes)}]`;
+	return `(?:${[literal, ...codes.map((code) => String.fromCodePoint(code))].join('|')})`;
+}
+
+// Two letters also match the ligature the stored text may hold.
 export const DIGRAPHS: Readonly<Record<string, string>> = {
 	oe: '[œŒ]',
 	ae: `[${classBody(FORMS.get('æ') ?? [])}]`,
 	ss: `[${classBody(FORMS.get('ß') ?? [])}]`,
+	ij: '[ĳĲ]',
+	fi: 'ﬁ',
+	fl: 'ﬂ',
 };
