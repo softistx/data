@@ -141,7 +141,7 @@
     },
     "packages/mongo": {
       "name": "@softistx/mongo",
-      "version": "0.35.2",
+      "version": "0.35.3",
       "devDependencies": {
         "@types/bun": "^1.5.0",
         "mongodb": "7.10.1",
