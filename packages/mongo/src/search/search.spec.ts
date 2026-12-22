@@ -240,3 +240,82 @@ describe('raw mode on text stored in NFD', () => {
 		expect(foldedPattern('かき').test('がき'.normalize('NFD'))).toBe(true);
 	});
 });
+
+describe('foldedPattern on stacked and base-letter accents', () => {
+	const finds = (typed: string, stored: string) =>
+		foldedPattern(typed).test(stored);
+
+	test.each([
+		['nguyen', 'Nguyễn'],
+		['viet', 'Việt Nam'],
+		['duc', 'Đức'],
+		['nguyen', 'NGUYỄN'],
+		['nguyen duc', 'Nguyen Duc'],
+		['phuong', 'Phương'],
+		['hoa', 'Hòa'],
+		['soren', 'Søren'],
+		['lodz', 'Łódź'],
+		['lodz', 'ŁÓDŹ'],
+		['oe', 'Øe'],
+		['gudmundsson', 'Guðmundsson'],
+		['hamrun', 'Ħamrun'],
+		['istanbul', 'İstanbul'],
+		['isik', 'Işık'],
+		['strasse', 'STRAẞE'],
+		['aero', 'Ǽro'],
+	])('%j finds %j, composed or decomposed', (typed, stored) => {
+		expect(finds(typed, stored.normalize('NFC'))).toBe(true);
+		expect(finds(typed, stored.normalize('NFD'))).toBe(true);
+	});
+
+	test('a typed accented or base letter finds the plain text', () => {
+		expect(finds('Đức', 'Duc')).toBe(true);
+		expect(finds('nguyễn'.normalize('NFD'), 'Nguyen')).toBe(true);
+		expect(finds('søren', 'Soren')).toBe(true);
+	});
+
+	test('matches inside words', () => {
+		expect(finds('guye', 'Nguyễn')).toBe(true);
+		expect(finds('uc', 'Đức')).toBe(true);
+	});
+
+	// Every letter of the two Latin ranges that is a base letter with marks.
+	test('each marked letter of the Latin ranges matches its base letter', () => {
+		const missed: string[] = [];
+		for (const [from, to] of [
+			[0x00c0, 0x024f],
+			[0x1e00, 0x1eff],
+		] as const) {
+			for (let code = from; code <= to; code++) {
+				const char = String.fromCodePoint(code);
+				const base = char.normalize('NFD').replace(/\p{M}+/gu, '');
+				if (base !== char && /^[a-z]$/i.test(base) && !finds(base, char))
+					missed.push(char);
+			}
+		}
+		expect(missed).toEqual([]);
+	});
+
+	test('a letter does not match another letter', () => {
+		expect(finds('o', 'Đức')).toBe(false);
+		expect(finds('dac', 'Đức')).toBe(false);
+		expect(finds('a', 'Æ')).toBe(false);
+		for (const stored of ['×', '÷']) expect(finds('x', stored)).toBe(false);
+	});
+
+	test('specials stay escaped beside folded letters', () => {
+		expect(finds('duc.*', 'Đức anh')).toBe(false);
+		expect(finds('(đ|x)', 'd')).toBe(false);
+		expect(finds('(đ)', '(D)')).toBe(true);
+	});
+
+	test('a long word stays quick and within the server pattern limit', () => {
+		const typed = `${'a'.repeat(200)}b`;
+		expect(
+			new TextEncoder().encode(foldedPattern(typed).source).length,
+		).toBeLessThan(32_000);
+		const started = performance.now();
+		expect(finds(typed, `${'ả\u0301'.repeat(5_000)}c`)).toBe(false);
+		expect(performance.now() - started).toBeLessThan(1_000);
+	});
+});

@@ -68,7 +68,7 @@ code lists everything on an empty box.
 | `searchWords(text)` | the unique folded words, split on anything that is not a letter or a digit (`jean-pierre` is two words) |
 | `escapeRegex(text)` | a literal text for a `RegExp` |
 | `searchFilter(typed, { field = 'searchWords', maxWords = 4, mode = 'words' })` | one `$all` of unanchored patterns, one per typed word; the first `maxWords` words are kept; `mode: 'raw'` also takes an array of fields |
-| `foldedPattern(word)` | an unanchored, case-insensitive `RegExp` for a field that keeps the text as typed: `e` also matches `é`, `c` matches `ç`, `oe`/`ae`/`ss` match `œ`/`æ`/`ß`; NFC and NFD stored text both match |
+| `foldedPattern(word)` | an unanchored, case-insensitive `RegExp` for a field that keeps the text as typed: `e` also matches `é` and `ệ`, `c` matches `ç`, `d` matches `đ`, `oe`/`ae`/`ss` match `œ`/`æ`/`ß`; NFC and NFD stored text both match |
 | `searchText(...parts)` | one folded string from several parts (`null`, `undefined` and empty parts skipped) |
 
 ## One text field instead of an array
@@ -101,7 +101,12 @@ macOS file names often are) matches like composed (NFC) text: the pattern
 skips the diacritics (U+0300 to U+036F) and the Japanese voiced marks between
 two letters. You do not need to normalise on write.
 
-The accent folding of raw mode covers Latin letters. A letter of another
+The accent folding of raw mode covers the Latin letters of U+00C0 to U+024F
+and U+1E00 to U+1EFF, stacked diacritics included (`nguyen` finds `Nguyễn`),
+and the letters with no decomposition (`đ`, `ð`, `ø`, `ł`, `ħ`, `ŧ`, the
+dotless `ı`): `duc` finds `Đức`. `words` and `text` modes fold with
+`searchKey`, which drops combining marks only, so there those letters stay as
+they are (`duc` does not find `Đức`). A letter of another
 script that Unicode composes (`й`, `ά`, `が`, a Korean syllable) is found in
 NFD text but not in NFC text; use `searchWords` or `searchText` for those, or
 store that field in NFD.

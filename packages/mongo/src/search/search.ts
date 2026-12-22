@@ -5,6 +5,8 @@
 // word must occur somewhere inside one stored word, in any order. Accents,
 // case and ligatures never matter, on either side.
 
+import { baseLetter, DIGRAPHS, LETTER_CLASS } from './folding';
+
 const LIGATURES: Readonly<Record<string, string>> = {
 	œ: 'oe',
 	æ: 'ae',
@@ -74,39 +76,6 @@ export function searchText(
 		.join(' ');
 }
 
-const ACCENTED: Readonly<Record<string, string>> = {
-	a: 'àáâãäåāăąǎ',
-	c: 'çćĉċč',
-	d: 'ďđ',
-	e: 'èéêëēĕėęěẽ',
-	g: 'ĝğġģ',
-	h: 'ĥħ',
-	i: 'ìíîïĩīĭįıǐ',
-	j: 'ĵ',
-	k: 'ķ',
-	l: 'ĺļľŀł',
-	n: 'ñńņňŉ',
-	o: 'òóôõöøōŏőǒ',
-	r: 'ŕŗř',
-	s: 'śŝşšș',
-	t: 'ţťŧț',
-	u: 'ùúûüũūŭůűųǔ',
-	w: 'ŵ',
-	y: 'ýÿŷ',
-	z: 'źżž',
-};
-
-const LETTER_CLASS: Readonly<Record<string, string>> = Object.fromEntries(
-	Object.entries(ACCENTED).map(([base, forms]) => [base, `[${base}${forms}]`]),
-);
-
-// `oe`, `ae` and `ss` also match the ligature the stored text may hold.
-const DIGRAPHS: Readonly<Record<string, string>> = {
-	oe: 'œ',
-	ae: 'æ',
-	ss: 'ß',
-};
-
 // The combining marks a decomposed (NFD) text puts after a base letter:
 // diacritics, and the two Japanese voiced marks. The characters themselves go
 // into the pattern, not `\uXXXX` or `\p{M}`: MongoDB's PCRE2 has no `\u`, and
@@ -120,15 +89,15 @@ function letterPattern(char: string): string {
 /**
  * An unanchored, case-insensitive `RegExp` for one typed word, to query a
  * field that holds the text as typed (accents and case kept): each base
- * letter also matches its accented forms (`e` finds `é`, `c` finds `ç`), and
- * `oe`, `ae` and `ss` also match `œ`, `æ` and `ß`. Combining marks between
+ * letter also matches its Latin forms (`e` finds `é` and `ệ`, `c` finds `ç`,
+ * `d` finds `đ`, `o` finds `ø`), and `oe`, `ae` and `ss` also match `œ`, `æ` and `ß`. Combining marks between
  * two letters are skipped, so a decomposed (NFD) text, as macOS file names
  * often are, matches like a composed one. The word is folded with
  * `searchKey` first (so `Ç` and `é` work as typed) and regex specials are
  * escaped.
  */
 export function foldedPattern(word: string): RegExp {
-	const key = searchKey(word);
+	const key = Array.from(searchKey(word), baseLetter).join('');
 	const parts: string[] = [];
 	for (let i = 0; i < key.length; i++) {
 		const pair = key.slice(i, i + 2);
