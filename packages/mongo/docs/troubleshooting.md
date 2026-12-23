@@ -51,6 +51,7 @@ The classes are exported from `@softistx/mongo`, and the same classes again from
   - [`upsert on "users" was answered with no document`](#upsert-on-users-was-answered-with-no-document)
 - **Reads, ids and pagination**
   - [`No document in "users" with _id 6721…`](#no-document-in-users-with-_id-6721)
+  - [A field with a default is `undefined` on a document that was read](#a-field-with-a-default-is-undefined-on-a-document-that-was-read)
   - [`_id: expected an ObjectId or its 24-character hex string, got the string "nope"`](#_id-expected-an-objectid-or-its-24-character-hex-string-got-the-string-nope)
   - [`Invalid cursor in paginateByCursor on "users": it cannot be decoded`](#invalid-cursor-in-paginatebycursor-on-users-it-cannot-be-decoded)
   - [`Invalid cursor in paginateByCursor on "users": it was written for the ordering createdAt:asc, not _id:asc`](#invalid-cursor-in-paginatebycursor-on-users-it-was-written-for-the-ordering-createdatasc-not-_idasc)
@@ -538,8 +539,9 @@ A document stored **before** a field existed is not refused for that field
 when the field has a `.default()`: the validator does not list a defaulted
 field in `required` (its type is still checked when present), so adding one is
 a safe, additive change. Run `sync` once to push the validator; older
-documents then accept updates, and reads fill the default. A field with no
-default is still required: make it `.optional()`, or give it a default, before
+documents then accept updates. Reads do not fill the default, though: see
+[A field with a default is `undefined` on a document that was read](#a-field-with-a-default-is-undefined-on-a-document-that-was-read).
+A field with no default is still required: make it `.optional()`, or give it a default, before
 old documents meet it.
 
 ### `Document 6721… of "users" is at version 4, not 3: it changed since it was read`
@@ -819,6 +821,23 @@ await users.findById(id, { withDeleted: true }); // or look past the stamp
 
 `update` never inserts: `$setOnInsert` in a patch does nothing and a missing
 document is this error. `upsert` is the call built for that.
+
+### A field with a default is `undefined` on a document that was read
+
+**When:** a document stored before the field was added to the schema. The type
+says the field is there; it often shows up later, as a `null` where an API
+promises a value.
+**Why:** a read does not parse, so it fills no default: it returns what the
+server holds.
+**Fix:** set the field on the old documents with a migration, or fall back
+where it is read:
+
+```ts
+const flag = item.flag ?? false;
+```
+
+Both are written out in
+[Documents stored before a field](guide/collections.md#documents-stored-before-a-field).
 
 ### `aggregateRead on "events" is read-only: $out at pipeline[2] writes.`
 

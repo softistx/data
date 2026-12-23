@@ -17,7 +17,9 @@ export function objectId(): ObjectIdField {
 
 /**
  * `_id`, filled with a new `ObjectId` when a document is created: optional to
- * write, always there once read.
+ * write. The driver generates one for any document inserted without it, so a
+ * stored document always has an `_id`; other defaulted fields have no such
+ * guarantee, since a read does not parse.
  */
 export function id(): z.ZodDefault<ObjectIdField> {
 	return objectId().default(() => new ObjectId());

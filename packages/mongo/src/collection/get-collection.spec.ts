@@ -164,6 +164,16 @@ describe('what a read does not do', () => {
 		// What to do about it, when it matters.
 		expect(() => logs.schema.parse(read)).toThrow();
 	});
+
+	test('fills no default in a document stored before the field', async () => {
+		const collection = getCollection(t.db, users);
+		await collection.sync();
+		// `loginCount` defaults to 0 and `name` to null; neither was stored.
+		await collection.raw.insertOne({ email: 'old@example.com' } as never);
+		const read = await collection.findFirst({ email: 'old@example.com' });
+		expect(read).not.toHaveProperty('loginCount');
+		expect(read).not.toHaveProperty('name');
+	});
 });
 
 describe('update', () => {

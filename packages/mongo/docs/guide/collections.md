@@ -45,11 +45,13 @@ server by [`sync`](sync.md).
 | `optimisticLock` | `true` / `{ version? }` | `false` | every update raises the version |
 | `actors` | `true` / `{ type?, createdBy?, updatedBy?, deletedBy? }` | `false` | who wrote, from `collection.as(actor)` |
 
-The schema is the one source of truth: `z.output` is what a read gives back,
+The schema is the one source of truth: `z.output` types what a read gives back,
 `z.input` what a write takes. A field with a default — `_id`, `createdAt` —
-is optional to write and always there once read. The generated `$jsonSchema`
+is optional to write, and `create` fills it in. The generated `$jsonSchema`
 validator does not list it in `required`, so a document stored before the
 field was added still accepts updates (its type is checked when present).
+A read does not fill it, though: see
+[Documents stored before a field](#documents-stored-before-a-field).
 
 ```ts
 import type { DocumentOf, ReadDocumentOf } from '@softistx/mongo';
@@ -57,6 +59,48 @@ import type { DocumentOf, ReadDocumentOf } from '@softistx/mongo';
 type User = DocumentOf<typeof users>;        // as stored
 type ReadUser = ReadDocumentOf<typeof users>; // the same, plus the computed `id`
 ```
+
+## Documents stored before a field
+
+**A read does not parse the document**, so it fills no default: you get what
+the server holds. `findById`, `findMany` and the other reads, and the document
+`update` returns, leave a field added after the document was stored **absent**
+(`undefined`, not the default, and not `null` for a `.default(null)`), although
+the type says it is there. A stamp option turned on later (`timestamps`,
+`optimisticLock`…) adds fields the same way. A filter on the value misses those
+documents too: `{ flag: false }` does not match a document with no `flag`.
+
+For a field declared as `flag: z.boolean().default(false)`, handle it in one of
+two ways.
+
+**Set it on the old documents**, with a [migration](migrations.md). Run it after
+`sync`: until then, the validator in the database does not know the new field
+and refuses the write.
+
+```ts
+import { defineMigration } from '@softistx/mongo/migrations';
+
+export const addFlag = defineMigration({
+	id: '2026-12-23-items-flag',
+	async up({ db, session }) {
+		await db
+			.collection('items')
+			.updateMany({ flag: { $exists: false } }, { $set: { flag: false } }, { session });
+	},
+});
+```
+
+**Or fall back where it is read**, when the old documents are to stay as they
+are:
+
+```ts
+const item = await items.findById(itemId);
+const flag = item?.flag ?? false;
+```
+
+Parsing what you read, `items.schema.parse(document)`, fills the defaults too;
+it also throws on a document that no longer fits the schema, and drops the
+computed `id`.
 
 ## The schema needs an `_id`
 

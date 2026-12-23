@@ -86,6 +86,9 @@ Each rule is stated once, in the docs the package ships.
 - **Write after the commit.** Search indexing and cache fills happen once the
   transaction has committed: Traps of `drizzle-meilisearch`, and the
   transactions guides of `mongo` and `drizzle`.
+- **A read fills no schema default.** A document stored before a field was
+  added comes back without it, whatever its type says: the collections guide of
+  `mongo`, "Documents stored before a field".
 - **A bound `@softistx/mongo` collection passes its session to our methods and
   to `aggregate` only.** `countDocuments`, `bulkWrite` and the other driver
   methods need `{ session: collection.session }`, or they run outside the
