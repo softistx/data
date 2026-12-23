@@ -1,5 +1,15 @@
 # @softistx/mongo
 
+## 0.36.1
+
+### Patch Changes
+
+- [#518](https://github.com/softistx/data/pull/518) [`4fff702`](https://github.com/softistx/data/commit/4fff70244d2e37807465573b6a317fcfaee885fe) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `sync` no longer drops and rebuilds an unchanged text or `2dsphere` index on
+  every run. The server reads them back rewritten (`_fts` / `_ftsx` and
+  `weights` for a text index, plus the versions and language options it fills
+  in), and both sides are now compared in that form. A real change still rebuilds
+  the index. `normalizeIndex` returns a text index in the server's form.
+
 ## 0.36.0
 
 ### Minor Changes
