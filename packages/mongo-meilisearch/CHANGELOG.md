@@ -1,5 +1,26 @@
 # @softistx/mongo-meilisearch
 
+## 0.8.0
+
+### Minor Changes
+
+- [#515](https://github.com/softistx/data/pull/515) [`042e6cf`](https://github.com/softistx/data/commit/042e6cff5c47591eefc4655c114f87ce22d7895e) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Support the MongoDB Node driver 8: the `mongodb` peer is now `>=7.6.0 <9`.
+  Driver 7 (from 7.6) keeps working.
+  
+  A GridFS bucket's `syncIndexes()` under a session now creates its indexes with
+  `createIndexes`: with `createIndex`, driver 8 would have sent the session as
+  part of the index.
+  
+  On driver 8, two things change for your own code: `createIndexes` sends every
+  index option to the server, so a misspelt one in `defineCollection`'s
+  `indexes`, ignored before, is now refused; and `bson` 7 values are rejected
+  with `BSONVersionError`, so import `ObjectId` and the like from `mongodb`.
+
+### Patch Changes
+
+- Updated dependencies [[`042e6cf`](https://github.com/softistx/data/commit/042e6cff5c47591eefc4655c114f87ce22d7895e)]:
+  - @softistx/mongo@0.36.0
+
 ## 0.7.3
 
 ### Patch Changes
