@@ -167,6 +167,9 @@ export type DocumentOf<Def> = Def extends { schema: infer Schema }
  * it, which is what makes a document ready to return from an API; it is not
  * part of `DocumentOf`, so a filter or a patch cannot be keyed on it, because
  * the server would match nothing.
+ *
+ * The type is the schema's, not a check: a read does not parse, so a document
+ * stored before a field was added comes back without it, default or not.
  */
 export type ReadDocumentOf<Def> = DocumentOf<Def> & { readonly id: string };
 

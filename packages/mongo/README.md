@@ -110,10 +110,24 @@ indexes: [
 ]
 ```
 
-The schema is the one source of truth. `z.output` is what a read gives back,
+The schema is the one source of truth. `z.output` types what a read gives back,
 `z.input` what a write takes: a field with a default — `_id`, `createdAt` —
-is optional to write and always there once read. The stamps the collection
+is optional to write, and `create` fills it in. The stamps the collection
 keeps itself are the exception: see [What a write may say](#what-a-write-may-say).
+
+**A read does not parse, so it fills no default.** A document stored before the
+field was added comes back without it, although its type says the field is
+there:
+
+```ts
+// `flag: z.boolean().default(false)` was added after this document was stored
+const item = await items.findFirst({ name: 'old' });
+item?.flag; // undefined, typed boolean
+```
+
+Set the field on the old documents with a migration, or fall back where it is
+read (`item.flag ?? false`): both are shown in
+[Documents stored before a field](https://github.com/softistx/data/blob/develop/packages/mongo/docs/guide/collections.md#documents-stored-before-a-field).
 
 ### Stamps
 
