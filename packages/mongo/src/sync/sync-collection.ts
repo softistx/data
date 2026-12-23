@@ -114,6 +114,9 @@ export async function syncCollection(
 		step,
 		created,
 		options.dropUnknownIndexes ?? false,
+		// The default collation of the collection as it is; without `live`,
+		// this run is the one that creates it, from the definition.
+		live ? live['collation'] : definition.options.collation,
 	);
 
 	const searchIndexes = await applySearchIndexes(

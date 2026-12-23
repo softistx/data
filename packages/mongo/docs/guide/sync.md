@@ -143,7 +143,9 @@ What the server fills in is not a change: a text index is compared in the form
 `listIndexes` reports (its fields as `weights`, in no order, with
 `default_language` `'english'` and `language_override` `'language'` unless the
 definition says otherwise), and `textIndexVersion` or `2dsphereIndexVersion`
-only when the definition asks for one.
+only when the definition asks for one. An index naming no collation is
+compared with the collection's default one, which the server gives it;
+`collation: { locale: 'simple' }` opts out of that default.
 
 ## Syncing from the collection
 
