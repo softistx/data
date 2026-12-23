@@ -157,6 +157,23 @@ The classes are exported from `@softistx/mongo`, and the same classes again from
   - [`discoverCollections: src/models/one.model.ts and src/models/two.model.ts both define the collection "twice"`](#discovercollections-srcmodelsonemodelts-and-srcmodelstwomodelts-both-define-the-collection-twice)
   - [`discoverCollections: src/models/notes.ts exports no definition named "definition"`](#discovercollections-srcmodelsnotests-exports-no-definition-named-definition)
 
+## `DataError: Error in specification { … } :: caused by :: The field '…' is not valid for an index specification.`
+
+**When:** `syncCollections` or `gridfs.syncIndexes` creates an index on driver 8,
+and the index definition holds a property MongoDB does not know, such as a
+misspelt `uniqe`.
+
+**Why:** driver 7 dropped unknown properties before sending the command, so the
+index was created without them. Driver 8 sends every property and the server
+refuses it.
+
+**Fix:** correct or remove the property. If it was a misspelling, the existing
+index lacks the option too: check it after the sync.
+
+```ts
+indexes: [{ key: { email: 1 }, name: 'email_unique', unique: true }]
+```
+
 ## Install and types
 
 ### `Cannot find module 'mongodb' or its corresponding type declarations.`
@@ -171,7 +188,7 @@ package's input, so it has to be the copy the package parses with.
 bun add @softistx/mongo mongodb zod
 ```
 
-The supported ranges are `mongodb` `>=7.6.0 <8` and `zod` `>=4.6.5 <5`.
+The supported ranges are `mongodb` `>=7.6.0 <9` and `zod` `>=4.6.5 <5`.
 
 ### Two copies of `mongodb` in the tree
 
@@ -190,6 +207,21 @@ bun pm ls mongodb   # one line, or there is a second copy to reconcile
 Keep one `mongodb` in the tree and let every package take it as a peer. This
 package reads error **fields** rather than classes for the same reason, so
 `ConflictError` and the rest still work when a tree does hold two.
+
+### `BSONVersionError: Unsupported BSON version, bson types must be from bson 8.x.x`
+
+**When:** on a write or a query, after moving to `mongodb` 8.
+
+**Why:** driver 8 only serialises BSON values (`ObjectId`, `Long`, `Binary`…)
+made by `bson` 8. A value made by a `bson` 7, which your application or one of
+its dependencies installed by itself, is refused.
+
+**Fix:** import the BSON types from `mongodb`, or move your own `bson`
+dependency to `^8.0.0`; `bun why bson` finds any other copy.
+
+```ts
+import { ObjectId } from 'mongodb'; // not from 'bson'
+```
 
 ### `TS2305: Module '"@softistx/mongo"' has no exported member 'defineCollection'.`
 

@@ -209,15 +209,24 @@ async function ensure(
 			existing.push(index.name);
 			continue;
 		}
+		// `createIndexes`, never `createIndex`: there, the session would go in
+		// the second parameter, which driver 8 sends to the server as part of
+		// the index, and the three-parameter form that replaces it is not in
+		// driver 7.6.
 		await run(
 			ctx,
 			() =>
-				target.createIndex(index.key, {
-					...ctx.sessionOption,
-					name: index.name,
-					...(index.unique ? { unique: true } : {}),
-					...(index.sparse ? { sparse: true } : {}),
-				}),
+				target.createIndexes(
+					[
+						{
+							key: index.key,
+							name: index.name,
+							...(index.unique ? { unique: true } : {}),
+							...(index.sparse ? { sparse: true } : {}),
+						},
+					],
+					ctx.sessionOption,
+				),
 			collection,
 		);
 		created.push(index.name);

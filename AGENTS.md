@@ -77,16 +77,22 @@ is no tsconfig `paths` to a sibling and no relative import into one.
   `./mysql` and `./sqlite` later. What does not depend on a dialect, the
   errors, the cursor and the page shapes, is in `@softistx/drizzle` itself, and
   every dialect throws those same classes.
-- `@softistx/mongo` has two peers, both required: `mongodb` `>=7.6.0 <8` and
-  `zod` `>=4.6.5 <5`, pinned exactly as devDependencies (`7.6.0`, `4.6.7`).
+- `@softistx/mongo` has two peers, both required: `mongodb` `>=7.6.0 <9` and
+  `zod` `>=4.6.5 <5`, pinned exactly as devDependencies (`8.0.0`, `4.6.7`).
   Zod is not an implementation detail there: the schema an application writes
   is the package's input, so the application's copy has to be the one the
   package parses with. Raise them together, with the root's and the
   examples' `zod` (same exact pin), after reading `mongodb.d.ts`,
   where `Filter`, `UpdateFilter` and `IndexDescription` live.
-  `mongodb-memory-server-core` is a devDependency, and it depends on
-  `mongodb ^7.2.0`: keep the pin inside that range, or the tree carries two
-  drivers and two `ObjectId` classes, which no `instanceof` survives.
+  `mongodb-memory-server-core` is a devDependency and depends on a driver 7 of
+  its own, so the tree carries two: it only starts `mongod` and hands back a
+  URI. **Nothing from it may reach the code under test** — driver 8 refuses a
+  `bson` 7 value (`BSONVersionError`), and no `instanceof` survives two copies.
+  The range covers two majors: what the package sends must be valid on both.
+  `createIndexes` with the command options second, never `createIndex` with a
+  session or a write concern there (driver 8 sends that parameter as part of
+  the index, and driver 7.6 has no third one). The nightly "Oldest driver" job
+  runs the three mongo packages on `7.6.0`.
 - **`@softistx/mongo-meilisearch` holds the search over several collections**,
   folded in from `@nxgt/mongo-search-kit` (the last of the three kits) at
   0.5.0 because it was never useful without it. It sits in
@@ -372,7 +378,7 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   devDependency, the oldest its range accepts. `scripts/newest-peers.ts`,
   after alxia's, rewrites every manifest that installs a peer to the
   newest end of the range: the last alternative of an `a || b` range, as
-  in alxia, or else the range itself — `mongodb` `>=7.6.0 <8`, `zod`
+  in alxia, or else the range itself — `mongodb` `>=7.6.0 <9`, `zod`
   `>=4.6.5 <5`, `meilisearch` `>=0.62.0 <1`, `drizzle-orm`
   `>=1.0.0-rc.4 <2`, `typescript` `^6.0.3 || ^7.0.0`. The job then deletes `bun.lock`,
   whose versions satisfy those ranges, installs, and builds, typechecks,

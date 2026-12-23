@@ -140,11 +140,47 @@ jobs:
       - name: Verify the built artifacts load
         run: bun run verify:artifacts
 
+  # The lockfile and `newest-peers` both run driver 8: this one runs the three
+  # mongo packages on the floor of the `mongodb` peer range, the other major.
+  oldest-driver:
+    name: Oldest driver
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Setup
+        uses: ./.github/actions/setup
+        with:
+          save-cache: 'false'
+      - name: Use the oldest driver
+        run: |
+          sed -i 's/"mongodb": "[0-9.]*"/"mongodb": "7.6.0"/' packages/*/package.json examples/*/package.json
+          rm bun.lock && bun install
+        env:
+          REDISMS_DISABLE_POSTINSTALL: '1'
+      - name: Build packages
+        run: bun run build
+      - name: Type checking
+        run: bun run typecheck
+      - name: Cache the Meilisearch binary
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/meilisearch
+          key: meilisearch-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/meilisearch.ts') }}
+      - name: Restore the mongod binary
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/mongodb
+          key: mongod-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/mongo/test/server.ts', 'packages/mongo-meilisearch/test/mongo.ts', 'packages/mongo-backup/test/mongo.ts', 'examples/hono-api/test/mongo.ts', 'examples/mongo-backup-job/test/mongo.ts') }}
+      - name: Run the mongo packages' tests
+        run: bun run --filter './packages/mongo*' test
+
   # One issue for a red night, opened or updated the way nxgt-versions.yml does,
   # and closed by the next green run.
   alert:
     name: Alert
-    needs: [full, newest-peers]
+    needs: [full, newest-peers, oldest-driver]
     if: ${{ always() && github.event_name == 'schedule' }}
     runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
     timeout-minutes: 5

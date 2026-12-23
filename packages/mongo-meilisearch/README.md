@@ -82,7 +82,7 @@ bun add @softistx/mongo-meilisearch @softistx/mongo @softistx/meilisearch mongod
 - `@softistx/mongo` and `@softistx/meilisearch`: required peers. The collection and
   the index are theirs, and so are their options; this package creates
   neither client.
-- `mongodb` `>=7.6.0 <8` and `meilisearch` `>=0.62.0 <1`: required peers,
+- `mongodb` `>=7.6.0 <9` and `meilisearch` `>=0.62.0 <1`: required peers,
   as the two packages above need them. `zod` is `@softistx/mongo`'s.
 - `typescript` 6 or 7: required peer, the range every `@nxgt` package accepts.
 - A MongoDB **replica set** or sharded cluster, since change streams need

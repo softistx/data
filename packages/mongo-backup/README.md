@@ -60,7 +60,7 @@ bun add -d @types/bun typescript
 
 - **Bun only**, as `@softistx/backup` is: zstd, hashing, the files a restore
   stages and the `nxgt-mongo-backup` bin are Bun's own.
-- **Required peers:** `@softistx/backup` 0.6, `mongodb` `>=7.6.0 <8` (the
+- **Required peers:** `@softistx/backup` 0.6, `mongodb` `>=7.6.0 <9` (the
   Node.js driver), `typescript` `^6.0.3 || ^7.0.0`.
 - **`age-encryption` is a dependency**, installed with it: the key file
   holds an age identity.
