@@ -8,11 +8,12 @@ that cannot delete. `appendOnly: true` lets `create` run with no delete right
 (its lock is overwritten as expired when it may not be removed), and `prune`
 then only hides. With `history`, a bound backup lists what was removed or
 written over (`listHidden`) and writes it back (`unhide`), from whichever kept
-versions its manifest names.
+versions its manifest names. Where the store keeps several manifests that differ,
+signed or not, `unhide` chooses none (`AMBIGUOUS`): `manifests` does.
 
 `BoundBackup` gains two methods, `listHidden` and `unhide`: code that
 implements the type itself has to add them. `BackupError` gains the code
-`AMBIGUOUS` and `versions`. `Repository` gains the optional `appendOnly` and
+`AMBIGUOUS`, `versions` and `overriddenLocks`. `Repository` gains the optional `appendOnly` and
 `history`. A `LOCKED` message now reads `another create, prune, hold or unhide
 has the lock`. Nothing else changes without the two options.
 

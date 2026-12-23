@@ -450,39 +450,54 @@ await backups.hold(hidden[0].id); // or the next prune removes it again
 | Call | Takes | Gives |
 | --- | --- | --- |
 | `listHidden({ from? })` | the repository's name, the first by default | `{ repository, backups, altered, unreadable }`; no key to decrypt, no lock |
-| `unhide(id, { from?, manifests?, overrideLocks? })` | a backup id | `{ id, repository, restored, overriddenLocks }`; under the lock |
+| `unhide(id, { from?, manifests?, overrideLocks? })` | a backup id | `{ id, repository, restored, overriddenLocks, signaturesLeft }`; under the lock |
 
-- `backups` are those whose manifest is hidden. `altered` are still listed,
-  but what a reader sees now is not what a whole version of the backup says:
-  an object or the manifest written over, or a key hidden. A backup repaired
-  by `unhide` is no longer reported, and lock and hold files never count.
+- `backups` are those whose manifest is hidden. `altered` are still listed
+  but not as a whole version of the backup says they should be: an object or
+  the manifest written over, or a key hidden. An id with several manifests is
+  in `altered`, removed or not, and **stays there after `unhide`**, until the
+  lifecycle has erased all but one: the others are still kept. That does not
+  stop `verify`, `restore` or `prune`. Lock and hold files never count.
   `listHidden` compares versions and reads contents only where a key held
-  several: `verify` is what checks every object.
-- `unhide` does not take the oldest version on trust. It looks for a manifest
-  that reads, verifies and whose every object is still there, matching its
-  size and SHA-256, among **all** the versions kept, and picks each object's
-  version by that digest. So it still works after the lifecycle erased the
-  first versions, and passes over a manifest someone wrote before yours.
-- With `trusted` keys (or `signing`), the manifest must be signed by one of
-  them: the oldest such is taken. Without any key, two different manifests that
-  both match their objects cannot be told apart: `unhide` rejects with
-  `AMBIGUOUS`, and `error.versions` (also in the message) lists each version id
-  and date. Choose one:
+  several: `verify` is what checks every object. Without any key, a
+  `manifest.sig` written over while the signatures differ is not reported,
+  as nothing says which of them is right.
+- `unhide` takes no version on its age. It reads **every** version of the
+  manifest, and counts each distinct one that is this backup's: it reads, and
+  with `trusted` keys (or `signing`) one of them signed it. A version that
+  does not is passed over.
+- **One manifest** is written back, once every object it names is found among
+  all the versions kept, matching its size and SHA-256.
+- **Several** reject with `AMBIGUOUS`, keys or not, even when some miss
+  objects: `create` writes one manifest per id, so someone else wrote the
+  others. `error.versions` and the message list each version id and date, and
+  say which are incomplete. Choose one:
 
   ```ts
   await backups.unhide(id, { manifests: { [id]: versionId } });
   ```
 
+- A version the store listed and then does not give stops the call
+  (`INTEGRITY`): passed over, another would be taken in its place.
+- Without a `trusted` key, `manifest.sig` versions that differ cannot be told
+  apart: the manifest and its objects are written back, the signature is left
+  as it is, and the backup's id is in `signaturesLeft`. Call `unhide` again
+  with the public key to bring the signature back.
 - It writes what differs, as new versions: it needs `s3:PutObject` and no
   delete right. It does so for the backup and every one it builds on, the
   manifest last. All of them are checked before anything is written, so one
   the store has already erased part of is refused with `INTEGRITY`. Objects
   are therefore downloaded twice. `restored` is empty when nothing was wrong.
   A lifted or placed hold is not brought back.
+- When `overrideLocks` went past a lock and the call then fails, the error
+  thrown carries the lock keys in `overriddenLocks`.
 
 #### After a takeover
 
-Someone had the backup host's keys. In this order:
+Someone had the backup host's keys. **If the signing key was on that host, a
+signature proves nothing**: the thief could sign a manifest of their own, so
+judge the versions by their dates against when your backups ran. In this
+order:
 
 1. **Revoke those keys**, so nothing more is written over.
 2. **Clear the locks** they left, with the administrator's rights: list
@@ -490,12 +505,15 @@ Someone had the backup host's keys. In this order:
    of yours wrote. A lock file that does not read, or whose `expiresAt` is far
    ahead, holds every run off and never goes stale. Where you cannot delete,
    `unhide(id, { overrideLocks: true })` goes past them for that one call and
-   reports their keys in `overriddenLocks`. Use it only when nothing else
-   writes to the repository: it is what the lock protects against.
+   reports their keys in `overriddenLocks`, on the result or on the error. Use
+   it only when nothing else writes to the repository: it is what the lock
+   protects against.
 3. **Find what changed**: `listHidden()`, with `history` keys that the thief
    never had, and the public signing key in `trusted`.
 4. **Bring each one back** with `unhide(id)`, then `verify(id, { identities })`.
-5. **`hold` them**, so a `prune` does not remove them.
+5. **`hold` them**, so a `prune` does not remove them. `hold` never goes past
+   a lock: where step 2 only overrode them, have them cleared first, or `hold`
+   rejects with `LOCKED`.
 
 All of it must happen before `NoncurrentDays` and the retention let the store
 erase the versions.

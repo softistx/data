@@ -83,6 +83,7 @@ describe('a backup removed from a versioned bucket', () => {
 			repository: 's3',
 			restored: [old],
 			overriddenLocks: [],
+			signaturesLeft: [],
 		});
 		expect((await backups.list()).backups.map((b) => b.id)).toEqual([
 			old,

@@ -436,7 +436,7 @@ const settings: BackupSource = {
 | `hold(id, { from? })` | puts a legal hold on a backup in every repository that has it — or in `from` alone — taking each one's lock in turn: `prune` keeps it until `unhold`. Resolves to `HoldResult` (`{ id, repositories }`, where it landed); `NOT_FOUND` when no repository has the backup, `LOCKED` while another `create`, `prune` or `hold` runs there |
 | `unhold(id, { from? })` | lifts it in every repository, or `from`, under each lock; resolves to `HoldResult`. Lifting a hold that is not there is not an error |
 | `listHidden({ from? })` | the backups removed or written over in one repository that it still keeps versions of: `{ repository, backups, altered, unreadable }`, with `createdAt`, `kind`, `parent`, `storedSize`, and `hiddenAt` or `alteredAt`. Needs `history`; no key to decrypt, no lock |
-| `unhide(id, { from?, manifests?, overrideLocks? })` | writes a removed or overwritten backup back from the versions its manifest names, with every backup it builds on, under the lock: `{ id, repository, restored, overriddenLocks }`. Needs `history`; no delete right. [After a takeover](docs/guide/repositories.md#after-a-takeover) |
+| `unhide(id, { from?, manifests?, overrideLocks? })` | writes a removed or overwritten backup back from the versions its manifest names, with every backup it builds on, under the lock: `{ id, repository, restored, overriddenLocks, signaturesLeft }`. Needs `history`; no delete right. [After a takeover](docs/guide/repositories.md#after-a-takeover) |
 
 | Type | |
 | --- | --- |
@@ -473,7 +473,7 @@ source**.
 | `NOT_STORED` | `create` stored it nowhere; `outcomes` holds each repository's error | `create on "uploads": stored in 0 of 1 repositories` |
 | `LOCKED` | another `create`, `prune`, `hold` or `unhide` of the definition has that repository's lock: try later. Never thrown by `create` itself: it is one repository's `outcomes[].error`, and the others go on. `prune`, `hold`, `unhold` and `unhide` reject with it | `create on "uploads": another create, prune, hold or unhide has the lock (repository "nas")` |
 | `LEASE_LOST` | this run held that repository's lock and could not renew it in time — the store out of reach, or the process paused longer than the lease — so it started nothing more there: worth an alert. From `create`, like `LOCKED`, only ever one repository's `outcomes[].error`; `prune`, `hold`, `unhold` and `unhide` reject with it | `create on "uploads": the lock's lease ran out before it was done (repository "local")` |
-| `AMBIGUOUS` | `unhide` without `trusted` keys found several manifests or signatures that differ: choose with `manifests`, or give the public key. `error.versions` lists them | `unhide on "uploads": several manifests differ; choose one with `manifests`: …` |
+| `AMBIGUOUS` | `unhide` found several manifests of one backup that differ, signed or not: choose with `manifests`. `error.versions` lists them | `unhide on "uploads": several manifests differ; choose one with `manifests`: …` |
 
 **Wiring is a bare `TypeError`**: a bad name, an empty repository list, two
 repositories with one name, a key age refuses, a signing or trusted key that
@@ -508,6 +508,8 @@ Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com
 
 ## Traps
 
+- **AWS S3 and Backblaze B2 are not confirmed yet.** Append-only mode was
+  tried on MinIO only — [what has been tried](docs/guide/repositories.md#what-has-been-tried).
 - **`appendOnly` does not version the bucket.** On a bucket without
   versioning a delete destroys, and nothing checks it. And credentials with
   `s3:DeleteObject` and no deny of `s3:DeleteObjectVersion` may destroy an

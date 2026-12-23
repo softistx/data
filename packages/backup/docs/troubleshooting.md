@@ -65,6 +65,9 @@ or `hold on "app": …`.
   - [`s3 repository: a version listing did not read`](#s3-repository-a-version-listing-did-not-read)
   - [`unhide on "app": an object is missing: no version the store keeps matches the manifest (repository "s3")`](#unhide-on-app-an-object-is-missing-no-version-the-store-keeps-matches-the-manifest-repository-s3)
   - [`unhide on "app": several manifests differ; choose one with `manifests`: …`](#unhide-on-app-several-manifests-differ-choose-one-with-manifests-)
+  - [`unhide on "app": the chosen manifest version does not read, verify or match its objects (repository "s3")`](#unhide-on-app-the-chosen-manifest-version-does-not-read-verify-or-match-its-objects-repository-s3)
+  - [`listHidden on "app": a version the store listed could not be read (repository "s3")`](#listhidden-on-app-a-version-the-store-listed-could-not-be-read-repository-s3)
+  - [`s3 repository: a version listing repeated its page`](#s3-repository-a-version-listing-repeated-its-page)
   - [`s3Repository: history.endpoint must be an origin, such as https://s3.example.com, with no path, query or credentials`](#s3repository-historyendpoint-must-be-an-origin-such-as-httpss3examplecom-with-no-path-query-or-credentials)
   - [`unhide on "app": the id is not a backup id`](#unhide-on-app-the-id-is-not-a-backup-id)
   - [`AccessDenied` from `prune` or `unhold` on an append-only repository](#accessdenied-from-prune-or-unhold-on-an-append-only-repository)
@@ -957,16 +960,42 @@ and lengthen the retention and `NoncurrentDays` for the next time.
 
 ### `unhide on "app": several manifests differ; choose one with `manifests`: …`
 
-**When:** `unhide` with no `trusted` key; a `BackupError` with code
-`AMBIGUOUS`. Also `several signatures differ; give `trusted` the public key: …`.
-**Why:** more than one version of the manifest reads and matches its objects,
-and without a signature nothing says which is yours.
-**Fix:** bind with `trusted` (or `signing`), or choose a version id from
-`error.versions`, the one written when your backup ran:
+**When:** `unhide`; a `BackupError` with code `AMBIGUOUS`, with or without
+`trusted` keys.
+**Why:** the store keeps more than one manifest for the id. `create` writes
+one, so someone else wrote the others, and if the signing key was on the host a
+signature does not say which is yours. An entry marked
+`(not all its objects are there)` cannot be written back.
+**Fix:** choose a version id from `error.versions`, the one dated when your
+backup ran:
 
 ```ts
 await backups.unhide(id, { manifests: { [id]: versionId } });
 ```
+
+### `unhide on "app": the chosen manifest version does not read, verify or match its objects (repository "s3")`
+
+**When:** `unhide` with `manifests`; a `BackupError` with code `INTEGRITY`.
+**Why:** that version is not this backup's manifest, no `trusted` key signed
+it, or the store no longer keeps an object it names. Nothing was written.
+**Fix:** choose another of `error.versions` from the `AMBIGUOUS` refusal; for a
+signed backup, check that `trusted` holds the key that signed it.
+
+### `listHidden on "app": a version the store listed could not be read (repository "s3")`
+
+**When:** `listHidden` or `unhide`; a `BackupError` with code `INTEGRITY`.
+**Why:** the store listed a version and then answered that it is not there: a
+lifecycle rule erased it between the two, or the store is inconsistent. It is
+not passed over, since another version would be taken in its place.
+**Fix:** call again. If it lasts, restore that key with the store's own tools.
+
+### `s3 repository: a version listing repeated its page`
+
+**When:** `listHidden` or `unhide`.
+**Why:** the store's `ListObjectVersions` sent the same continuation markers
+twice, so the listing would never end.
+**Fix:** check that `history.endpoint` reaches the store itself and no cache in
+between, or use a store that pages versions correctly.
 
 ### `s3Repository: history.endpoint must be an origin, such as https://s3.example.com, with no path, query or credentials`
 

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { createPrivateKey, sign } from 'node:crypto';
 import { bytes, memorySource } from '../../../test/fixtures';
 import { rejection } from '../../../test/rejection';
 import { noDelete, versionedS3 } from '../../../test/versioned-s3';
@@ -140,9 +141,102 @@ describe('two manifests that differ', () => {
 			id,
 		]);
 		expect(await s3.client().file(manifestOf(id)).text()).toBe(own);
-		expect((await backups.listHidden()).altered).toEqual([]);
+		// The other one is still kept, so the id stays reported.
+		expect((await backups.listHidden()).altered.map((b) => b.id)).toEqual([id]);
+		await backups.verify(id, { identities });
+		await backups.prune({ keep: { last: 1 } });
+	});
+
+	test('two that a trusted key signed: refused until one is chosen', async () => {
+		const { backups, keys, identities, id } = await written(true);
+		const own = await s3.client().file(manifestOf(id)).text();
+		// The signing key was on the host: the thief signs as well as it did.
+		const forged = await forge(id);
+		const signature = sign(
+			null,
+			Buffer.from(forged),
+			createPrivateKey(keys.signing?.privateKey as string),
+		);
+		await s3.client().write(manifestOf(id), forged);
+		await s3.client().write(`nightly/app/${id}/manifest.sig`, signature);
+		expect((await backups.listHidden()).altered.map((b) => b.id)).toEqual([id]);
+		await s3.hide(id);
+		expect((await backups.listHidden()).altered.map((b) => b.id)).toEqual([id]);
+
+		const error = (await rejection(backups.unhide(id))) as BackupError;
+		expect(error).toMatchObject({ code: 'AMBIGUOUS', id });
+		expect(error.versions).toHaveLength(2);
+		const chosen = { [id]: error.versions[0]?.versionId as string };
+		await backups.unhide(id, { manifests: chosen });
+		expect(await s3.client().file(manifestOf(id)).text()).toBe(own);
 		await backups.verify(id, { identities });
 	});
+
+	for (const signed of [false, true]) {
+		const how = signed ? 'signed' : 'unsigned';
+		test(`${how}: a genuine one missing an object still counts`, async () => {
+			const { backups, keys, id } = await written(signed);
+			// The other manifest names fewer objects, all of them there.
+			const manifest = await s3.client().file(manifestOf(id)).json();
+			const forged = JSON.stringify({
+				...manifest,
+				objects: manifest.objects.slice(0, 1),
+			});
+			await s3.client().write(manifestOf(id), forged);
+			if (keys.signing) {
+				const signature = sign(
+					null,
+					Buffer.from(forged),
+					createPrivateKey(keys.signing.privateKey),
+				);
+				await s3.client().write(`nightly/app/${id}/manifest.sig`, signature);
+			}
+			await s3.erase(`nightly/app/${id}/1.age`);
+
+			expect((await backups.listHidden()).altered.map((b) => b.id)).toEqual([
+				id,
+			]);
+			const error = (await rejection(backups.unhide(id))) as BackupError;
+			expect(error).toMatchObject({ code: 'AMBIGUOUS' });
+			expect(error.versions).toHaveLength(2);
+			expect(error.message).toContain('(not all its objects are there)');
+		});
+	}
+
+	for (const gone of ['manifest.json', '0.age']) {
+		test(`a listed version of ${gone} that does not read throws`, async () => {
+			const bound = await written();
+			await s3.client().write(manifestOf(bound.id), await forge(bound.id));
+			await s3.client().write(objectOf(bound.id), 'junk');
+			const inner = appendOnly();
+			const listed: string[] = [];
+			// The oldest version of one key answers as a 404 does.
+			const patchy: Repository = {
+				...inner,
+				history: {
+					async *list(prefix) {
+						for await (const version of inner.history?.list(prefix) ?? []) {
+							if (version.key.endsWith(gone)) listed.push(version.versionId);
+							yield version;
+						}
+					},
+					async get(key, versionId) {
+						if (key.endsWith(gone) && versionId === listed.at(-1)) {
+							return undefined;
+						}
+						return inner.history?.get(key, versionId);
+					},
+				},
+			};
+			const { backups } = await s3.bind(patchy, { with: bound.keys });
+			for (const call of [backups.listHidden(), backups.unhide(bound.id)]) {
+				expect(await rejection(call)).toMatchObject({
+					code: 'INTEGRITY',
+					message: expect.stringContaining('could not be read'),
+				});
+			}
+		});
+	}
 
 	test('signed: the one a trusted key signed, without asking', async () => {
 		const { backups, identities, id } = await written(true);
@@ -153,18 +247,26 @@ describe('two manifests that differ', () => {
 		await backups.verify(id, { identities });
 	});
 
-	test('no trusted key and two signatures: refused', async () => {
-		const { backups, keys, id } = await written(true);
-		await s3
-			.client()
-			.write(`nightly/app/${id}/manifest.sig`, 'not a signature');
+	test('no trusted key and two signatures: restored without one', async () => {
+		const { backups, keys, identities, id } = await written(true);
+		const signature = `nightly/app/${id}/manifest.sig`;
+		await s3.client().write(signature, 'not a signature');
+		await s3.client().write(signature, 'nor this one');
+		await s3.hide(id);
 		const keyless = await s3.bind(appendOnly(), {
 			with: { age: keys.age, signing: undefined },
 		});
-		expect(await rejection(keyless.backups.unhide(id))).toMatchObject({
-			code: 'AMBIGUOUS',
-		});
-		expect((await backups.unhide(id)).restored).toEqual([id]);
+		const unhidden = await keyless.backups.unhide(id);
+		expect(unhidden.restored).toEqual([id]);
+		expect(unhidden.signaturesLeft).toEqual([id]);
+		expect(await s3.current(`nightly/app/${id}/`)).not.toContain(
+			`app/${id}/manifest.sig`,
+		);
+		expect((await keyless.backups.listHidden()).altered).toEqual([]);
+		await keyless.backups.verify(id, { identities });
+		// Whoever trusts the key finds the genuine one.
+		expect((await backups.unhide(id)).signaturesLeft).toEqual([]);
+		await backups.verify(id, { identities });
 	});
 });
 
@@ -184,6 +286,19 @@ describe('a lock in the way of unhide', () => {
 			'app/locks/20000101T000000000Z-00000000.json',
 		]);
 		expect(await s3.client().file(garbage).text()).toBe('junk');
+	});
+
+	test('the locks gone past are on the error of a call that fails', async () => {
+		const { backups, id } = await written();
+		await s3.hide(id);
+		await s3.erase(objectOf(id));
+		await s3.client().write(garbage, 'junk');
+		expect(
+			await rejection(backups.unhide(id, { overrideLocks: true })),
+		).toMatchObject({
+			code: 'INTEGRITY',
+			overriddenLocks: ['app/locks/20000101T000000000Z-00000000.json'],
+		});
 	});
 
 	test('a lease that ran out writes nothing more', async () => {

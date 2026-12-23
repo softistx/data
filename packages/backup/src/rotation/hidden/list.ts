@@ -31,7 +31,10 @@ export interface HiddenBackup extends Found {
 	hiddenAt: Date;
 }
 
-/** A backup still listed, but no longer what was written. */
+/**
+ * A backup still listed but no longer what was written — or one, listed or
+ * removed, with several manifests to choose among.
+ */
 export interface AlteredBackup extends Found {
 	/** When the newest of the differing writes or markers was made. */
 	alteredAt: Date;
@@ -41,7 +44,10 @@ export interface HiddenListing {
 	repository: string;
 	/** Removed, and `unhide` can bring them back. Oldest first. */
 	backups: HiddenBackup[];
-	/** Written over or partly hidden, and `unhide` can repair them. Oldest first. */
+	/**
+	 * Written over or partly hidden, and `unhide` can repair them — some only
+	 * once a manifest is chosen. Oldest first.
+	 */
 	altered: AlteredBackup[];
 	/** Removed or altered ids of which no version is whole. */
 	unreadable: string[];
@@ -76,20 +82,17 @@ function found(id: string, manifest: Manifest): Found {
 	};
 }
 
-/** Whether what a reader sees now is a whole backup, and the one to trust. */
+/** Whether what a reader sees now is that whole backup. */
 function asWritten(
 	ctx: BackupContext,
 	states: ReadonlyMap<string, KeyState>,
 	id: string,
-	valid: readonly Candidate[],
+	candidate: Candidate,
 ): boolean {
 	const manifest = visible(states.get(keyOf(ctx, id, MANIFEST)));
-	const candidate = valid.find((c) =>
-		c.versions.some((v) => v.versionId === manifest?.versionId),
-	);
-	if (!candidate) return false;
-	// With no key to tell them apart, only the oldest is taken as written.
-	if (ctx.trusted.length === 0 && candidate !== valid[0]) return false;
+	if (!candidate.versions.some((v) => v.versionId === manifest?.versionId)) {
+		return false;
+	}
 	const expected = [...candidate.picks];
 	if (candidate.signature) {
 		expected.push([keyOf(ctx, id, SIGNATURE), candidate.signature]);
@@ -113,7 +116,14 @@ export async function listHidden(
 	const repository = repositoryOf(ctx, options.from, 'listHidden');
 	const history = historyOf(ctx, repository, 'listHidden');
 	const states = await statesOf(history, `${ctx.backup}/`);
-	const reader = createReader(ctx, history, states, false);
+	const reader = createReader(
+		ctx,
+		history,
+		states,
+		false,
+		'listHidden',
+		repository.name,
+	);
 	const listing: HiddenListing = {
 		repository: repository.name,
 		backups: [],
@@ -127,23 +137,23 @@ export async function listHidden(
 		const changed = keys.filter(diverged);
 		if (changed.length === 0) continue;
 		const hidden = visible(manifest) ? undefined : manifest.current;
-		const { valid } = await reader.evaluate({
+		const { candidates } = await reader.evaluate({
 			call: 'listHidden',
 			id,
 			repository,
 		});
-		const [first] = valid;
-		if (!first) {
+		const whole = candidates.find((c) => !c.missing);
+		if (!whole) {
 			listing.unreadable.push(id);
-		} else if (hidden) {
+		} else if (hidden && candidates.length === 1) {
 			listing.backups.push({
-				...found(id, first.manifest),
+				...found(id, whole.manifest),
 				hiddenAt: hidden.at,
 			});
-		} else if (!asWritten(ctx, states, id, valid)) {
+		} else if (candidates.length > 1 || !asWritten(ctx, states, id, whole)) {
 			const times = changed.map((k) => k.current?.at.getTime() ?? 0);
 			listing.altered.push({
-				...found(id, first.manifest),
+				...found(id, whole.manifest),
 				alteredAt: new Date(Math.max(...times)),
 			});
 		}

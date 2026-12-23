@@ -1,7 +1,7 @@
 import { type BackupContext, keyOf } from '../../backups/context';
 import { type At, failure, MANIFEST, SIGNATURE } from '../../backups/read';
 import { signedByAny } from '../../crypto/signing';
-import type { BackupError } from '../../errors/backup-error';
+import { BackupError } from '../../errors/backup-error';
 import { upTo } from '../../files/streams';
 import {
 	MANIFEST_MAX_BYTES,
@@ -12,34 +12,39 @@ import {
 import type { ObjectVersion, RepositoryHistory } from '../../repository/types';
 import { currentFirst, type KeyState, sameContent } from './states';
 
-/** One manifest a backup could be: read, verified, its objects all there. */
+/**
+ * One manifest a backup could be: it reads, it is this backup's, and where
+ * keys are trusted one of them signed it. Its objects may not all be there.
+ */
 export interface Candidate {
 	/** Every version of `manifest.json` with these bytes, oldest first. */
 	versions: [ObjectVersion, ...ObjectVersion[]];
 	digest: string;
 	manifest: Manifest;
-	/** The signature to keep beside it, if one was written. */
+	/** The signature to keep beside it, if one can be told. */
 	signature: ObjectVersion | undefined;
 	/**
-	 * With no trusted key, the signatures written when they differ: nothing
-	 * says which one signs this manifest. Empty otherwise.
+	 * With no trusted key, the signatures written differ: nothing says which
+	 * one signs this manifest, so none is chosen.
 	 */
-	unsettled: ObjectVersion[];
+	unsettled: boolean;
 	/** For each object's key, the version that holds what the manifest says. */
 	picks: Map<string, ObjectVersion>;
+	/** Why it cannot be written back: an object it names is not there. */
+	missing: BackupError | undefined;
 }
 
 export interface Evaluation {
-	/** Oldest first. */
-	valid: Candidate[];
+	/** Every distinct manifest, oldest first. */
+	candidates: Candidate[];
 	/** Every version of `manifest.json`, readable or not, oldest first. */
 	versions: ObjectVersion[];
-	/** Why the oldest one that is not valid is not. */
+	/** Why the oldest version that is no candidate, or not whole, is not. */
 	refusal: BackupError | undefined;
 }
 
 export interface Reader {
-	/** The SHA-256 of one version, or `undefined` when it is gone. */
+	/** The SHA-256 of one version, `undefined` when it outgrows its size. */
 	digest(key: string, version: ObjectVersion): Promise<string | undefined>;
 	/** Every manifest version of one backup, checked. */
 	evaluate(at: At): Promise<Evaluation>;
@@ -47,7 +52,9 @@ export interface Reader {
 
 /**
  * Reads a backup from the versions a store keeps. A version is chosen by
- * what the manifest says it holds, never by its age.
+ * what the manifest says it holds, never by its age. A version the store
+ * listed and then does not give throws: passed over, another would be taken
+ * in its place.
  *
  * `deep` reads every object to check its digest. Without it, a key that
  * only ever held one content is taken at its size: enough to list, not to
@@ -58,15 +65,34 @@ export function createReader(
 	history: RepositoryHistory,
 	states: ReadonlyMap<string, KeyState>,
 	deep: boolean,
+	call: string,
+	repository: string,
 ): Reader {
 	const digests = new Map<string, Promise<string | undefined>>();
+
+	const read = async (
+		key: string,
+		version: ObjectVersion,
+	): Promise<ReadableStream<Uint8Array>> => {
+		const stream = await history.get(key, version.versionId);
+		if (stream) return stream;
+		throw new BackupError(
+			`${call} on "${ctx.backup}": a version the store listed could not be ` +
+				`read (repository "${repository}")`,
+			{
+				code: 'INTEGRITY',
+				backup: ctx.backup,
+				id: key.slice(ctx.backup.length + 1).split('/')[0],
+				repository,
+			},
+		);
+	};
 
 	const hash = async (
 		key: string,
 		version: ObjectVersion,
 	): Promise<string | undefined> => {
-		const stream = await history.get(key, version.versionId);
-		if (!stream) return undefined;
+		const stream = await read(key, version);
 		const hasher = new Bun.CryptoHasher('sha256');
 		let size = 0;
 		for await (const chunk of stream) {
@@ -92,10 +118,7 @@ export function createReader(
 		key: string,
 		version: ObjectVersion,
 		max: number,
-	): Promise<Uint8Array | undefined> => {
-		const stream = await history.get(key, version.versionId);
-		return stream && upTo(stream, max);
-	};
+	): Promise<Uint8Array> => upTo(await read(key, version), max);
 
 	const pick = async (
 		key: string,
@@ -123,8 +146,8 @@ export function createReader(
 		if (ctx.trusted.length > 0) {
 			for (const version of currentFirst(state)) {
 				const bytes = await bytesOf(key, version, 65);
-				if (bytes && signedByAny(ctx.trusted, manifest, bytes)) {
-					return { signature: version, unsettled: [] };
+				if (signedByAny(ctx.trusted, manifest, bytes)) {
+					return { signature: version, unsettled: false };
 				}
 			}
 			return undefined;
@@ -134,7 +157,7 @@ export function createReader(
 		const several =
 			oldest !== undefined &&
 			versions.some((version) => !sameContent(version, oldest));
-		return { signature: oldest, unsettled: several ? versions : [] };
+		return { signature: several ? undefined : oldest, unsettled: several };
 	};
 
 	const check = async (
@@ -159,18 +182,20 @@ export function createReader(
 			return no('INTEGRITY', 'the manifest is another backup’s');
 		}
 		const picks = new Map<string, ObjectVersion>();
+		let missing: BackupError | undefined;
 		for (const object of [...manifest.objects, manifest.catalog]) {
 			const key = keyOf(ctx, at.id, object.key);
 			const version = await pick(key, object);
 			if (!version) {
-				return no(
+				missing = no(
 					'INTEGRITY',
 					'an object is missing: no version the store keeps matches the manifest',
-				);
+				).refusal;
+				break;
 			}
 			picks.set(key, version);
 		}
-		return { manifest, picks, ...signed };
+		return { manifest, picks, missing, ...signed };
 	};
 
 	return {
@@ -179,11 +204,10 @@ export function createReader(
 			const key = keyOf(ctx, at.id, MANIFEST);
 			const versions = states.get(key)?.versions ?? [];
 			const byDigest = new Map<string, Candidate | undefined>();
-			const valid: Candidate[] = [];
+			const candidates: Candidate[] = [];
 			let refusal: BackupError | undefined;
 			for (const version of versions) {
 				const bytes = await bytesOf(key, version, MANIFEST_MAX_BYTES + 1);
-				if (!bytes) continue;
 				const sha256 = new Bun.CryptoHasher('sha256')
 					.update(bytes)
 					.digest('hex');
@@ -202,10 +226,11 @@ export function createReader(
 					digest: sha256,
 					...checked,
 				};
+				refusal ??= candidate.missing;
 				byDigest.set(sha256, candidate);
-				valid.push(candidate);
+				candidates.push(candidate);
 			}
-			return { valid, versions, refusal };
+			return { candidates, versions, refusal };
 		},
 	};
 }

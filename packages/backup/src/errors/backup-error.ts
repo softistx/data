@@ -55,9 +55,8 @@ export interface BackupErrorOptions {
  *   out of reach, or the process paused longer than the lease — so it
  *   started nothing more there. Worth an alert, not just a retry. In
  *   `create`, a repository's outcome, without a manifest there.
- * - `AMBIGUOUS`: `unhide` found several manifests, or signatures, that
- *   differ and no trusted key to tell them apart; `versions` lists them.
- *   Nothing was written.
+ * - `AMBIGUOUS`: `unhide` found several manifests that differ, which no
+ *   signature settles; `versions` lists them. Nothing was written.
  *
  * The message names the call, the definition and the repository, never an
  * entry's name, a key or anything read from a source.
@@ -70,6 +69,11 @@ export class BackupError extends Error {
 	readonly repository: string | undefined;
 	readonly outcomes: readonly RepositoryOutcome[];
 	readonly versions: readonly { versionId: string; at: Date }[];
+	/**
+	 * The keys of the locks `unhide` went past with `overrideLocks` before it
+	 * failed. Set on whatever error it throws then, a store's included.
+	 */
+	readonly overriddenLocks: readonly string[] = [];
 
 	constructor(message: string, options: BackupErrorOptions) {
 		super(

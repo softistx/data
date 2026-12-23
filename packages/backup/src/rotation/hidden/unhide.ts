@@ -51,6 +51,11 @@ export interface Unhidden {
 	restored: string[];
 	/** The keys of the locks `overrideLocks` went past. */
 	overriddenLocks: string[];
+	/**
+	 * The ids, of `id` and those it builds on, whose `manifest.sig` was not
+	 * written back: no trusted key, and the signatures written differ.
+	 */
+	signaturesLeft: string[];
 }
 
 /** One key to write again, from one of its versions. */
@@ -71,10 +76,13 @@ function ambiguous(
 	ctx: BackupContext,
 	at: At,
 	what: string,
-	versions: readonly ObjectVersion[],
+	candidates: readonly Candidate[],
 ): BackupError {
-	const list = versions
-		.map((v) => `${v.versionId} of ${v.at.toISOString()}`)
+	const list = candidates
+		.map(({ versions: [first], missing }) => {
+			const note = missing ? ' (not all its objects are there)' : '';
+			return `${first.versionId} of ${first.at.toISOString()}${note}`;
+		})
 		.join(', ');
 	return new BackupError(
 		`${at.call} on "${ctx.backup}": ${what}: ${list} ` +
@@ -84,27 +92,34 @@ function ambiguous(
 			backup: ctx.backup,
 			id: at.id,
 			repository: at.repository.name,
-			versions: versions.map((v) => ({ versionId: v.versionId, at: v.at })),
+			versions: candidates.map(({ versions: [first] }) => ({
+				versionId: first.versionId,
+				at: first.at,
+			})),
 		},
 	);
 }
 
-/** The manifest `unhide` brings back: the one chosen, or the only one. */
+/**
+ * The manifest `unhide` brings back: the one chosen, or the only one.
+ * `create` writes one per id, so two that differ are never settled here,
+ * signed or not: whoever took the writer's host holds its signing key.
+ */
 async function choose(
 	ctx: BackupContext,
 	at: At,
 	reader: Reader,
 	choice: string | undefined,
 ): Promise<Candidate> {
-	const { valid, versions, refusal } = await reader.evaluate(at);
+	const { candidates, versions, refusal } = await reader.evaluate(at);
 	if (versions.length === 0) {
 		throw failure(ctx, at, 'NOT_FOUND', 'no backup with that id');
 	}
 	if (choice !== undefined) {
-		const chosen = valid.find((c) =>
+		const chosen = candidates.find((c) =>
 			c.versions.some((v) => v.versionId === choice),
 		);
-		if (chosen) return chosen;
+		if (chosen && !chosen.missing) return chosen;
 		if (!versions.some((v) => v.versionId === choice)) {
 			throw failure(ctx, at, 'NOT_FOUND', 'no manifest version with that id');
 		}
@@ -115,20 +130,20 @@ async function choose(
 			'the chosen manifest version does not read, verify or match its objects',
 		);
 	}
-	const [first] = valid;
-	if (!first) {
-		throw refusal ?? failure(ctx, at, 'INTEGRITY', 'the manifest is gone');
-	}
-	// A trusted signature is proof; without a key, two that differ are not.
-	if (ctx.trusted.length === 0 && valid.length > 1) {
+	if (candidates.length > 1) {
 		throw ambiguous(
 			ctx,
 			at,
 			'several manifests differ; choose one with `manifests`',
-			valid.map((c) => c.versions[0]),
+			candidates,
 		);
 	}
-	return first;
+	const [only] = candidates;
+	if (!only) {
+		throw refusal ?? failure(ctx, at, 'INTEGRITY', 'the manifest is gone');
+	}
+	if (only.missing) throw only.missing;
+	return only;
 }
 
 async function planOf(
@@ -138,16 +153,15 @@ async function planOf(
 	choice: string | undefined,
 ): Promise<Plan> {
 	const states = await statesOf(history, `${ctx.backup}/${at.id}/`);
-	const reader = createReader(ctx, history, states, true);
+	const reader = createReader(
+		ctx,
+		history,
+		states,
+		true,
+		at.call,
+		at.repository.name,
+	);
 	const candidate = await choose(ctx, at, reader, choice);
-	if (candidate.unsettled.length > 0) {
-		throw ambiguous(
-			ctx,
-			at,
-			'several signatures differ; give `trusted` the public key',
-			candidate.unsettled,
-		);
-	}
 	const writes: Write[] = [];
 	const differs = (state: KeyState | undefined, version: ObjectVersion) => {
 		const current = visible(state);
@@ -232,7 +246,7 @@ export async function unhideBackup(
 	const repository = repositoryOf(ctx, options.from, 'unhide');
 	const history = historyOf(ctx, repository, 'unhide');
 	const overridden: string[] = [];
-	return withLock(
+	const work = withLock(
 		ctx,
 		repository,
 		'prune',
@@ -267,8 +281,20 @@ export async function unhideBackup(
 				repository: repository.name,
 				restored,
 				overriddenLocks: overridden,
+				signaturesLeft: plans
+					.filter((plan) => plan.candidate.unsettled)
+					.map((plan) => plan.id),
 			};
 		},
 		options.overrideLocks ? overridden : undefined,
 	);
+	try {
+		return await work;
+	} catch (error) {
+		// The caller still has to clear the locks it went past.
+		if (error instanceof Error && overridden.length > 0) {
+			Object.assign(error, { overriddenLocks: overridden });
+		}
+		throw error;
+	}
 }
