@@ -7,7 +7,8 @@ export type BackupErrorCode =
 	| 'PARTIAL'
 	| 'NOT_STORED'
 	| 'LOCKED'
-	| 'LEASE_LOST';
+	| 'LEASE_LOST'
+	| 'AMBIGUOUS';
 
 /** How one repository took a backup: stored, or the error that stopped it. */
 export type RepositoryOutcome =
@@ -20,10 +21,12 @@ export interface BackupErrorOptions {
 	backup: string;
 	/** The backup's id, once there is one. */
 	id?: string | undefined;
-	/** The repository the error is about, for `NOT_FOUND`, `INTEGRITY`, `DECRYPT`, `SIGNATURE`, `LOCKED`, `LEASE_LOST`. */
+	/** The repository the error is about, for `NOT_FOUND`, `INTEGRITY`, `DECRYPT`, `SIGNATURE`, `LOCKED`, `LEASE_LOST`, `AMBIGUOUS`. */
 	repository?: string | undefined;
 	/** Every repository's outcome, for `PARTIAL` and `NOT_STORED`. */
 	outcomes?: readonly RepositoryOutcome[] | undefined;
+	/** The versions to choose among, for `AMBIGUOUS`. */
+	versions?: readonly { versionId: string; at: Date }[] | undefined;
 	cause?: unknown;
 }
 
@@ -52,6 +55,9 @@ export interface BackupErrorOptions {
  *   out of reach, or the process paused longer than the lease — so it
  *   started nothing more there. Worth an alert, not just a retry. In
  *   `create`, a repository's outcome, without a manifest there.
+ * - `AMBIGUOUS`: `unhide` found several manifests, or signatures, that
+ *   differ and no trusted key to tell them apart; `versions` lists them.
+ *   Nothing was written.
  *
  * The message names the call, the definition and the repository, never an
  * entry's name, a key or anything read from a source.
@@ -63,6 +69,7 @@ export class BackupError extends Error {
 	readonly id: string | undefined;
 	readonly repository: string | undefined;
 	readonly outcomes: readonly RepositoryOutcome[];
+	readonly versions: readonly { versionId: string; at: Date }[];
 
 	constructor(message: string, options: BackupErrorOptions) {
 		super(
@@ -74,5 +81,6 @@ export class BackupError extends Error {
 		this.id = options.id;
 		this.repository = options.repository;
 		this.outcomes = options.outcomes ?? [];
+		this.versions = options.versions ?? [];
 	}
 }

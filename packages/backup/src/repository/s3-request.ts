@@ -26,6 +26,32 @@ const encode = (text: string): string =>
 	);
 
 /**
+ * Refuses an endpoint this cannot sign for, rather than dropping part of it.
+ * The message never repeats it: it could hold a credential.
+ */
+export function checkEndpoint(endpoint: string): URL {
+	let url: URL | undefined;
+	try {
+		url = new URL(endpoint);
+	} catch {
+		url = undefined;
+	}
+	if (
+		url?.pathname !== '/' ||
+		url.search !== '' ||
+		url.hash !== '' ||
+		url.username !== '' ||
+		url.password !== ''
+	) {
+		throw new TypeError(
+			's3Repository: history.endpoint must be an origin, such as ' +
+				'https://s3.example.com, with no path, query or credentials',
+		);
+	}
+	return url;
+}
+
+/**
  * One path-style request, signed with SigV4 in its headers — for what Bun's
  * `S3Client` cannot ask: an object's versions. `key` is the object's, or
  * empty for the bucket itself. The body, if any, is not hashed into the
@@ -39,7 +65,7 @@ export async function s3Request(
 	body?: Blob,
 ): Promise<Response> {
 	const region = target.region ?? 'us-east-1';
-	const url = new URL(target.endpoint);
+	const url = checkEndpoint(target.endpoint);
 	const path = `/${[target.bucket, ...(key === '' ? [] : key.split('/'))]
 		.map(encode)
 		.join('/')}`;
@@ -76,6 +102,8 @@ export async function s3Request(
 	).toString('hex');
 	return fetch(`${url.origin}${path}${search === '' ? '' : `?${search}`}`, {
 		method,
+		// A redirect is answered as a refusal: the signature is for this origin.
+		redirect: 'manual',
 		headers: {
 			...headers,
 			authorization: `AWS4-HMAC-SHA256 Credential=${target.accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`,

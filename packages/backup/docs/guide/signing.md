@@ -315,9 +315,10 @@ docker run --rm -v "$PWD:/w" -w /w alpine/openssl pkeyutl -verify -pubin \
   another backup are all `SIGNATURE`.
 - **It does not stop deletion or rollback.** Someone with write access can
   still delete backups, or delete the newest so that an older, genuinely
-  signed one looks like the latest. That needs storage the backed-up host
-  cannot delete from — S3 Object Lock, append-only credentials — which is
-  [on the roadmap](../roadmap.md).
+  signed one looks like the latest. That takes storage the backed-up host
+  cannot destroy in: a versioned bucket with Object Lock and keys that cannot
+  delete a version —
+  [append-only](repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
 - **It hides nothing.** The manifest stays in the clear, signed or not; age
   does the hiding — [encryption](encryption.md).
 

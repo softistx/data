@@ -1,114 +1,15 @@
-import {
-	afterAll,
-	afterEach,
-	beforeAll,
-	beforeEach,
-	describe,
-	expect,
-	test,
-} from 'bun:test';
-import { startTestS3, type TestS3 } from '@softistx/s3/testing';
-import { S3Client } from 'bun';
-import {
-	bytes,
-	folder,
-	keyPair,
-	memorySource,
-	memoryTarget,
-} from '../../test/fixtures';
+import { describe, expect, test } from 'bun:test';
+import { bytes, memorySource, memoryTarget } from '../../test/fixtures';
 import { rejection } from '../../test/rejection';
-import { bindBackup } from '../backups/bind-backup';
-import { generateSigningKeys } from '../crypto/signing';
-import { defineBackup } from '../definition/define-backup';
+import { noDelete, versionedS3 } from '../../test/versioned-s3';
 import { s3Repository } from './s3';
-import { type S3Target, s3Request } from './s3-request';
-import type { Repository } from './types';
 
-/** The repository's `.cache/seaweedfs`, which `scripts/seaweedfs.ts` fills. */
-const SEAWEEDFS_CACHE = new URL('../../../../.cache/seaweedfs', import.meta.url)
-	.pathname;
-
-let server: TestS3;
-let target: S3Target;
-let client: S3Client;
-let tmp: Awaited<ReturnType<typeof folder>>;
-let buckets = 0;
-
-beforeAll(async () => {
-	server = await startTestS3({ cacheDir: SEAWEEDFS_CACHE });
-}, 120_000);
-afterAll(() => server.stop());
-
-// A versioned bucket of its own for each spec: versions outlive a reset.
-beforeEach(async () => {
-	const bucket = `versioned-${++buckets}`;
-	await server.createBucket(bucket);
-	const { endpoint, accessKeyId, secretAccessKey, region } = server.options;
-	target = {
-		endpoint: endpoint as string,
-		accessKeyId: accessKeyId as string,
-		secretAccessKey: secretAccessKey as string,
-		region,
-		bucket,
-	};
-	const enabled = await s3Request(
-		target,
-		'PUT',
-		'',
-		{ versioning: '' },
-		new Blob([
-			'<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Status>Enabled</Status></VersioningConfiguration>',
-		]),
-	);
-	expect(enabled.status).toBe(200);
-	client = new S3Client({ ...server.options, bucket });
-	tmp = await folder();
-});
-afterEach(() => tmp.remove());
-
-/** `repository` as credentials with no delete right see it. */
-function noDelete(repository: Repository): Repository {
-	return {
-		...repository,
-		delete: async () => {
-			throw Object.assign(new Error('Access Denied.'), {
-				code: 'AccessDenied',
-			});
-		},
-	};
-}
-
-const appendOnly = (history = true): Repository =>
-	s3Repository({
-		client,
-		prefix: 'nightly',
-		appendOnly: true,
-		...(history ? { history: target } : {}),
-	});
-
-async function bind(repository: Repository, signed = false) {
-	const keys = await keyPair();
-	const signing = signed ? generateSigningKeys() : undefined;
-	const backups = bindBackup(defineBackup({ name: 'app' }), {
-		repositories: [repository],
-		recipients: [keys.recipient],
-		tmpDir: tmp.path,
-		...(signing ? { signing: { key: signing.privateKey } } : {}),
-	});
-	return { backups, identities: [keys.identity] as [string] };
-}
-
-async function current(prefix: string): Promise<string[]> {
-	const found: string[] = [];
-	for await (const key of s3Repository({ client }).list(prefix)) {
-		found.push(key);
-	}
-	return found.sort();
-}
+const s3 = versionedS3();
+const { appendOnly, current } = s3;
 
 describe('an append-only repository with no delete right', () => {
 	test('creates one backup after another', async () => {
-		const { backups } = await bind(noDelete(appendOnly()));
+		const { backups } = await s3.bind(noDelete(appendOnly()));
 		await backups.create(memorySource({ a: 'one' }));
 		await backups.create(memorySource({ a: 'two' }));
 		expect((await backups.list()).backups).toHaveLength(2);
@@ -117,8 +18,8 @@ describe('an append-only repository with no delete right', () => {
 	});
 
 	test('without appendOnly, its lock holds the next create off', async () => {
-		const { backups } = await bind(
-			noDelete(s3Repository({ client, prefix: 'nightly' })),
+		const { backups } = await s3.bind(
+			noDelete(s3Repository({ client: s3.client(), prefix: 'nightly' })),
 		);
 		await backups.create(memorySource({ a: 'one' }));
 		const error = await rejection(backups.create(memorySource({ a: 'two' })));
@@ -127,7 +28,7 @@ describe('an append-only repository with no delete right', () => {
 
 	test('a refused create does not hold the next one off', async () => {
 		const repository = noDelete(appendOnly());
-		const { backups } = await bind(repository);
+		const { backups } = await s3.bind(repository);
 		const results = await Promise.allSettled([
 			backups.create(memorySource({ a: 'one' })),
 			backups.create(memorySource({ a: 'two' })),
@@ -137,7 +38,7 @@ describe('an append-only repository with no delete right', () => {
 	});
 
 	test('prune fails, and removes nothing', async () => {
-		const { backups } = await bind(noDelete(appendOnly()));
+		const { backups } = await s3.bind(noDelete(appendOnly()));
 		const first = await backups.create(memorySource({ a: 'one' }));
 		await backups.create(memorySource({ a: 'two' }));
 		const error = await rejection(backups.prune({ keep: { last: 1 } }));
@@ -147,13 +48,15 @@ describe('an append-only repository with no delete right', () => {
 });
 
 describe('a backup removed from a versioned bucket', () => {
+	// The host that writes has no right to delete; another one prunes.
 	async function pruned(signed = false) {
-		const bound = await bind(appendOnly(), signed);
+		const bound = await s3.bind(noDelete(appendOnly()), { signed });
+		const pruner = await s3.bind(appendOnly(), { with: bound.keys });
 		const old = await bound.backups.create(
 			memorySource({ 'a.txt': 'alpha', 'b.bin': bytes(200_000) }),
 		);
 		const kept = await bound.backups.create(memorySource({ c: 'gamma' }));
-		await bound.backups.prune({ keep: { last: 1 } });
+		await pruner.backups.prune({ keep: { last: 1 } });
 		return { ...bound, old: old.id, kept: kept.id };
 	}
 
@@ -179,6 +82,7 @@ describe('a backup removed from a versioned bucket', () => {
 			id: old,
 			repository: 's3',
 			restored: [old],
+			overriddenLocks: [],
 		});
 		expect((await backups.list()).backups.map((b) => b.id)).toEqual([
 			old,
@@ -194,7 +98,7 @@ describe('a backup removed from a versioned bucket', () => {
 
 	test('comes back as first written, over what was written on it since', async () => {
 		const { backups, identities, kept } = await pruned();
-		await client.write(`nightly/app/${kept}/0.age`, 'not what was there');
+		await s3.client().write(`nightly/app/${kept}/0.age`, 'not what was there');
 		expect(await rejection(backups.verify(kept))).toMatchObject({
 			code: 'INTEGRITY',
 		});
@@ -211,7 +115,7 @@ describe('a backup removed from a versioned bucket', () => {
 	});
 
 	test('a repository without history cannot say what is hidden', async () => {
-		const { backups } = await bind(appendOnly(false));
+		const { backups } = await s3.bind(appendOnly(false));
 		expect(await rejection(backups.listHidden())).toBeInstanceOf(TypeError);
 	});
 });
@@ -220,7 +124,7 @@ describe('version history', () => {
 	test('pages through more than one page, newest first per key', async () => {
 		const history = appendOnly().history;
 		const repository = appendOnly();
-		const file = `${tmp.path}/x`;
+		const file = `${s3.tmp()}/x`;
 		await Bun.write(file, 'x');
 		for (let i = 0; i < 1001; i++) await repository.put('many/k', file);
 		await repository.delete('many/k');
@@ -228,5 +132,9 @@ describe('version history', () => {
 		for await (const v of history?.list('many/') ?? []) versions.push(v);
 		expect(versions).toHaveLength(1002);
 		expect(versions.filter((v) => v.latest)).toMatchObject([{ hidden: true }]);
+		// Newest first, across the page's edge too.
+		expect(versions[0]?.latest).toBe(true);
+		const times = versions.map((v) => v.at.getTime());
+		expect(times).toEqual([...times].sort((a, b) => b - a));
 	}, 60_000);
 });

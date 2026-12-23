@@ -62,11 +62,47 @@ function lockKey(ctx: BackupContext, id: string): string {
 	return `${ctx.backup}/${LOCKS}/${id}.json`;
 }
 
-/** Removes `key`, whatever the repository does — even a `delete` that throws. */
-async function forget(repository: Repository, key: string): Promise<void> {
-	await Promise.resolve()
+/** How many of the lock files found are read, or removed, at once. */
+const AT_ONCE = 32;
+
+/** Removes `key`, whatever the repository does; whether it did. */
+async function forget(repository: Repository, key: string): Promise<boolean> {
+	return Promise.resolve()
 		.then(() => repository.delete(key))
-		.catch(() => undefined);
+		.then(
+			() => true,
+			() => false,
+		);
+}
+
+/** `work` over every item, `AT_ONCE` at a time, until `done`. */
+async function each<T>(
+	items: readonly T[],
+	work: (item: T) => Promise<void>,
+	done: () => boolean = () => false,
+): Promise<void> {
+	let next = 0;
+	const worker = async (): Promise<void> => {
+		while (next < items.length && !done()) await work(items[next++] as T);
+	};
+	await Promise.all(
+		Array.from({ length: Math.min(AT_ONCE, items.length) }, worker),
+	);
+}
+
+/**
+ * Removes the locks found long expired. One refusal and no other is tried:
+ * the credentials may not delete, and there may be thousands.
+ */
+async function sweep(
+	repository: Repository,
+	expired: readonly string[],
+): Promise<void> {
+	const [first, ...rest] = expired;
+	if (first === undefined || !(await forget(repository, first))) return;
+	await each(rest, async (key) => {
+		await forget(repository, key);
+	});
 }
 
 /**
@@ -91,28 +127,29 @@ async function giveUp(
 	}
 }
 
+type LockState = 'held' | 'expired' | 'gone';
+
 /**
  * Whether another writer may still hold the lock at `key`. A lock that does
  * not read as one is held: nothing says when it ends, and guessing wrong
  * lets two writers in. One past its `expiresAt` by a whole lease more —
  * room for the two clocks to disagree — is not: its holder stopped at
- * `expiresAt`, since it could not renew.
+ * `expiresAt`, since it could not renew. Only the content says so: a lock's
+ * name keeps the time it was first taken, however long it has been renewed.
  */
-async function stillHeld(
+async function stateOf(
 	ctx: BackupContext,
 	repository: Repository,
 	key: string,
 	now: number,
-): Promise<boolean> {
+): Promise<LockState> {
 	const stream = await repository.get(key);
-	if (!stream) return false;
+	if (!stream) return 'gone';
 	const record = readLock(
 		new TextDecoder().decode(await upTo(stream, LOCK_MAX_BYTES)),
 	);
-	if (!record) return true;
-	if (Date.parse(record.expiresAt) + ctx.lease >= now) return true;
-	await forget(repository, key);
-	return false;
+	if (!record) return 'held';
+	return Date.parse(record.expiresAt) + ctx.lease >= now ? 'held' : 'expired';
 }
 
 async function writeLock(
@@ -135,6 +172,10 @@ async function writeLock(
  * only after its own lock is there. That needs no conditional write, only a
  * listing that shows a key as soon as its `put` resolved — what a local
  * folder and AWS S3 do, and what a store must do for the lock to hold.
+ *
+ * The lease is renewed while the others are read, which takes time where
+ * expired locks have piled up. With `overridden`, a held lock does not stop
+ * this writer: its key is pushed there instead.
  */
 export async function acquireLock(
 	ctx: BackupContext,
@@ -142,6 +183,7 @@ export async function acquireLock(
 	operation: LockRecord['operation'],
 	folder: string,
 	call: string,
+	overridden?: string[],
 ): Promise<Lease> {
 	const record: LockRecord = {
 		format: LOCK_FORMAT,
@@ -152,17 +194,23 @@ export async function acquireLock(
 	// The deadline the holder keeps is its own monotonic clock's, read before
 	// the write begins: a wall clock stepped back would stretch it.
 	const deadline = performance.now() + ctx.lease;
-	const own = lockKey(ctx, record.id);
 	try {
-		// Inside the try: a put that rejected after it landed still leaves a
-		// lock behind, which would hold every writer off for two leases.
 		await writeLock(ctx, repository, folder, record);
-		await refuseOthers(ctx, repository, own, call);
 	} catch (error) {
+		// A put that rejected after it landed still leaves a lock behind,
+		// which would hold every writer off for two leases.
 		await giveUp(ctx, repository, folder, record);
 		throw error;
 	}
-	return renewing(ctx, repository, folder, record, deadline);
+	const lease = renewing(ctx, repository, folder, record, deadline);
+	try {
+		const own = lockKey(ctx, record.id);
+		await refuseOthers(ctx, repository, own, call, overridden);
+	} catch (error) {
+		await lease.release();
+		throw error;
+	}
+	return lease;
 }
 
 async function refuseOthers(
@@ -170,18 +218,34 @@ async function refuseOthers(
 	repository: Repository,
 	own: string,
 	call: string,
+	overridden: string[] | undefined,
 ): Promise<void> {
 	const now = Date.now();
+	const others: string[] = [];
 	for await (const key of repository.list(`${ctx.backup}/${LOCKS}/`)) {
-		if (key === own || !key.endsWith('.json')) continue;
-		if (await stillHeld(ctx, repository, key, now)) {
-			throw new BackupError(
-				`${call} on "${ctx.backup}": another create, prune or hold has the lock ` +
-					`(repository "${repository.name}")`,
-				{ code: 'LOCKED', backup: ctx.backup, repository: repository.name },
-			);
-		}
+		if (key !== own && key.endsWith('.json')) others.push(key);
 	}
+	const expired: string[] = [];
+	let held = false;
+	await each(
+		others,
+		async (key) => {
+			const state = await stateOf(ctx, repository, key, now);
+			if (state === 'expired') expired.push(key);
+			if (state !== 'held') return;
+			if (overridden) overridden.push(key);
+			else held = true;
+		},
+		() => held,
+	);
+	if (held) {
+		throw new BackupError(
+			`${call} on "${ctx.backup}": another create, prune, hold or unhide has ` +
+				`the lock (repository "${repository.name}")`,
+			{ code: 'LOCKED', backup: ctx.backup, repository: repository.name },
+		);
+	}
+	await sweep(repository, expired);
 }
 
 /**

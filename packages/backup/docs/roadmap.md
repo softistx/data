@@ -36,7 +36,8 @@ item shipped in is the only number on this page.
 
 - **A bucket with Object Lock and credentials that cannot delete** — 0.8.0:
   `s3Repository({ appendOnly })`, so the backed-up host can add backups and
-  never destroy one; `listHidden` and `unhide` bring a removed backup back —
+  never destroy one; `listHidden` and `unhide` bring a removed or overwritten
+  backup back —
   [append-only](guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
 - **A MongoDB source and target, `@softistx/mongo-backup`** — `@softistx/mongo-backup`
   0.1.0, a separate package peering on `@softistx/backup`: a full backup of every

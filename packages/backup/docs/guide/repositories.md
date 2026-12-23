@@ -327,6 +327,9 @@ With AWS's CLI:
 
 ```sh
 aws s3api create-bucket --bucket backups --object-lock-enabled-for-bucket
+# outside us-east-1, add the region, or the call is refused:
+#   --region eu-west-3 \
+#   --create-bucket-configuration LocationConstraint=eu-west-3
 aws s3api put-object-lock-configuration --bucket backups \
 	--object-lock-configuration \
 	'{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":30}}}'
@@ -355,6 +358,37 @@ ends, the account's owner included. `NoncurrentDays` is how long a hidden or
 overwritten version can still be brought back; a locked one is kept until its
 lock ends whatever the rule says. These are AWS's forms, **not exercised by
 this package**: set and check them in your store's own way.
+
+**Retention runs from each object's own write.** An incremental or
+differential points at objects written by the backups before it, so the full
+backup's objects are locked from the day of the full. Make `Days` longer than
+the longest chain (from its full to its last incremental) **plus** the age you
+want that last backup to stay protected. With a full every 7 days and 30 days
+kept, that is more than 36.
+
+#### Expired locks
+
+A host with no delete right cannot remove its own lock files: each run leaves
+one, overwritten as expired, and every later run reads them all (32 at a
+time, the lease renewed meanwhile). A `prune` run by a host that may delete
+removes them. Otherwise let the lifecycle do it, with one more rule per
+backup name:
+
+```json
+{
+	"ID": "drop-old-locks",
+	"Status": "Enabled",
+	"Filter": { "Prefix": "nightly/uploads/locks/" },
+	"Expiration": { "Days": 2 }
+}
+```
+
+On a versioned bucket this rule **hides** a lock file two days after it was
+last written (a live lock is rewritten at every renewal, so it is never that
+old): the file leaves the listing, so runs stop reading it. It does not erase
+it: the versions under the marker are erased by `NoncurrentVersionExpiration`,
+and a `COMPLIANCE` lock keeps each one until its retention ends. This rule's
+behaviour has not been observed by this package.
 
 #### The rights
 
@@ -396,15 +430,17 @@ what protects it afterwards.
 }
 ```
 
-#### Bringing a hidden backup back
+#### Bringing a backup back
 
-With `history`, the bound backup lists what was removed and writes it back.
-`history` is needed because Bun's `S3Client` cannot ask for versions: the
-package signs those requests itself, path-style.
+With `history`, the bound backup lists what was removed or written over, and
+writes it back. `history` is needed because Bun's `S3Client` cannot ask for
+versions: the package signs those requests itself, path-style, to an
+`endpoint` that is an origin (no path).
 
 ```ts
-const { backups: hidden, unreadable } = await backups.listHidden();
-// hidden: [{ id, hiddenAt, createdAt, kind, parent, storedSize }], oldest first
+const { backups: hidden, altered, unreadable } = await backups.listHidden();
+// hidden:  [{ id, hiddenAt, createdAt, kind, parent, storedSize }]
+// altered: [{ id, alteredAt, createdAt, kind, parent, storedSize }]
 
 const { restored } = await backups.unhide(hidden[0].id);
 // restored: the ids written to, the ones it builds on first
@@ -413,27 +449,67 @@ await backups.hold(hidden[0].id); // or the next prune removes it again
 
 | Call | Takes | Gives |
 | --- | --- | --- |
-| `listHidden({ from? })` | the repository's name, the first by default | `{ repository, backups, unreadable }`; no key, no lock |
-| `unhide(id, { from? })` | a backup id | `{ id, repository, restored }`; under the lock |
+| `listHidden({ from? })` | the repository's name, the first by default | `{ repository, backups, altered, unreadable }`; no key to decrypt, no lock |
+| `unhide(id, { from?, manifests?, overrideLocks? })` | a backup id | `{ id, repository, restored, overriddenLocks }`; under the lock |
 
-`unhide` writes the **first** version of each object again, as a new version:
-it needs `s3:PutObject` and no delete right. It does so for the backup and
-every one it builds on, checks each object against the manifest, and writes the
-manifest last. It plans everything first, so a backup the store has already
-erased part of is refused before anything is written, with `INTEGRITY`. It also
-repairs a backup that was not removed but **overwritten**: `unhide(id)` puts
-the first bytes back, where `verify` fails. `restored` is empty when nothing
-was wrong. A lifted or placed hold is not brought back.
+- `backups` are those whose manifest is hidden. `altered` are still listed,
+  but what a reader sees now is not what a whole version of the backup says:
+  an object or the manifest written over, or a key hidden. A backup repaired
+  by `unhide` is no longer reported, and lock and hold files never count.
+  `listHidden` compares versions and reads contents only where a key held
+  several: `verify` is what checks every object.
+- `unhide` does not take the oldest version on trust. It looks for a manifest
+  that reads, verifies and whose every object is still there, matching its
+  size and SHA-256, among **all** the versions kept, and picks each object's
+  version by that digest. So it still works after the lifecycle erased the
+  first versions, and passes over a manifest someone wrote before yours.
+- With `trusted` keys (or `signing`), the manifest must be signed by one of
+  them: the oldest such is taken. Without any key, two different manifests that
+  both match their objects cannot be told apart: `unhide` rejects with
+  `AMBIGUOUS`, and `error.versions` (also in the message) lists each version id
+  and date. Choose one:
+
+  ```ts
+  await backups.unhide(id, { manifests: { [id]: versionId } });
+  ```
+
+- It writes what differs, as new versions: it needs `s3:PutObject` and no
+  delete right. It does so for the backup and every one it builds on, the
+  manifest last. All of them are checked before anything is written, so one
+  the store has already erased part of is refused with `INTEGRITY`. Objects
+  are therefore downloaded twice. `restored` is empty when nothing was wrong.
+  A lifted or placed hold is not brought back.
+
+#### After a takeover
+
+Someone had the backup host's keys. In this order:
+
+1. **Revoke those keys**, so nothing more is written over.
+2. **Clear the locks** they left, with the administrator's rights: list
+   `<prefix>/<backup>/locks/` and delete what no running `create` or `prune`
+   of yours wrote. A lock file that does not read, or whose `expiresAt` is far
+   ahead, holds every run off and never goes stale. Where you cannot delete,
+   `unhide(id, { overrideLocks: true })` goes past them for that one call and
+   reports their keys in `overriddenLocks`. Use it only when nothing else
+   writes to the repository: it is what the lock protects against.
+3. **Find what changed**: `listHidden()`, with `history` keys that the thief
+   never had, and the public signing key in `trusted`.
+4. **Bring each one back** with `unhide(id)`, then `verify(id, { identities })`.
+5. **`hold` them**, so a `prune` does not remove them.
+
+All of it must happen before `NoncurrentDays` and the retention let the store
+erase the versions.
 
 #### What this costs, and what it does not cover
 
 - Hidden versions are billed until the lifecycle erases them, and
   `maxTotalSize` counts only what is current.
 - Every lock, and every renewal of one, is a version the retention keeps.
-- A host with no delete right leaves one expired lock object per run, which
-  every later run reads. A `prune` run by a host that may delete removes them.
-- `PutObject` lets a holder overwrite. The first version stays for as long as
-  `NoncurrentDays` and the lock keep it, not longer: notice within that time.
+- `PutObject` lets a holder overwrite. Your versions stay for as long as
+  `NoncurrentDays` and the lock keep them, not longer: notice within that
+  time.
+- Without signing, a thief who writes a whole consistent backup of their own
+  cannot be told from yours.
 - Closing the account, or its owner changing the lifecycle, is outside what
   the bucket can protect.
 

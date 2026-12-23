@@ -2,7 +2,7 @@
 
 This package throws one error of its own, `BackupError`, with a `code` —
 `NOT_FOUND`, `INTEGRITY`, `DECRYPT`, `SIGNATURE`, `PARTIAL`, `NOT_STORED`,
-`LOCKED` or `LEASE_LOST` — the `backup` it is about, and its `id`,
+`LOCKED`, `LEASE_LOST` or `AMBIGUOUS` — the `backup` it is about, and its `id`,
 `repository` or `outcomes` ([errors](guide/errors.md)). A refusal of the way it was called — a name, a
 path, a key, an id — is a plain `TypeError`. Errors from your source, your
 target, a repository or the file system come back as they are.
@@ -48,7 +48,7 @@ or `hold on "app": …`.
 - **Creating**
   - [`create on "app": stored in 1 of 2 repositories`](#create-on-app-stored-in-1-of-2-repositories)
   - [`create on "app": stored in 0 of 1 repositories`](#create-on-app-stored-in-0-of-1-repositories)
-  - [`create on "app": another create, prune or hold has the lock (repository "local")`](#create-on-app-another-create-prune-or-hold-has-the-lock-repository-local)
+  - [`create on "app": another create, prune, hold or unhide has the lock (repository "local")`](#create-on-app-another-create-prune-hold-or-unhide-has-the-lock-repository-local)
   - [`create on "app": the lock's lease ran out before it was done (repository "local")`](#create-on-app-the-locks-lease-ran-out-before-it-was-done-repository-local)
   - [`create on "app": the manifest would be larger than 64 MiB; split the source into several backups`](#create-on-app-the-manifest-would-be-larger-than-64-mib-split-the-source-into-several-backups)
   - [`local repository: a key is not a relative path`](#local-repository-a-key-is-not-a-relative-path)
@@ -59,6 +59,15 @@ or `hold on "app": …`.
   - [`AccessDenied`](#accessdenied)
   - [`NoSuchBucket`](#nosuchbucket)
   - [`ConnectionRefused`](#connectionrefused)
+- **Append-only**
+  - [`listHidden on "app": the repository keeps no history (repository "s3")`](#listhidden-on-app-the-repository-keeps-no-history-repository-s3)
+  - [`s3 repository: a version listing was refused: 403 AccessDenied`](#s3-repository-a-version-listing-was-refused-403-accessdenied)
+  - [`s3 repository: a version listing did not read`](#s3-repository-a-version-listing-did-not-read)
+  - [`unhide on "app": an object is missing: no version the store keeps matches the manifest (repository "s3")`](#unhide-on-app-an-object-is-missing-no-version-the-store-keeps-matches-the-manifest-repository-s3)
+  - [`unhide on "app": several manifests differ; choose one with `manifests`: …`](#unhide-on-app-several-manifests-differ-choose-one-with-manifests-)
+  - [`s3Repository: history.endpoint must be an origin, such as https://s3.example.com, with no path, query or credentials`](#s3repository-historyendpoint-must-be-an-origin-such-as-httpss3examplecom-with-no-path-query-or-credentials)
+  - [`unhide on "app": the id is not a backup id`](#unhide-on-app-the-id-is-not-a-backup-id)
+  - [`AccessDenied` from `prune` or `unhold` on an append-only repository](#accessdenied-from-prune-or-unhold-on-an-append-only-repository)
 - **Reading back**
   - [`verify on "app": no backup with that id (repository "local")`](#verify-on-app-no-backup-with-that-id-repository-local)
   - [`verify on "app": the manifest is larger than 64 MiB (repository "local")`](#verify-on-app-the-manifest-is-larger-than-64-mib-repository-local)
@@ -94,10 +103,12 @@ or `hold on "app": …`.
   - [`prune on "app": now must be a valid Date`](#prune-on-app-now-must-be-a-valid-date)
   - [`hold on "app": the id is not a backup id`](#hold-on-app-the-id-is-not-a-backup-id)
   - [`hold on "app": no repository holds that backup`](#hold-on-app-no-repository-holds-that-backup)
-  - [`prune on "app": another create, prune or hold has the lock (repository "local")`](#prune-on-app-another-create-prune-or-hold-has-the-lock-repository-local)
-  - [`hold on "app": another create, prune or hold has the lock (repository "local")`](#hold-on-app-another-create-prune-or-hold-has-the-lock-repository-local)
+  - [`prune on "app": another create, prune, hold or unhide has the lock (repository "local")`](#prune-on-app-another-create-prune-hold-or-unhide-has-the-lock-repository-local)
+  - [`hold on "app": another create, prune, hold or unhide has the lock (repository "local")`](#hold-on-app-another-create-prune-hold-or-unhide-has-the-lock-repository-local)
   - [`prune on "app": the lock's lease ran out before it was done (repository "local")`](#prune-on-app-the-locks-lease-ran-out-before-it-was-done-repository-local)
 - **Symptoms without a message**
+  - [Every `create` after the first is `LOCKED`, with credentials that cannot delete](#every-create-after-the-first-is-locked-with-credentials-that-cannot-delete)
+  - [A pruned backup is still billed, or still in the bucket](#a-pruned-backup-is-still-billed-or-still-in-the-bucket)
   - [A backup is missing from `list`](#a-backup-is-missing-from-list)
   - [`list` shows fewer backups than a moment ago](#list-shows-fewer-backups-than-a-moment-ago)
   - [An id is in `unreadable`](#an-id-is-in-unreadable)
@@ -605,7 +616,7 @@ for (const outcome of error.outcomes) {
 }
 ```
 
-### `create on "app": another create, prune or hold has the lock (repository "local")`
+### `create on "app": another create, prune, hold or unhide has the lock (repository "local")`
 
 **Code:** `LOCKED`, in that repository's outcome — so `create` rejects with
 `PARTIAL` if another repository took the backup, `NOT_STORED` if none did.
@@ -935,13 +946,32 @@ client's (`SignatureDoesNotMatch`, `NoSuchBucket`).
 version id: the endpoint does not speak that part of S3.
 **Fix:** use a store that does, or the store's own tools to restore versions.
 
-### `unhide on "app": an object is missing, erased by the store (repository "s3")`
+### `unhide on "app": an object is missing: no version the store keeps matches the manifest (repository "s3")`
 
 **When:** `unhide`; a `BackupError` with code `INTEGRITY`.
-**Why:** the lifecycle rule already erased part of that backup, or of one it
-builds on. Nothing was written.
+**Why:** no version kept of one object matches what the manifest says: the
+lifecycle rule already erased part of that backup, or of one it builds on.
+Nothing was written.
 **Fix:** `listHidden` gives the other backups; pick one whose chain is whole,
-and lengthen `NoncurrentDays` for the next time.
+and lengthen the retention and `NoncurrentDays` for the next time.
+
+### `unhide on "app": several manifests differ; choose one with `manifests`: …`
+
+**When:** `unhide` with no `trusted` key; a `BackupError` with code
+`AMBIGUOUS`. Also `several signatures differ; give `trusted` the public key: …`.
+**Why:** more than one version of the manifest reads and matches its objects,
+and without a signature nothing says which is yours.
+**Fix:** bind with `trusted` (or `signing`), or choose a version id from
+`error.versions`, the one written when your backup ran:
+
+```ts
+await backups.unhide(id, { manifests: { [id]: versionId } });
+```
+
+### `s3Repository: history.endpoint must be an origin, such as https://s3.example.com, with no path, query or credentials`
+
+**When:** `s3Repository` with `history`; a bare `TypeError`.
+**Fix:** give the endpoint's scheme, host and port only.
 
 ### `unhide on "app": the id is not a backup id`
 
@@ -1545,7 +1575,7 @@ const { repositories } = await backups.hold(id); // where the hold landed
 `unhold` never rejects with this: lifting a hold that is not there, or on a
 backup that is gone, is not an error.
 
-### `prune on "app": another create, prune or hold has the lock (repository "local")`
+### `prune on "app": another create, prune, hold or unhide has the lock (repository "local")`
 
 **Code:** `LOCKED`, as `prune`'s own rejection.
 **When:** `prune` (but a dry run, which takes no lock), at the start.
@@ -1554,7 +1584,7 @@ Nothing was read nor removed.
 a `create` still running — a backup taking longer than usual —, another
 prune, a hold, or a lock left by a run that crashed and is not stale yet.
 The causes are those of
-[`create`'s `LOCKED`](#create-on-app-another-create-prune-or-hold-has-the-lock-repository-local).
+[`create`'s `LOCKED`](#create-on-app-another-create-prune-hold-or-unhide-has-the-lock-repository-local).
 **Fix:** treat it as "skipped": the next run prunes.
 
 ```ts
@@ -1568,7 +1598,7 @@ try {
 }
 ```
 
-### `hold on "app": another create, prune or hold has the lock (repository "local")`
+### `hold on "app": another create, prune, hold or unhide has the lock (repository "local")`
 
 **Code:** `LOCKED`, as `hold`'s own rejection — `unhold on "app": …` for
 `unhold`.

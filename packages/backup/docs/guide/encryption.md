@@ -190,7 +190,7 @@ still verifies and restores.
 | deletes the manifest | — | the backup no longer exists: not listed, `NOT_FOUND` |
 | writes a whole consistent backup of their own | the manifest's signature, with `trusted` set — [signing](signing.md); nothing without it | `list` (in `unreadable`), `verify`, `restore`, before anything else is read |
 | edits a signed manifest, or moves another backup's signature in | the manifest's signature, with `trusted` set | the same |
-| deletes backups, or the newest so an older one looks latest | nothing here, signed or not | append-only storage, [later](../roadmap.md) |
+| deletes backups, or the newest so an older one looks latest | nothing here, signed or not | a [bucket that keeps what is removed](repositories.md#append-only-a-bucket-that-keeps-what-is-removed), where `unhide` brings it back |
 
 Next: [signing](signing.md), for who wrote a backup, or
 [repositories](repositories.md), for where the bytes go.

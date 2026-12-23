@@ -30,11 +30,12 @@ export type {
 	RepositoryHistory,
 } from './repository/types';
 export type {
+	AlteredBackup,
 	HiddenBackup,
 	HiddenListing,
 	HiddenOptions,
-	Unhidden,
-} from './rotation/hidden';
+} from './rotation/hidden/list';
+export type { Unhidden, UnhideOptions } from './rotation/hidden/unhide';
 export type { HoldOptions, HoldResult } from './rotation/holds';
 export type { Decision, KeepPolicy } from './rotation/policy';
 export type { Pruned, PruneOptions } from './rotation/prune';

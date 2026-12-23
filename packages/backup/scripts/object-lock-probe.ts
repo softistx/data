@@ -74,6 +74,7 @@ async function versions(key: string): Promise<string[]> {
 
 const small = `${run}/small.age`;
 const big = `${run}/big.age`;
+const lock = `${run}/lock.json`;
 
 await step('PUT (Bun client.write, no lock header)', async () => {
 	await client.write(small, new TextEncoder().encode('probe'));
@@ -124,4 +125,11 @@ await step('DELETE the locked version by id', () =>
 await step('DELETE the multipart object without a version id', () =>
 	answer('DELETE', big),
 );
+// The package releases locks and prunes through `S3Client.delete`, and takes a
+// resolved call to mean the store accepted it: a refusal has to reject.
+await step('Bun client.delete (what the package calls)', async () => {
+	await client.write(lock, new TextEncoder().encode('probe'));
+	await client.delete(lock);
+	return `resolved, so the store accepted it; the key is ${(await client.exists(lock)) ? 'still there' : 'gone'}`;
+});
 console.log(`wrote under ${run}/`);

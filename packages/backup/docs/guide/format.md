@@ -6,7 +6,7 @@ without a key and what is not, and how to open it without this package.
 ```text
 /mnt/backups/                          ← localRepository({ path: '/mnt/backups' })
   uploads/                             ← the definition's name
-    locks/                             ← the single-writer lock: one file per running create, prune or hold
+    locks/                             ← the single-writer lock: one file per running create, prune, hold or unhide
       20261004T221500123Z-1a2b3c4d.json
     holds/                             ← legal holds: one file per held backup
       20260611T221500342Z-77ac1e09.json

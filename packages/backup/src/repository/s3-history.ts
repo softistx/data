@@ -1,5 +1,5 @@
 import { isKeyPath } from './keys';
-import { type S3Target, s3Request } from './s3-request';
+import { checkEndpoint, type S3Target, s3Request } from './s3-request';
 import type { ObjectVersion, RepositoryHistory } from './types';
 
 const ENTITIES: Record<string, string> = {
@@ -61,7 +61,15 @@ function readPage(xml: string, base: string): Page {
 			etag: tag(body, 'ETag')?.replaceAll('"', ''),
 		});
 	}
-	if (tag(xml, 'IsTruncated') !== 'true') return { versions, next: undefined };
+	const truncated = tag(xml, 'IsTruncated');
+	// Anything else answering 200 would otherwise read as an empty bucket.
+	if (
+		!/<ListVersionsResult[\s>]/.test(xml) ||
+		(truncated !== 'true' && truncated !== 'false')
+	) {
+		throw new Error('s3 repository: a version listing did not read');
+	}
+	if (truncated === 'false') return { versions, next: undefined };
 	const keyMarker = tag(xml, 'NextKeyMarker');
 	if (keyMarker === undefined) {
 		// Stopping here would be a listing that looks whole.
@@ -89,6 +97,7 @@ export function s3History(
 	base: string,
 	keyOf: (key: string) => string,
 ): RepositoryHistory {
+	checkEndpoint(target.endpoint);
 	return {
 		list(listed) {
 			const trimmed = listed.endsWith('/') ? listed.slice(0, -1) : listed;
@@ -97,6 +106,7 @@ export function s3History(
 			}
 			return (async function* () {
 				let next: Record<string, string> | undefined = {};
+				const asked = new Set<string>();
 				while (next) {
 					const response = await s3Request(target, 'GET', '', {
 						versions: '',
@@ -109,6 +119,16 @@ export function s3History(
 					const page: Page = readPage(await response.text(), base);
 					yield* page.versions;
 					next = page.next;
+					if (next) {
+						const marker = JSON.stringify(next);
+						if (asked.has(marker)) {
+							// The same page again would never end.
+							throw new Error(
+								's3 repository: a version listing repeated its page',
+							);
+						}
+						asked.add(marker);
+					}
 				}
 			})();
 		},

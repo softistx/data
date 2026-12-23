@@ -176,7 +176,7 @@ describe('prune', () => {
 		expect(error).toHaveProperty('code', 'LOCKED');
 		expect(error).toHaveProperty(
 			'message',
-			'prune on "app": another create, prune or hold has the lock (repository "local")',
+			'prune on "app": another create, prune, hold or unhide has the lock (repository "local")',
 		);
 		expect(
 			await backups.prune({ keep: { last: 1 }, dryRun: true }),
@@ -276,7 +276,7 @@ describe('hold', () => {
 		expect(error).toHaveProperty('code', 'LOCKED');
 		expect(error).toHaveProperty(
 			'message',
-			'hold on "app": another create, prune or hold has the lock (repository "local")',
+			'hold on "app": another create, prune, hold or unhide has the lock (repository "local")',
 		);
 		const lifted = await rejection(backups.unhold(a));
 		expect(lifted).toHaveProperty(

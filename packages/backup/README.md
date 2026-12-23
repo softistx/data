@@ -435,8 +435,8 @@ const settings: BackupSource = {
 | `prune({ keep, from?, dryRun?, incompleteAfter?, now? })` | applies a retention policy to one repository under its lock, and resolves to `Pruned`: `kept` and `removed`, each `Decision` with its `reasons`, the `incomplete` ids it cleaned, the `unreadable` ones it left, and `overSize`. `dryRun` removes nothing and takes no lock. No key. Rejects with `LOCKED` or `LEASE_LOST` itself |
 | `hold(id, { from? })` | puts a legal hold on a backup in every repository that has it — or in `from` alone — taking each one's lock in turn: `prune` keeps it until `unhold`. Resolves to `HoldResult` (`{ id, repositories }`, where it landed); `NOT_FOUND` when no repository has the backup, `LOCKED` while another `create`, `prune` or `hold` runs there |
 | `unhold(id, { from? })` | lifts it in every repository, or `from`, under each lock; resolves to `HoldResult`. Lifting a hold that is not there is not an error |
-| `listHidden({ from? })` | the backups removed from one repository that it still keeps versions of: `{ repository, backups, unreadable }`, each with `hiddenAt`, `createdAt`, `kind`, `parent` and `storedSize`. Needs `history`; no key, no lock |
-| `unhide(id, { from? })` | writes a removed (or overwritten) backup back from the first version of each object, with every backup it builds on, under the lock: `{ id, repository, restored }`. Needs `history`; no delete right |
+| `listHidden({ from? })` | the backups removed or written over in one repository that it still keeps versions of: `{ repository, backups, altered, unreadable }`, with `createdAt`, `kind`, `parent`, `storedSize`, and `hiddenAt` or `alteredAt`. Needs `history`; no key to decrypt, no lock |
+| `unhide(id, { from?, manifests?, overrideLocks? })` | writes a removed or overwritten backup back from the versions its manifest names, with every backup it builds on, under the lock: `{ id, repository, restored, overriddenLocks }`. Needs `history`; no delete right. [After a takeover](docs/guide/repositories.md#after-a-takeover) |
 
 | Type | |
 | --- | --- |
@@ -449,7 +449,7 @@ const settings: BackupSource = {
 | `KeepPolicy`, `PruneOptions`, `Pruned`, `Decision`, `HoldOptions`, `HoldResult` | what `prune` takes and resolves to, one backup's fate in it, and what `hold` and `unhold` take and resolve to |
 | `Repository`, `LocalRepositoryOptions`, `S3RepositoryOptions` | where backups are kept, the shipped repositories' options, and the contract to write your own |
 | `S3Target`, `RepositoryHistory`, `ObjectVersion` | where `history` reads versions, and what a repository that keeps them gives |
-| `HiddenOptions`, `HiddenListing`, `HiddenBackup`, `Unhidden` | what `listHidden` and `unhide` take and resolve to |
+| `HiddenOptions`, `HiddenListing`, `HiddenBackup`, `AlteredBackup`, `UnhideOptions`, `Unhidden` | what `listHidden` and `unhide` take and resolve to |
 | `BackupSource`, `SourceEntry`, `RestoreTarget` | what a backup reads from and a restore writes to. `SourceEntry.fingerprint` and `BackupSource.position()` are optional, for incremental backups |
 | `Since` | what `BackupSource.entries(since)` gets when the backup builds on another: its `id`, its `position`, and its `entries` by name with their `size`, `sha256` and `fingerprint` |
 | `DirectoryOptions`, `DirectoryTargetOptions` | `directorySource`'s and `directoryTarget`'s options |
@@ -471,8 +471,9 @@ source**.
 | `SIGNATURE` | `trusted` keys are set and the manifest has no signature, or none by a trusted key. Nothing else of the backup was read. `list` puts the id in `unreadable` instead | `restore on "uploads": no trusted key signed the manifest (repository "local")` |
 | `PARTIAL` | `create` stored it in some repositories and not others; `outcomes` says which. The stored copies are complete | `create on "uploads": stored in 1 of 2 repositories` |
 | `NOT_STORED` | `create` stored it nowhere; `outcomes` holds each repository's error | `create on "uploads": stored in 0 of 1 repositories` |
-| `LOCKED` | another `create`, `prune` or `hold` of the definition has that repository's lock: try later. Never thrown by `create` itself: it is one repository's `outcomes[].error`, and the others go on. `prune`, `hold` and `unhold` reject with it | `create on "uploads": another create, prune or hold has the lock (repository "nas")` |
-| `LEASE_LOST` | this run held that repository's lock and could not renew it in time — the store out of reach, or the process paused longer than the lease — so it started nothing more there: worth an alert. From `create`, like `LOCKED`, only ever one repository's `outcomes[].error`; `prune`, `hold` and `unhold` reject with it | `create on "uploads": the lock's lease ran out before it was done (repository "local")` |
+| `LOCKED` | another `create`, `prune`, `hold` or `unhide` of the definition has that repository's lock: try later. Never thrown by `create` itself: it is one repository's `outcomes[].error`, and the others go on. `prune`, `hold`, `unhold` and `unhide` reject with it | `create on "uploads": another create, prune, hold or unhide has the lock (repository "nas")` |
+| `LEASE_LOST` | this run held that repository's lock and could not renew it in time — the store out of reach, or the process paused longer than the lease — so it started nothing more there: worth an alert. From `create`, like `LOCKED`, only ever one repository's `outcomes[].error`; `prune`, `hold`, `unhold` and `unhide` reject with it | `create on "uploads": the lock's lease ran out before it was done (repository "local")` |
+| `AMBIGUOUS` | `unhide` without `trusted` keys found several manifests or signatures that differ: choose with `manifests`, or give the public key. `error.versions` lists them | `unhide on "uploads": several manifests differ; choose one with `manifests`: …` |
 
 **Wiring is a bare `TypeError`**: a bad name, an empty repository list, two
 repositories with one name, a key age refuses, a signing or trusted key that

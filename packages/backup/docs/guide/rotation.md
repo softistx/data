@@ -317,7 +317,7 @@ await backups.unhold('20260611T221500342Z-77ac1e09', { from: 's3' });
 - **Each repository's lock is taken in turn**, so a hold cannot land between
   a prune's reading of the holds and its deletes. **A hold waits for no
   one**: a `create` or a `prune` running there refuses it with `LOCKED` —
-  `hold on "uploads": another create, prune or hold has the lock (repository "local")`,
+  `hold on "uploads": another create, prune, hold or unhide has the lock (repository "local")`,
   `unhold on "uploads": …` for `unhold`. Retry once it ends. The lease is checked
   before the hold is written or deleted, so `LEASE_LOST` can come from either
   too.
@@ -411,7 +411,7 @@ one repository's outcome, these **reject** with it:
 
 | Code | Message | Do |
 | --- | --- | --- |
-| `LOCKED` | `prune on "uploads": another create, prune or hold has the lock (repository "local")` — `hold on …`, `unhold on …` alike | nothing was read or removed there. Skip, and prune after the next backup; retry a hold once the run ends |
+| `LOCKED` | `prune on "uploads": another create, prune, hold or unhide has the lock (repository "local")` — `hold on …`, `unhold on …` alike | nothing was read or removed there. Skip, and prune after the next backup; retry a hold once the run ends |
 | `LEASE_LOST` | `prune on "uploads": the lock's lease ran out before it was done (repository "local")` — `hold on …`, `unhold on …` alike | the lease is checked before every delete, and before a hold is written or lifted; it ran out, so the prune stopped. What it removed is gone; the rest stays, with at worst a backup left without its manifest, cleaned up next time. `error.id` is the backup it was removing. Find out why the store dropped out or the process stalled |
 
 ```ts
