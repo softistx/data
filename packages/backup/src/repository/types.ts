@@ -26,4 +26,43 @@ export interface Repository {
 	list(prefix: string): AsyncIterable<string>;
 	/** Removes `key`. Removing a key that is not there is not an error. */
 	delete(key: string): Promise<void>;
+	/**
+	 * `true` when the store keeps what `delete` removes and the credentials
+	 * may not be allowed to `delete` at all: a lock that cannot be removed
+	 * is then overwritten as already expired.
+	 */
+	readonly appendOnly?: boolean | undefined;
+	/**
+	 * Every version the store keeps, for one that keeps them. `listHidden`
+	 * and `unhide` need it; nothing else does.
+	 */
+	readonly history?: RepositoryHistory | undefined;
+}
+
+/** One version of a key, or the marker that hides it. */
+export interface ObjectVersion {
+	key: string;
+	versionId: string;
+	/** A delete marker: the key is hidden from this moment on. */
+	hidden: boolean;
+	/** Whether it is the key's current state. */
+	latest: boolean;
+	at: Date;
+	/** In bytes; 0 for a marker. */
+	size: number;
+	etag?: string | undefined;
+}
+
+/** What a store that keeps old versions can still give back. */
+export interface RepositoryHistory {
+	/**
+	 * Every version and marker of every key that starts with `prefix`. The
+	 * versions of one key come newest first.
+	 */
+	list(prefix: string): AsyncIterable<ObjectVersion>;
+	/** The bytes of one version, or `undefined` when it is gone. */
+	get(
+		key: string,
+		versionId: string,
+	): Promise<ReadableStream<Uint8Array> | undefined>;
 }

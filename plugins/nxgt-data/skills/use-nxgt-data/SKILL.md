@@ -45,7 +45,7 @@ job.
 | A typed Meilisearch index: definition, synced settings, typed documents and searches | `@softistx/meilisearch` |
 | Keep a Meilisearch index in step with a PostgreSQL table | `@softistx/drizzle-meilisearch` |
 | Keep Meilisearch indexes in step with MongoDB collections | `@softistx/mongo-meilisearch` |
-| Encrypted, verifiable backups of any repository (zstd, age, a manifest written last) | `@softistx/backup` |
+| Encrypted, verifiable backups of any repository (zstd, age, a manifest written last); append-only on a versioned bucket with Object Lock (`appendOnly`, `listHidden`, `unhide`) | `@softistx/backup` |
 | MongoDB as a source and target of `@softistx/backup` (full, incremental, restore) | `@softistx/mongo-backup` |
 
 The peers each package adds, with their versions, are in
@@ -107,6 +107,7 @@ Each rule is stated once, in the docs the package ships.
   with the soft-delete `$match` right after the stage. A server without mongot
   is `searchIndexes.unavailable` in the report (`requireSearch: true` throws a
   `SearchUnavailableError`): `docs/guide/search.md`.
+- **`appendOnly` relies on the bucket.** `@softistx/backup`'s `s3Repository({ appendOnly: true })` hides only on a versioned bucket, and `prune` still needs `s3:DeleteObject`, with `s3:DeleteObjectVersion` denied: `docs/guide/repositories.md`, "Append-only".
 - **Time is explicit.** Deadlines, TTLs and timeouts have units that differ by
   package (`redis` cache seconds, lock milliseconds; `s3` `timeoutMs`): read
   Traps before setting one.

@@ -70,6 +70,28 @@ async function forget(repository: Repository, key: string): Promise<void> {
 }
 
 /**
+ * Removes this run's own lock. Where the credentials may not delete — an
+ * append-only repository — it is overwritten as long expired instead, which
+ * every reader takes as free; a holder of the delete right hides it later.
+ */
+async function giveUp(
+	ctx: BackupContext,
+	repository: Repository,
+	folder: string,
+	record: LockRecord,
+): Promise<void> {
+	try {
+		await repository.delete(lockKey(ctx, record.id));
+	} catch {
+		if (!repository.appendOnly) return;
+		await writeLock(ctx, repository, folder, {
+			...record,
+			expiresAt: new Date(0).toISOString(),
+		}).catch(() => undefined);
+	}
+}
+
+/**
  * Whether another writer may still hold the lock at `key`. A lock that does
  * not read as one is held: nothing says when it ends, and guessing wrong
  * lets two writers in. One past its `expiresAt` by a whole lease more —
@@ -137,7 +159,7 @@ export async function acquireLock(
 		await writeLock(ctx, repository, folder, record);
 		await refuseOthers(ctx, repository, own, call);
 	} catch (error) {
-		await forget(repository, own);
+		await giveUp(ctx, repository, folder, record);
 		throw error;
 	}
 	return renewing(ctx, repository, folder, record, deadline);
@@ -213,7 +235,7 @@ function renewing(
 		release: async () => {
 			clearInterval(timer);
 			await renewal;
-			await forget(repository, lockKey(ctx, record.id));
+			await giveUp(ctx, repository, folder, record);
 		},
 	};
 }

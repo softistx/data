@@ -139,7 +139,9 @@ For each repository, at the start of `create` — and of `prune`, `hold` or
    is deleted at the end. A `put` already under way when the lease runs out
    is not cut short, and may land after it.
 5. At the end, success or failure, lease held or lost, **delete** the lock.
-   A repository whose `delete` throws does not stop the run from ending.
+   A repository whose `delete` throws does not stop the run from ending. One
+   with `appendOnly` then has its lock overwritten as expired, so it holds
+   nobody off — [append-only](repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
 
 **Why two writers never write at once.** Each one looks for others only
 after its own lock is stored, and a repository's `list` shows a key as soon

@@ -294,6 +294,10 @@ const { id, outcomes } = await backups.create(directorySource({ path: '/srv/uplo
 await backups.verify(id, { from: 's3' });
 ```
 
+A host that must not be able to destroy its backups uses a versioned bucket
+with Object Lock and `appendOnly: true` —
+[append-only](docs/guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
+
 Up to 64 MiB an object goes in one `PUT`, which S3 shows whole or not at
 all; a larger one is streamed from disk in parts of `partSize` (16 MiB by
 default, 5 MiB at least). Every write reads the stored size back before it
@@ -417,7 +421,7 @@ const settings: BackupSource = {
 | `bindBackup(definition, { repositories, recipients, tmpDir?, signing?, trusted?, lock? })` | binds it to where it is kept, who can read it, and who signs it. `lock: { lease }` is the lock's lease in milliseconds: 5 minutes by default, 1 second to 1 day. No I/O; a list, a key or a lease that could never work is a bare `TypeError` |
 | `generateSigningKeys()` | a new Ed25519 key pair for `signing` and `trusted`: `{ privateKey, publicKey }`, PEM |
 | `localRepository({ path, name? })` | a repository in a local folder — a disk, a mounted volume, a share. `name` is `local` by default |
-| `s3Repository({ client, prefix?, name?, partSize? })` | a repository in an S3 bucket, AWS or compatible, through your own Bun `S3Client`. `name` is `s3` by default; `partSize` 16 MiB, 5 MiB at least. A `prefix` or `partSize` that could never work is a bare `TypeError` |
+| `s3Repository({ client, prefix?, name?, partSize?, appendOnly?, history? })` | a repository in an S3 bucket, AWS or compatible, through your own Bun `S3Client`. `name` is `s3` by default; `partSize` 16 MiB, 5 MiB at least. `appendOnly` is for a [versioned bucket whose credentials cannot destroy](docs/guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed); `history` is what `listHidden` and `unhide` read versions with. A `prefix` or `partSize` that could never work is a bare `TypeError` |
 | `directorySource({ path })` | every regular file under a folder, by relative path, sorted, each with a fingerprint, `size:mtimeNs:ctimeNs:ino` — none for a file changed in the last two seconds, which the next backup reads again. Symbolic links and empty folders are skipped |
 | `directoryTarget({ path, overwrite? })` | writes each entry to a file under a folder. Refuses an unsafe name, and an existing file unless `overwrite: true` |
 
@@ -431,6 +435,8 @@ const settings: BackupSource = {
 | `prune({ keep, from?, dryRun?, incompleteAfter?, now? })` | applies a retention policy to one repository under its lock, and resolves to `Pruned`: `kept` and `removed`, each `Decision` with its `reasons`, the `incomplete` ids it cleaned, the `unreadable` ones it left, and `overSize`. `dryRun` removes nothing and takes no lock. No key. Rejects with `LOCKED` or `LEASE_LOST` itself |
 | `hold(id, { from? })` | puts a legal hold on a backup in every repository that has it — or in `from` alone — taking each one's lock in turn: `prune` keeps it until `unhold`. Resolves to `HoldResult` (`{ id, repositories }`, where it landed); `NOT_FOUND` when no repository has the backup, `LOCKED` while another `create`, `prune` or `hold` runs there |
 | `unhold(id, { from? })` | lifts it in every repository, or `from`, under each lock; resolves to `HoldResult`. Lifting a hold that is not there is not an error |
+| `listHidden({ from? })` | the backups removed from one repository that it still keeps versions of: `{ repository, backups, unreadable }`, each with `hiddenAt`, `createdAt`, `kind`, `parent` and `storedSize`. Needs `history`; no key, no lock |
+| `unhide(id, { from? })` | writes a removed (or overwritten) backup back from the first version of each object, with every backup it builds on, under the lock: `{ id, repository, restored }`. Needs `history`; no delete right |
 
 | Type | |
 | --- | --- |
@@ -442,6 +448,8 @@ const settings: BackupSource = {
 | `BackupKind` | `'full' \| 'incremental' \| 'differential'`: `Created.kind`, `BackupInfo.kind` |
 | `KeepPolicy`, `PruneOptions`, `Pruned`, `Decision`, `HoldOptions`, `HoldResult` | what `prune` takes and resolves to, one backup's fate in it, and what `hold` and `unhold` take and resolve to |
 | `Repository`, `LocalRepositoryOptions`, `S3RepositoryOptions` | where backups are kept, the shipped repositories' options, and the contract to write your own |
+| `S3Target`, `RepositoryHistory`, `ObjectVersion` | where `history` reads versions, and what a repository that keeps them gives |
+| `HiddenOptions`, `HiddenListing`, `HiddenBackup`, `Unhidden` | what `listHidden` and `unhide` take and resolve to |
 | `BackupSource`, `SourceEntry`, `RestoreTarget` | what a backup reads from and a restore writes to. `SourceEntry.fingerprint` and `BackupSource.position()` are optional, for incremental backups |
 | `Since` | what `BackupSource.entries(since)` gets when the backup builds on another: its `id`, its `position`, and its `entries` by name with their `size`, `sha256` and `fingerprint` |
 | `DirectoryOptions`, `DirectoryTargetOptions` | `directorySource`'s and `directoryTarget`'s options |
@@ -499,6 +507,12 @@ Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com
 
 ## Traps
 
+- **`appendOnly` does not version the bucket.** On a bucket without
+  versioning a delete destroys, and nothing checks it. And credentials with
+  `s3:DeleteObject` and no deny of `s3:DeleteObjectVersion` may destroy an
+  unlocked version — [the rights](docs/guide/repositories.md#the-rights).
+- **A backup brought back by `unhide` is pruned again** by the next `prune`
+  unless you `hold` it.
 - **Bun only.** On Node the first `create` rejects with
   `ReferenceError: Bun is not defined` — [more](docs/troubleshooting.md#referenceerror-bun-is-not-defined).
 - **Lose the identity and the backups are noise.** Keep the secret key

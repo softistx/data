@@ -384,6 +384,11 @@ considered; `locks/` and `holds/` never are.
 
 ## How it removes
 
+On a [versioned bucket with `appendOnly`](repositories.md#append-only-a-bucket-that-keeps-what-is-removed),
+what is described below hides: the versions stay until the bucket's lifecycle
+rule erases them, and `unhide` brings a backup back until then. It still needs
+`s3:DeleteObject`.
+
 For each backup that goes, `prune` deletes **its manifest first**, then every
 other key under its id. The backup stops existing at the first delete — no
 call lists it, `verify` and `restore` answer `NOT_FOUND` — before any of its

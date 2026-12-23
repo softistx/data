@@ -23,7 +23,18 @@ export type { LocalRepositoryOptions } from './repository/local';
 export { localRepository } from './repository/local';
 export type { S3RepositoryOptions } from './repository/s3';
 export { s3Repository } from './repository/s3';
-export type { Repository } from './repository/types';
+export type { S3Target } from './repository/s3-request';
+export type {
+	ObjectVersion,
+	Repository,
+	RepositoryHistory,
+} from './repository/types';
+export type {
+	HiddenBackup,
+	HiddenListing,
+	HiddenOptions,
+	Unhidden,
+} from './rotation/hidden';
 export type { HoldOptions, HoldResult } from './rotation/holds';
 export type { Decision, KeepPolicy } from './rotation/policy';
 export type { Pruned, PruneOptions } from './rotation/prune';

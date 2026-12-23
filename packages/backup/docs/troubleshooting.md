@@ -907,6 +907,54 @@ before the job starts.
 await client.list({ maxKeys: 1 }); // fails here, early, rather than inside an outcome
 ```
 
+### `listHidden on "app": the repository keeps no history (repository "s3")`
+
+**When:** `listHidden` or `unhide` on a repository without `history`, a local
+folder included. A bare `TypeError`.
+**Why:** old versions of an object are read with signed requests of the
+package's own, which need the endpoint and keys; Bun's `S3Client` cannot ask.
+**Fix:**
+
+```ts
+s3Repository({ client, appendOnly: true, history: { endpoint, region, bucket, accessKeyId, secretAccessKey } });
+```
+
+### `s3 repository: a version listing was refused: 403 AccessDenied`
+
+**When:** `listHidden` or `unhide`; also
+`s3 repository: reading a version was refused: …`. The error's `code` is the
+store's.
+**Why:** the `history` keys lack `s3:ListBucketVersions` or
+`s3:GetObjectVersion`, or `endpoint`, `region` or `bucket` are not the
+client's (`SignatureDoesNotMatch`, `NoSuchBucket`).
+**Fix:** give the recovery keys [those rights](guide/repositories.md#the-rights).
+
+### `s3 repository: a version listing did not read`
+
+**Why:** an entry of the store's `ListObjectVersions` answer had no key or
+version id: the endpoint does not speak that part of S3.
+**Fix:** use a store that does, or the store's own tools to restore versions.
+
+### `unhide on "app": an object is missing, erased by the store (repository "s3")`
+
+**When:** `unhide`; a `BackupError` with code `INTEGRITY`.
+**Why:** the lifecycle rule already erased part of that backup, or of one it
+builds on. Nothing was written.
+**Fix:** `listHidden` gives the other backups; pick one whose chain is whole,
+and lengthen `NoncurrentDays` for the next time.
+
+### `unhide on "app": the id is not a backup id`
+
+**Why:** the string passed is not an id as `create` and `list` give it. A bare
+`TypeError`.
+
+### `AccessDenied` from `prune` or `unhold` on an append-only repository
+
+**Why:** removing needs `s3:DeleteObject` even with `appendOnly`: only
+`create` works without it. Nothing was removed.
+**Fix:** run `prune` where that right is, with a deny of
+`s3:DeleteObjectVersion` — [the rights](guide/repositories.md#the-rights).
+
 ## Reading back
 
 `list`, `verify` and `restore` read one repository: the first, or `from`.
@@ -1567,6 +1615,20 @@ bindBackup(definition, { repositories, recipients, lock: { lease: 30 * 60 * 1000
 ```
 
 ## Symptoms without a message
+
+### Every `create` after the first is `LOCKED`, with credentials that cannot delete
+
+**Why:** the run could not remove its own lock, which stays live for two
+leases.
+**Fix:** `s3Repository({ client, appendOnly: true })` — the lock is then
+overwritten as expired, on a
+[versioned bucket](guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
+
+### A pruned backup is still billed, or still in the bucket
+
+**Why:** on a versioned bucket a delete only hides; the versions stay until the
+lifecycle rule erases them, and no sooner than their lock ends.
+**Fix:** check the rule, or bring the backup back with `unhide`.
 
 ### A backup is missing from `list`
 
