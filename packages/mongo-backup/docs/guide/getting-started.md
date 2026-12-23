@@ -42,7 +42,7 @@ await backups.drill();
   `rs.initiate()` once. A sharded cluster serves both too, but is untested:
   the specs run against a replica set, and a restore does not shard a
   collection.
-- **A `Db` from the `mongodb` driver**, 7.x. Not a database name, and not a
+- **A `Db` from the `mongodb` driver**, 7.6 or later, or 8. Not a database name, and not a
   model: the backup takes the whole database.
 
 ```sh

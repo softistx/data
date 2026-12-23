@@ -83,6 +83,9 @@ _Nothing queued._
 
 ## Shipped
 
+- **MongoDB Node driver 8** — the peer of `@softistx/mongo`,
+  `@softistx/mongo-backup` and `@softistx/mongo-meilisearch` is `mongodb`
+  `>=7.6.0 <9`, so either driver works.
 - **Search and vector-search indexes** — `defineCollection({ searchIndexes })`
   declares `search` and `vectorSearch` indexes (`autoEmbed` fields included);
   `sync` creates them, updates a changed definition in place with
@@ -92,7 +95,7 @@ _Nothing queued._
   `$scoreFusion` and `$rankFusion` with the soft-delete `$match` right after
   them and write stages still refused; `withScore` and `Scored` type the score.
   See [Search and vector search](guide/search.md).
-- **MongoDB 9.0** — the peer is `mongodb` `>=7.6.0 <8`, the first driver that
+- **MongoDB 9.0** — the peer starts at `mongodb` 7.6.0, the first driver that
   supports it fully; servers 8.0, 8.3 and 9.0 are supported and the specs run
   on 9.0. `sync` no longer rebuilds an index the server reports with
   `collation: { locale: 'simple' }`, and `onChange` resuming after an election

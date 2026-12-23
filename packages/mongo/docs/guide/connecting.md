@@ -5,7 +5,8 @@
 client you open yourself works everywhere too.
 
 Supported servers are MongoDB 8.0, 8.3 and 9.0; the `mongodb` driver peer is
-`>=7.6.0 <8`, the first release that fully supports 9.0.
+`>=7.6.0 <9`: 7.6 is the first release that fully supports 9.0, and 8 works
+the same.
 
 ```ts
 import { closeMongo, connectMongo, getCollection } from '@softistx/mongo';

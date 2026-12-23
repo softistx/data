@@ -53,7 +53,7 @@
 		"@softistx/mongo": "workspace:^",
 		"@types/bun": "^1.5.0",
 		"meilisearch": "0.64.2",
-		"mongodb": "7.10.1",
+		"mongodb": "8.0.0",
 		"mongodb-memory-server-core": "11.4.0",
 		"zod": "4.6.7"
 	},
@@ -61,7 +61,7 @@
 		"@softistx/meilisearch": "workspace:^",
 		"@softistx/mongo": "workspace:^",
 		"meilisearch": ">=0.62.0 <1",
-		"mongodb": ">=7.6.0 <8",
+		"mongodb": ">=7.6.0 <9",
 		"typescript": "^6.0.3 || ^7.0.0"
 	}
 }
