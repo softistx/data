@@ -1,5 +1,6 @@
 import type { IndexDescription, IndexDescriptionInfo } from 'mongodb';
 import { canonical } from './canonical';
+import { TEXT_DEFAULTS, textShape } from './text-index';
 
 /**
  * What MongoDB fills a collation in with. It reads an index's collation back
@@ -28,6 +29,12 @@ const OPTION_DEFAULTS: Record<string, unknown> = {
 	hidden: false,
 	background: false,
 };
+
+/**
+ * Versions the server stamps on an index that asked for none, with a number
+ * that moves with its release: compared only when the definition names one.
+ */
+const SERVER_VERSIONS = ['textIndexVersion', '2dsphereIndexVersion'];
 
 /** Never part of an index's identity: the server's own bookkeeping. */
 const IGNORED = new Set(['v', 'ns', 'key', 'name']);
@@ -72,7 +79,12 @@ export interface NormalizedIndex {
 export function normalizeIndex(
 	index: IndexDescription | IndexDescriptionInfo,
 ): NormalizedIndex {
-	const key = keyOf(index);
+	const written = keyOf(index);
+	const text = textShape(written, (index as Fields)['weights']);
+	const key = text?.key ?? written;
+	const defaults = text
+		? { ...OPTION_DEFAULTS, ...TEXT_DEFAULTS }
+		: OPTION_DEFAULTS;
 	const options: Fields = {};
 	for (const [name, value] of Object.entries(index)) {
 		if (IGNORED.has(name) || value === undefined) continue;
@@ -83,10 +95,12 @@ export function normalizeIndex(
 			options['collation'] = canonicalCollation(value);
 			continue;
 		}
-		if (OPTION_DEFAULTS[name] === value) continue;
+		if (defaults[name] === value) continue;
 		options[name] = value;
 	}
-	return { name: index.name ?? indexNameOf(key), key, options };
+	if (text) options['weights'] = text.weights;
+	// A name the server gave comes from the key as it was written.
+	return { name: index.name ?? indexNameOf(written), key, options };
 }
 
 /** Are two indexes the same index, with the same options? */
@@ -96,6 +110,9 @@ export function indexMatches(
 ): boolean {
 	const a = normalizeIndex(wanted);
 	const b = normalizeIndex(live);
+	for (const version of SERVER_VERSIONS) {
+		if (a.options[version] === undefined) delete b.options[version];
+	}
 	return (
 		// The key's order counts, so it is compared as it was written.
 		JSON.stringify(Object.entries(a.key)) ===

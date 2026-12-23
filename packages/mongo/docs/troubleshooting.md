@@ -430,6 +430,16 @@ const report = await users.sync({ dryRun: true }); // lists every difference, th
 Then decide: recreate the collection with the options it needs, or put the
 definition back to what the collection is.
 
+### A text or `2dsphere` index is rebuilt on every `sync`
+
+**When:** `@softistx/mongo` 0.36.0 and earlier: `indexes.recreated` names the
+index on each run, and `$text` or `$geoNear` queries fail while it is rebuilt.
+**Why:** the server reads these indexes back rewritten (`_fts` / `_ftsx` and
+`weights`, `textIndexVersion`, `2dsphereIndexVersion`, the language options),
+and the two were compared as written.
+**Fix:** upgrade. A version (`textIndexVersion`, `2dsphereIndexVersion`) is
+compared only when the definition asks for one.
+
 ## Writes
 
 ### A silent update still shows up in `onChange`

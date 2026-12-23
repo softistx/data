@@ -139,6 +139,12 @@ dropped and created again: there is a window with no index, and on a large
 collection the rebuild is not free. The report tells them apart —
 `indexes.recreated` rather than `indexes.created`.
 
+What the server fills in is not a change: a text index is compared in the form
+`listIndexes` reports (its fields as `weights`, in no order, with
+`default_language` `'english'` and `language_override` `'language'` unless the
+definition says otherwise), and `textIndexVersion` or `2dsphereIndexVersion`
+only when the definition asks for one.
+
 ## Syncing from the collection
 
 `autoSync` syncs once per database, before the first operation:
