@@ -1,4 +1,8 @@
-import type { IndexDescription, IndexDescriptionInfo } from 'mongodb';
+import type {
+	CollationOptions,
+	IndexDescription,
+	IndexDescriptionInfo,
+} from 'mongodb';
 import { canonical } from './canonical';
 import { TEXT_DEFAULTS, textShape } from './text-index';
 
@@ -103,12 +107,19 @@ export function normalizeIndex(
 	return { name: index.name ?? indexNameOf(written), key, options };
 }
 
-/** Are two indexes the same index, with the same options? */
+/**
+ * Are two indexes the same index, with the same options? `collation` is the
+ * collection's default one, which the server gives an index that names none
+ * and then reports as the index's own.
+ */
 export function indexMatches(
 	wanted: IndexDescription,
 	live: IndexDescriptionInfo,
+	collation?: CollationOptions,
 ): boolean {
-	const a = normalizeIndex(wanted);
+	const a = normalizeIndex(
+		collation && !wanted.collation ? { ...wanted, collation } : wanted,
+	);
 	const b = normalizeIndex(live);
 	for (const version of SERVER_VERSIONS) {
 		if (a.options[version] === undefined) delete b.options[version];
@@ -143,6 +154,7 @@ export interface IndexDiff {
 export function diffIndexes(
 	wanted: readonly IndexDescription[],
 	live: readonly IndexDescriptionInfo[],
+	collation?: CollationOptions,
 ): IndexDiff {
 	const byName = new Map(
 		live.map((index) => [normalizeIndex(index).name, index]),
@@ -160,8 +172,9 @@ export function diffIndexes(
 		named.add(name);
 		const existing = byName.get(name);
 		if (!existing) diff.create.push({ ...index, name });
-		else if (indexMatches(index, existing)) diff.unchanged.push(name);
-		else diff.recreate.push({ ...index, name });
+		else if (indexMatches(index, existing, collation)) {
+			diff.unchanged.push(name);
+		} else diff.recreate.push({ ...index, name });
 	}
 
 	for (const name of byName.keys()) {

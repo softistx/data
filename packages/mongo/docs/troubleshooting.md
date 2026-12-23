@@ -440,6 +440,14 @@ and the two were compared as written.
 **Fix:** upgrade. A version (`textIndexVersion`, `2dsphereIndexVersion`) is
 compared only when the definition asks for one.
 
+### An index of a collection with a collation is rebuilt on every `sync`
+
+**When:** `@softistx/mongo` 0.36.1 and earlier: the collection has a default
+collation and `indexes.recreated` names an index that declares none, on each run.
+**Why:** the server gives such an index the collection's collation and reports
+it, and it was compared with no collation at all.
+**Fix:** upgrade.
+
 ## Writes
 
 ### A silent update still shows up in `onChange`

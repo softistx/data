@@ -1,4 +1,10 @@
-import type { ClientSession, Db, Document, IndexDescription } from 'mongodb';
+import type {
+	ClientSession,
+	CollationOptions,
+	Db,
+	Document,
+	IndexDescription,
+} from 'mongodb';
 import { creationOptionsOf } from '../definition/collection-options';
 import type { AnyCollectionDefinition } from '../definition/define-collection';
 import { toMongoJsonSchema } from '../definition/json-schema';
@@ -176,12 +182,13 @@ export async function applyIndexes(
 	step: SyncStep,
 	created: boolean,
 	dropUnknown: boolean,
+	collation?: CollationOptions,
 ): Promise<IndexesReport> {
 	const { db, definition, session, dryRun } = step;
 	const name = definition.name;
 	const existing =
 		dryRun && created ? [] : await liveIndexes(db, name, session);
-	const diff = diffIndexes(definition.indexes, existing);
+	const diff = diffIndexes(definition.indexes, existing, collation);
 	const dropped = dropUnknown ? diff.extra : [];
 	const recreated = diff.recreate.map((index) => normalizeIndex(index).name);
 	const build: IndexDescription[] = [...diff.create, ...diff.recreate];
