@@ -103,7 +103,8 @@ describe('syncing indexes the server rewrites', () => {
 	test('another 2dsphere version rebuilds the index once', async () => {
 		const at = { key: { at: '2dsphere' } };
 		await sync(at);
-		const older = { ...at, '2dsphereIndexVersion': 3 };
+		// 2 is the default of no supported server (3 on 8.0, 4 on 9.0).
+		const older = { ...at, '2dsphereIndexVersion': 2 };
 		expect((await sync(older)).recreated).toEqual(['i']);
 		expect((await sync(older)).unchanged).toEqual(['i']);
 	});
