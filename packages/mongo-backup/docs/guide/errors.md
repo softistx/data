@@ -317,9 +317,9 @@ await backups.create(mongoSource({ db }), { signal: AbortSignal.timeout(30 * 60_
 ```
 
 Cursors, change streams and the snapshot session are closed, and staging
-collections and staged files are removed. **This clean-up runs after the call
-has rejected**, each step waited for up to 5 seconds, and one that follows a
-late answer runs later still. Do not close the
+collections and staged files are removed. **This clean-up may still be
+running after the call has rejected**: each step is waited for up to 5 seconds,
+and one that follows a late answer runs later still. Do not close the
 client or exit at once: an `nxgt-restore-*` collection can stay behind.
 
 - A command already sent keeps running until the server answers it, or the

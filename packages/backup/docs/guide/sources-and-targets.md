@@ -225,8 +225,8 @@ and `restore` refuses it with a `TypeError` — [troubleshooting](../troubleshoo
 ### `signal`
 
 A call given a `signal` passes it to `entries`, `position` and `write` as
-`options.signal`. When it aborts, the call ends with `ABORTED` without
-waiting for yours, and the stream it gave or was given fails. A source or a
+`options.signal`. When it aborts, the call ends with `ABORTED`, waiting at
+most 5 seconds for yours, and the stream it gave or was given fails. A source or a
 target that holds a connection, a cursor or a process closes it itself:
 
 ```ts
