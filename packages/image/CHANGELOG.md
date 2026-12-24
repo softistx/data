@@ -1,5 +1,19 @@
 # @softistx/image
 
+## 0.8.0
+
+### Minor Changes
+
+- [#536](https://github.com/softistx/data/pull/536) [`cfa68e5`](https://github.com/softistx/data/commit/cfa68e520758aeadfc1f56abba3a80df7ceb20db) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `@softistx/image/pdf` draws any page of a PDF and reads its text layer.
+
+  - `renderPdfPage(input, { page, ... })` draws the page asked for, from 1. A page
+    the document does not have is an `ImageError` `INVALID_OPTIONS`.
+    `renderPdfFirstPage` is unchanged.
+  - `extractPdfText(input, { maxTextBytes, maxPages, maxBytes, signal })` returns
+    `{ text, pages, pagesRead, truncated }`: pages separated by a form feed, text
+    capped without cutting a character, and `''` for a PDF with no text layer. It
+    needs the optional peer `pdfjs-dist` only.
+
 ## 0.7.0
 
 ### Minor Changes
