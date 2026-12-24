@@ -17,7 +17,7 @@ import { newBackupId } from '../format/ids';
 import { localRepository } from '../repository/local';
 import type { Repository } from '../repository/types';
 import type { BackupSource } from '../source/types';
-import { LOCK_FORMAT } from './lock';
+import { LOCK_FORMAT } from './record';
 
 const app = defineBackup({ name: 'app' });
 

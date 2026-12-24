@@ -2,7 +2,7 @@ import { type BackupContext, keyOf, repositoryOf } from '../../backups/context';
 import { MANIFEST, SIGNATURE } from '../../backups/read';
 import { isBackupId } from '../../format/ids';
 import type { BackupKind, Manifest } from '../../format/manifest';
-import { type Candidate, createReader } from './candidates';
+import { createReader } from './candidates';
 import {
 	diverged,
 	historyOf,
@@ -11,6 +11,7 @@ import {
 	statesOf,
 	visible,
 } from './states';
+import type { Candidate } from './types';
 
 export interface HiddenOptions {
 	/** The repository to read, by name. The first one by default. */

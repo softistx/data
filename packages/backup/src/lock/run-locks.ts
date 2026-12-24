@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import type { BackupContext } from '../backups/context';
 import { BackupError } from '../errors/backup-error';
 import type { Repository } from '../repository/types';
-import { acquireLock, type Lease, type LockRecord } from './lock';
+import { acquireLock } from './lock';
+import type { Lease, LockRecord } from './record';
 
 /**
  * Takes the lock in every repository at once. One that refuses — held

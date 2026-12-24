@@ -1,5 +1,5 @@
 import type { BackupKind } from '../format/manifest';
-import type { Lease } from '../lock/lock';
+import type { Lease } from '../lock/record';
 import { leaseLost } from '../lock/run-locks';
 import { type BackupContext, keyOf } from './context';
 

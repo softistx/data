@@ -12,7 +12,7 @@ import { bindBackup } from '../backups/bind-backup';
 import { defineBackup } from '../definition/define-backup';
 import { BackupError } from '../errors/backup-error';
 import { newBackupId } from '../format/ids';
-import { LOCK_FORMAT } from '../lock/lock';
+import { LOCK_FORMAT } from '../lock/record';
 import { localRepository } from '../repository/local';
 import type { Repository } from '../repository/types';
 

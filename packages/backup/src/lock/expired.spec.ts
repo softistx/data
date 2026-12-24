@@ -4,7 +4,8 @@ import { bindBackup } from '../backups/bind-backup';
 import { createContext } from '../backups/context';
 import { defineBackup } from '../definition/define-backup';
 import type { Repository } from '../repository/types';
-import { acquireLock, LOCK_FORMAT } from './lock';
+import { acquireLock } from './lock';
+import { LOCK_FORMAT } from './record';
 
 const MANY = 3000;
 
