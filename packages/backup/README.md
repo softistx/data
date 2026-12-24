@@ -532,8 +532,8 @@ Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com
 
 ## Traps
 
-- **AWS S3 and Backblaze B2 are not confirmed yet.** Append-only mode was
-  tried on MinIO only — [what has been tried](docs/guide/repositories.md#what-has-been-tried).
+- **AWS S3 is not confirmed yet.** Append-only mode was tried on MinIO, and
+  in part on Backblaze B2 — [what has been tried](docs/guide/repositories.md#what-has-been-tried).
 - **`appendOnly` does not version the bucket.** On a bucket without
   versioning a delete destroys, and only
   [`checkS3Bucket`](docs/guide/repositories.md#checking-the-bucket) tells. And credentials with

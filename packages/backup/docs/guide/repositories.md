@@ -206,9 +206,11 @@ Amazon S3 and Backblaze B2 refuse a `PUT` with no checksum on a bucket with
 Object Lock and a default retention. Every single `PUT` this package sends —
 `s3Repository`'s, and `checkS3Bucket`'s probe — carries `Content-MD5`, which
 they ask for. The parts of a large object go through Bun's writer, which
-sends no checksum: Backblaze B2 has been seen to take such an upload, Amazon
-S3 has not been tried. A whole backup on such a bucket has not been run
-against either store: run one and `verify` it before you rely on it.
+sends no checksum: Backblaze B2 takes such an upload, Amazon S3 has not been
+tried. A full backup (one object of 84 MB, so in parts), an incremental one
+and a restore of each have been run on Backblaze B2 with a one-day
+`COMPLIANCE` default retention. Amazon S3 has not: run a backup and `verify`
+it there before you rely on it.
 
 ### Abandoned uploads: add a lifecycle rule
 
@@ -624,12 +626,15 @@ on SeaweedFS with versioning, without a lock. `checkS3Bucket` is specified on
 SeaweedFS, and on MinIO by a spec that needs Docker
 (`BACKUP_MINIO_IMAGE=… bun test minio.spec`).
 
-**Not confirmed on AWS S3 nor on Backblaze B2**: a multipart upload under a
-default retention, and whether the missing checksum headers are accepted; what
-the S3 delete does with a key that has no delete capability; whether a key
-allowed to delete files can delete an unlocked version; reading versions with
-`history`; the lifecycle behaviour. Try them on your store before you rely on
-them:
+Observed on Backblaze B2 with a `COMPLIANCE` default retention and an
+application key with no `deleteFiles` capability: a `PUT` with `Content-MD5`
+and a multipart upload are accepted; a delete without an id hides the object;
+a delete of a version by id is refused.
+
+**Not confirmed on Backblaze B2**: whether a key allowed to delete files can
+delete an unlocked version; reading versions with `history`; the lifecycle
+behaviour. **Not confirmed on AWS S3**: those, and all of the above. Try them
+on your store before you rely on them:
 
 ```sh
 S3_ENDPOINT=… S3_REGION=… S3_BUCKET=… S3_ACCESS_KEY_ID=… S3_SECRET_ACCESS_KEY=… \
