@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { twoPagePdf } from '../../test/pdf';
+import { encryptedPdf, twoPagePdf } from '../../test/pdf';
 import { rejection } from '../../test/rejection';
 import { isNear, pixelsOf, sample } from '../../test/scene';
 import { ImageError } from '../errors/image-error';
 import { sniffFormat } from '../input/sniff';
-import { renderPdfFirstPage } from './render-pdf-page';
+import { renderPdfFirstPage, renderPdfPage } from './render-pdf-page';
 
 const pdf = twoPagePdf();
 
@@ -71,6 +71,46 @@ describe('renderPdfFirstPage', () => {
 		const copy = pdf.slice();
 		await renderPdfFirstPage(copy, { width: 20, format: 'png' });
 		expect(copy.byteLength).toBe(pdf.byteLength);
+	});
+});
+
+describe('renderPdfPage', () => {
+	test('draws the asked page, and page 1 by default', async () => {
+		const second = await renderPdfPage(pdf, {
+			page: 2,
+			width: 100,
+			format: 'png',
+		});
+		// Page 2 is a blank square.
+		expect([second.width, second.height]).toEqual([100, 100]);
+		expect(second.source).toEqual({
+			format: 'pdf',
+			pages: 2,
+			width: 50,
+			height: 50,
+		});
+		const pixels = await pixelsOf(second.bytes);
+		expect(isNear(sample(pixels, 0.25, 0.5), [255, 255, 255])).toBe(true);
+		const first = await renderPdfPage(pdf, { width: 100, format: 'png' });
+		expect([first.width, first.height]).toEqual([100, 50]);
+	});
+
+	test('a page the document does not have, or no page number', async () => {
+		for (const page of [3, 0, -1, 1.5, Number.NaN]) {
+			await refused(
+				renderPdfPage(pdf, { page, width: 10, format: 'png' }),
+				'INVALID_OPTIONS',
+				'options',
+			);
+		}
+	});
+
+	test('an encrypted PDF', async () => {
+		await refused(
+			renderPdfPage(encryptedPdf(), { page: 1, width: 10, format: 'png' }),
+			'UNDECODABLE',
+			'decode',
+		);
 	});
 });
 

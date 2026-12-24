@@ -130,9 +130,10 @@ is no tsconfig `paths` to a sibling and no relative import into one.
   **Owner decision, 2026-11-11: these two optional peers are accepted as an
   exception to "no image library in peers"**, only on this subpath. It is the
   one place an image-capable third-party library is accepted in
-  this package, because `Bun.Image` cannot read a PDF: pdf.js draws page 1 on
+  this package, because `Bun.Image` cannot read a PDF: pdf.js draws a page on
   the canvas (prebuilt binaries, no system binary) and `Bun.Image` still
-  encodes the result. Both are imported dynamically inside `renderPdfFirstPage`,
+  encodes the result. Both are imported dynamically on first use (`src/pdf/peers.ts`; reading text
+  imports `pdfjs-dist` alone),
   so the built subpath loads without them, the root entry and `/s3` never
   import `src/pdf/`, and an application that never calls it installs nothing
   more. `verify:artifacts` installs the optional peers and loads the subpath.

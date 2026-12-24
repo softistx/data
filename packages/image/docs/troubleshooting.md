@@ -7,7 +7,7 @@ Two kinds of failure come out of this package.
   `INVALID_CROP` or `INVALID_OPTIONS`) and a `reason` (`bytes`, `pixels`, `format`,
   `heic-unavailable`, `decode`, `dimensions`, `crop` or `options`). It is raised before anything is stored, and its message never
   quotes the uploaded bytes. `INVALID_OPTIONS` comes from `renderImage` and
-  `stripImage` only: the options of `defineImageSet` stay a `TypeError`. When Bun's own error caused it, that error is
+  `stripImage`, and from the `page` of `renderPdfPage`: the options of `defineImageSet` stay a `TypeError`. When Bun's own error caused it, that error is
   `error.cause`.
 - **`TypeError` and `RangeError`** are for what the caller wrote: a bad option,
   an input of the wrong type, a size the set does not have. They
@@ -21,10 +21,13 @@ Any other error is not this package's: it is rethrown untouched (see
   - [`this machine cannot decode HEIC (Linux cannot)`](#this-machine-cannot-decode-heic-linux-cannot)
   - [`this machine cannot decode <format>`](#this-machine-cannot-decode-format)
   - [Memory grows under large images](#memory-grows-under-large-images)
+  - [`@softistx/image/pdf needs the optional peer pdfjs-dist`](#softistximagepdf-needs-the-optional-peer-pdfjs-dist)
   - [`@softistx/image/pdf needs the optional peers pdfjs-dist and @napi-rs/canvas`](#softistximagepdf-needs-the-optional-peers-pdfjs-dist-and-napi-rscanvas)
   - [`the upload is not a PDF`](#the-upload-is-not-a-pdf)
   - [`the page would render to <w>x<h> pixels, over the limit`](#the-page-would-render-to-wxh-pixels-over-the-limit)
   - [`the PDF cannot be rendered: <why>`](#the-pdf-cannot-be-rendered-why)
+  - [`the PDF's text cannot be read: <why>`](#the-pdfs-text-cannot-be-read-why)
+  - [`page must be a whole number <range>, got <value>`](#page-must-be-a-whole-number-range-got-value)
 - **Upload refusals (`ImageError`)**
   - [`the upload is over <maxBytes> bytes`](#the-upload-is-over-maxbytes-bytes)
   - [`the image has too many pixels`](#the-image-has-too-many-pixels)
@@ -178,23 +181,29 @@ A photo over `maxPixels` is then refused as
 is decoded. `maxBytes` bounds the bytes the upload may be, not the pixels it
 claims: a small file can claim many pixels.
 
+### `@softistx/image/pdf needs the optional peer pdfjs-dist`
+
+**When:** the first `/pdf` call, when `pdfjs-dist` is not installed. A plain
+`Error`; `error.cause` is the import failure.
+
+**Fix:** `bun add pdfjs-dist`.
+
 ### `@softistx/image/pdf needs the optional peers pdfjs-dist and @napi-rs/canvas`
 
-**When:** the first `renderPdfFirstPage` call, when one of the two packages is
-not installed. A plain `Error`; `error.cause` is the import failure.
+**When:** the first page drawn, when `@napi-rs/canvas` is not installed. A plain `Error`; `error.cause` is the import failure.
 
 **Fix:** `bun add pdfjs-dist @napi-rs/canvas`. `@napi-rs/canvas` ships prebuilt
 binaries for macOS, Linux (glibc and musl) and Windows; nothing else is needed.
 
 ### `the upload is not a PDF`
 
-**When:** `renderPdfFirstPage` got bytes with no `%PDF-` in their first 1024
+**When:** a `/pdf` call got bytes with no `%PDF-` in their first 1024
 bytes (`ImageError` `UNSUPPORTED_TYPE`, reason `format`). A picture goes to
 `renderImage` instead.
 
 ### `the page would render to <w>x<h> pixels, over the limit`
 
-**When:** `renderPdfFirstPage` was asked for an output over `maxPixels` or over
+**When:** `renderPdfPage` or `renderPdfFirstPage` was asked for an output over `maxPixels` or over
 8192 on a side (`ImageError` `TOO_LARGE`, reason `pixels`). Refused before the
 page is drawn.
 
@@ -203,10 +212,28 @@ page is drawn.
 ### `the PDF cannot be rendered: <why>`
 
 **When:** the PDF is damaged or password-protected (`it is damaged or
-encrypted`), has no page, or page 1 fails to draw (`ImageError` `UNDECODABLE`,
+encrypted`), has no page, or the page asked for fails to draw (`page <n> is
+damaged`, `page <n> has no size`) (`ImageError` `UNDECODABLE`,
 reason `decode`). `error.cause` is pdf.js's own error.
 
 **Fix:** none for the file; answer with a 4xx and keep the PDF without a preview.
+
+### `the PDF's text cannot be read: <why>`
+
+**When:** `extractPdfText` got a PDF that is damaged or password-protected
+(`it is damaged or encrypted`), has no page, or has a page that cannot be read
+(`page <n> is damaged`): `ImageError` `UNDECODABLE`, reason `decode`.
+`error.cause` is pdf.js's own error. A PDF with no text is not this error: its
+`text` is `''`.
+
+**Fix:** none for the file; answer with a 4xx, or keep it out of the search index.
+
+### `page must be a whole number <range>, got <value>`
+
+**When:** `renderPdfPage` got a `page` below 1 or not whole, or one past the last
+page (`ImageError` `INVALID_OPTIONS`, reason `options`).
+
+**Fix:** ask for a page from 1 to `source.pages`.
 
 ## Upload refusals
 

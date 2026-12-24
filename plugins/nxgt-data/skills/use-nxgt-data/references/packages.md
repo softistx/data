@@ -69,7 +69,7 @@ Avatar and photo uploads on Bun's own Bun.Image: checked by magic bytes, cropped
 - Read first: `node_modules/@softistx/image/README.md` (sections API and Traps)
 - Shipped docs:
   - `node_modules/@softistx/image/docs/README.md`: `@softistx/image` documentation
-  - `node_modules/@softistx/image/docs/guide/pdf.md`: Thumbnail of a PDF
+  - `node_modules/@softistx/image/docs/guide/pdf.md`: PDF pages and text
   - `node_modules/@softistx/image/docs/guide/processing.md`: Processing an upload
   - `node_modules/@softistx/image/docs/guide/rendering.md`: Rendering one picture
   - `node_modules/@softistx/image/docs/guide/storing.md`: Storing the variants

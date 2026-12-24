@@ -1,14 +1,19 @@
 import { ImageError } from '../errors/image-error';
-import { type ImageInput, readInput } from '../input/read-input';
 import {
 	RENDER_CONTENT_TYPES,
 	type RenderFormat,
 } from '../render/render-image';
-import { createLimit } from '../set/limit';
-import { isWhole } from '../set/whole';
-
-/** What `renderPdfFirstPage` accepts: the same inputs as `renderImage`. */
-export type PdfInput = ImageInput;
+import {
+	DEFAULT_MAX_BYTES,
+	type PdfDocument,
+	type PdfInput,
+	pdfLimit,
+	readPdf,
+	undecodable,
+	whole,
+	withDocument,
+} from './document';
+import { loadCanvas, loadPdfjs } from './peers';
 
 export type PdfRenderOptions<F extends RenderFormat = RenderFormat> = {
 	/** The output width, 1 to 8192. A PDF is vector: the page is drawn at this width, never stretched. */
@@ -30,8 +35,14 @@ export type PdfRenderOptions<F extends RenderFormat = RenderFormat> = {
 	signal?: AbortSignal;
 };
 
+export type PdfPageRenderOptions<F extends RenderFormat = RenderFormat> =
+	PdfRenderOptions<F> & {
+		/** The page to draw, counted from 1. Default 1. */
+		page?: number;
+	};
+
 export type PdfRenderedImage<F extends RenderFormat = RenderFormat> = {
-	/** The PDF as read: its page count and the first page's size in points (1/72 inch), rotation applied. */
+	/** The PDF as read: its page count and the drawn page's size in points (1/72 inch), rotation applied. */
 	source: { format: 'pdf'; pages: number; width: number; height: number };
 	bytes: Uint8Array;
 	width: number;
@@ -39,27 +50,22 @@ export type PdfRenderedImage<F extends RenderFormat = RenderFormat> = {
 	contentType: (typeof RENDER_CONTENT_TYPES)[F];
 };
 
-const DEFAULT_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_MAX_PIXELS = 25_000_000;
 const DEFAULT_QUALITY = 80;
 const MAX_SIDE = 8192;
-const PDF_HEADER = '%PDF-';
+const CANNOT = 'the PDF cannot be rendered';
 
-/** Renders decode two at a time, like `renderImage`. */
-const limit = createLimit(2);
-
-function whole(name: string, value: unknown, min: number, max?: number) {
-	if (!isWhole(value, min, max)) {
-		const range = max === undefined ? `${min} or more` : `${min} to ${max}`;
-		throw new TypeError(
-			`${name} must be a whole number of ${range}, got ${String(value)}`,
-		);
-	}
-	return value;
+/** A page number often comes from a request: a refusal, like `renderImage`'s. */
+function badPage(range: string, page: unknown): ImageError {
+	return new ImageError(
+		'INVALID_OPTIONS',
+		'options',
+		`page must be a whole number ${range}, got ${String(page)}`,
+	);
 }
 
-function checkOptions(options: PdfRenderOptions) {
-	const { format } = options;
+function checkOptions(options: PdfPageRenderOptions) {
+	const { format, page = 1 } = options;
 	if (format !== 'jpeg' && format !== 'webp' && format !== 'png') {
 		throw new TypeError(
 			`format must be 'jpeg', 'webp' or 'png', got ${String(format)}`,
@@ -70,7 +76,11 @@ function checkOptions(options: PdfRenderOptions) {
 			'quality applies to JPEG and WebP only: a PNG is always lossless',
 		);
 	}
+	if (!Number.isSafeInteger(page) || page < 1) {
+		throw badPage('of 1 or more', page);
+	}
 	return {
+		page,
 		width: whole('width', options.width, 1, MAX_SIDE),
 		height:
 			options.height === undefined
@@ -80,47 +90,6 @@ function checkOptions(options: PdfRenderOptions) {
 		maxBytes: whole('maxBytes', options.maxBytes ?? DEFAULT_MAX_BYTES, 1),
 		maxPixels: whole('maxPixels', options.maxPixels ?? DEFAULT_MAX_PIXELS, 1),
 	};
-}
-
-/** A PDF starts with `%PDF-` within its first 1024 bytes (the spec's own tolerance). */
-function looksLikePdf(bytes: Uint8Array): boolean {
-	const head = bytes.subarray(0, 1024);
-	const needle = PDF_HEADER.split('').map((c) => c.charCodeAt(0));
-	for (let i = 0; i + needle.length <= head.length; i++) {
-		if (needle.every((value, j) => head[i + j] === value)) return true;
-	}
-	return false;
-}
-
-type Peers = {
-	pdfjs: typeof import('pdfjs-dist/legacy/build/pdf.mjs');
-	createCanvas: typeof import('@napi-rs/canvas').createCanvas;
-	assets: string;
-};
-
-let peers: Promise<Peers> | undefined;
-
-async function loadPeers(): Promise<Peers> {
-	try {
-		const [pdfjs, canvas] = await Promise.all([
-			import('pdfjs-dist/legacy/build/pdf.mjs'),
-			import('@napi-rs/canvas'),
-		]);
-		const pkg = import.meta.resolve('pdfjs-dist/package.json');
-		const assets = pkg.slice(0, pkg.lastIndexOf('/') + 1);
-		return { pdfjs, createCanvas: canvas.createCanvas, assets };
-	} catch (cause) {
-		peers = undefined;
-		const code = (cause as { code?: string } | null)?.code;
-		if (code !== 'ERR_MODULE_NOT_FOUND' && code !== 'MODULE_NOT_FOUND') {
-			const text = String((cause as Error | null)?.message ?? '');
-			if (!/Cannot find (module|package)/i.test(text)) throw cause;
-		}
-		throw new Error(
-			'@softistx/image/pdf needs the optional peers pdfjs-dist and @napi-rs/canvas: run `bun add pdfjs-dist @napi-rs/canvas`',
-			{ cause },
-		);
-	}
 }
 
 /** The bytes as PNG by the canvas, or as JPEG/WebP through `Bun.Image`. */
@@ -136,95 +105,85 @@ async function encode(
 		: image.webp({ quality }).bytes();
 }
 
-function undecodable(cause: unknown, why: string): ImageError {
-	const error = new ImageError(
-		'UNDECODABLE',
-		'decode',
-		`the PDF cannot be rendered: ${why}`,
-	);
-	error.cause = cause;
-	return error;
+type Size = {
+	width: number;
+	height: number | undefined;
+	maxPixels: number;
+};
+
+/** The page at its output size, refused over the limits before it is drawn. */
+async function fitPage(doc: PdfDocument, number: number, size: Size) {
+	const page = await doc.getPage(number).catch((cause: unknown) => {
+		throw undecodable(`${CANNOT}: page ${number} is damaged`, cause);
+	});
+	const base = page.getViewport({ scale: 1 });
+	if (!(base.width > 0 && base.height > 0)) {
+		throw undecodable(`${CANNOT}: page ${number} has no size`);
+	}
+	let scale = size.width / base.width;
+	if (size.height !== undefined) {
+		scale = Math.min(scale, size.height / base.height);
+	}
+	const width = Math.max(1, Math.round(base.width * scale));
+	const height = Math.max(1, Math.round(base.height * scale));
+	if (
+		width > MAX_SIDE ||
+		height > MAX_SIDE ||
+		width * height > size.maxPixels
+	) {
+		throw new ImageError(
+			'TOO_LARGE',
+			'pixels',
+			`the page would render to ${width}x${height} pixels, over the limit`,
+		);
+	}
+	return { page, base, width, height, viewport: page.getViewport({ scale }) };
 }
 
 /**
- * The first page of a PDF as one picture: checked by its `%PDF-` header,
- * drawn on a white background at `width` (the height follows the page's
- * ratio, or `height` caps it), and encoded as JPEG, WebP or PNG through
- * `Bun.Image`. Same input types, limits and `ImageError` refusals as
- * `renderImage`; `UNSUPPORTED_TYPE` for bytes that are not a PDF,
- * `UNDECODABLE` for a PDF that is damaged, encrypted or has no page.
+ * One page of a PDF as one picture: checked by its `%PDF-` header, drawn on a
+ * white background at `width` (the height follows the page's ratio, or
+ * `height` caps it), and encoded as JPEG, WebP or PNG through `Bun.Image`.
+ * `page` counts from 1 and defaults to 1. Same input types, limits and
+ * `ImageError` refusals as `renderImage`; `UNSUPPORTED_TYPE` for bytes that
+ * are not a PDF, `UNDECODABLE` for a PDF that is damaged, encrypted or has no
+ * page, `INVALID_OPTIONS` for a `page` the document does not have.
  *
  * Needs the optional peers `pdfjs-dist` and `@napi-rs/canvas`. No system
  * binary is used.
  *
  * ```ts
- * const { bytes, contentType } = await renderPdfFirstPage(blob, {
- *   width: 256,
- *   format: 'webp',
+ * const { bytes, source } = await renderPdfPage(blob, {
+ *   page: 3,
+ *   width: 1600,
+ *   format: 'png',
  * });
  * ```
  */
-export async function renderPdfFirstPage<F extends RenderFormat>(
+export async function renderPdfPage<F extends RenderFormat>(
 	input: PdfInput,
-	options: PdfRenderOptions<F>,
+	options: PdfPageRenderOptions<F>,
 ): Promise<PdfRenderedImage<F>> {
-	const { width, height, quality, maxBytes, maxPixels } = checkOptions(options);
+	const { page: number, quality, maxBytes, ...size } = checkOptions(options);
 	const { signal } = options;
-	signal?.throwIfAborted();
-	const bytes = await readInput(input, maxBytes);
-	signal?.throwIfAborted();
-	if (!looksLikePdf(bytes)) {
-		throw new ImageError(
-			'UNSUPPORTED_TYPE',
-			'format',
-			'the upload is not a PDF',
-		);
-	}
-	return limit(async () => {
+	const bytes = await readPdf(input, maxBytes, signal);
+	return pdfLimit(async () => {
 		signal?.throwIfAborted();
-		peers ??= loadPeers();
-		const { pdfjs, createCanvas, assets } = await peers;
-		// pdf.js may transfer the buffer: give it a copy, the caller keeps theirs.
-		const task = pdfjs.getDocument({
-			data: bytes.slice(),
-			useSystemFonts: false,
-			verbosity: 0,
-			standardFontDataUrl: `${assets}standard_fonts/`,
-			wasmUrl: `${assets}wasm/`,
-			cMapUrl: `${assets}cmaps/`,
-			iccUrl: `${assets}iccs/`,
-		});
-		try {
-			let doc: Awaited<typeof task.promise>;
-			try {
-				doc = await task.promise;
-			} catch (cause) {
-				throw undecodable(cause, 'it is damaged or encrypted');
-			}
+		const [pdfjs, createCanvas] = await Promise.all([
+			loadPdfjs(),
+			loadCanvas(),
+		]);
+		return withDocument(pdfjs, bytes, CANNOT, async (doc) => {
 			signal?.throwIfAborted();
-			if (doc.numPages < 1) throw undecodable(undefined, 'it has no page');
-			const page = await doc.getPage(1);
-			const base = page.getViewport({ scale: 1 });
-			if (!(base.width > 0 && base.height > 0)) {
-				throw undecodable(undefined, 'the first page has no size');
+			if (number > doc.numPages) {
+				throw badPage(`from 1 to ${doc.numPages}`, number);
 			}
-			let scale = width / base.width;
-			if (height !== undefined) scale = Math.min(scale, height / base.height);
-			const outWidth = Math.max(1, Math.round(base.width * scale));
-			const outHeight = Math.max(1, Math.round(base.height * scale));
-			if (
-				outWidth > MAX_SIDE ||
-				outHeight > MAX_SIDE ||
-				outWidth * outHeight > maxPixels
-			) {
-				throw new ImageError(
-					'TOO_LARGE',
-					'pixels',
-					`the page would render to ${outWidth}x${outHeight} pixels, over the limit`,
-				);
-			}
-			const viewport = page.getViewport({ scale });
-			const canvas = createCanvas(outWidth, outHeight);
+			const { page, base, width, height, viewport } = await fitPage(
+				doc,
+				number,
+				size,
+			);
+			const canvas = createCanvas(width, height);
 			try {
 				await page.render({
 					// pdf.js types ask for DOM canvases; @napi-rs/canvas is the node-side twin.
@@ -234,7 +193,7 @@ export async function renderPdfFirstPage<F extends RenderFormat>(
 					background: '#ffffff',
 				}).promise;
 			} catch (cause) {
-				throw undecodable(cause, 'the first page is damaged');
+				throw undecodable(`${CANNOT}: page ${number} is damaged`, cause);
 			}
 			signal?.throwIfAborted();
 			const out = await encode(
@@ -251,12 +210,28 @@ export async function renderPdfFirstPage<F extends RenderFormat>(
 					height: base.height,
 				},
 				bytes: out,
-				width: outWidth,
-				height: outHeight,
+				width,
+				height,
 				contentType: RENDER_CONTENT_TYPES[options.format],
 			};
-		} finally {
-			await task.destroy().catch(() => undefined);
-		}
+		});
 	});
+}
+
+/**
+ * The first page of a PDF as one picture: `renderPdfPage` with `page: 1`, for
+ * a thumbnail.
+ *
+ * ```ts
+ * const { bytes, contentType } = await renderPdfFirstPage(blob, {
+ *   width: 256,
+ *   format: 'webp',
+ * });
+ * ```
+ */
+export function renderPdfFirstPage<F extends RenderFormat>(
+	input: PdfInput,
+	options: PdfRenderOptions<F>,
+): Promise<PdfRenderedImage<F>> {
+	return renderPdfPage(input, { ...options, page: 1 });
 }
