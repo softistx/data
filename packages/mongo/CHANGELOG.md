@@ -1,5 +1,14 @@
 # @softistx/mongo
 
+## 0.36.3
+
+### Patch Changes
+
+- [#524](https://github.com/softistx/data/pull/524) [`b86a104`](https://github.com/softistx/data/commit/b86a104bd3bd1d5a10ee60bd643f7e2a7cce936f) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Documentation: a field with a default is not filled when a document is read. A
+  document stored before the field was added comes back without it; the README,
+  the collections guide and the troubleshooting page say so and show the two ways
+  to handle it. No behaviour changes.
+
 ## 0.36.2
 
 ### Patch Changes
