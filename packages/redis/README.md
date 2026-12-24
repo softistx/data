@@ -65,7 +65,7 @@ bun add @softistx/redis zod typescript @types/bun
   `RedisClient` and `RedisOptions`, so without Bun's types the first `tsc`
   fails with `Cannot find module 'bun'`.
 - Tested against Redis 7.4.
-- `redis-memory-server` `>=0.17.1 <0.18`: **optional** peer, for
+- `redis-memory-server` `>=0.17.1 <0.19`: **optional** peer, for
   `@softistx/redis/testing` alone (see Testing). Install it as a devDependency
   only where a suite imports that subpath; nothing else loads it, so an
   application that never imports `/testing` never installs it.

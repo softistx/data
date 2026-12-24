@@ -409,7 +409,7 @@ import {
 	localRepository,
 	type RestoreTarget,
 } from '@softistx/backup';
-import { generateIdentity, identityToRecipient } from 'age-encryption';
+import { generateX25519Identity, identityToRecipient } from 'age-encryption';
 
 let root: string;
 beforeEach(async () => {
@@ -439,7 +439,7 @@ function memoryTarget(): RestoreTarget & { written: Map<string, string> } {
 }
 
 test('a backup comes back byte for byte', async () => {
-	const identity = await generateIdentity();
+	const identity = await generateX25519Identity();
 	const backups = bindBackup(defineBackup({ name: 'drill' }), {
 		repositories: [localRepository({ path: join(root, 'repo') })],
 		recipients: [await identityToRecipient(identity)],

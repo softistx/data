@@ -153,7 +153,7 @@ is no tsconfig `paths` to a sibling and no relative import into one.
 - **`@softistx/backup` is standalone** (its only sibling is `@softistx/s3`, as a
   devDependency for its S3 spec through `@softistx/s3/testing`; its `dist/`
   imports nothing of it), **and `age-encryption` is a dependency, not a
-  peer** (`~0.3.1`, BSD-3-Clause, Filippo Valsorda's typage): a caller never
+  peer** (`~0.4.0`, BSD-3-Clause, Filippo Valsorda's typage): a caller never
   hands it an age object, only key strings, so there is no second copy whose
   classes could disagree — the reason the drivers here are peers does not
   apply. Its range is a tilde because a 0.x may break in a minor. The format
@@ -169,7 +169,7 @@ is no tsconfig `paths` to a sibling and no relative import into one.
   `@softistx/mongo-meilisearch`'s range and pin. A backup takes a whole
   database from the driver's `Db` and needs nothing of a collection's schema,
   so an application on the plain driver can use it, and `@softistx/mongo` knows
-  nothing of it. `age-encryption` is a dependency (`~0.3.1`, `@softistx/backup`'s
+  nothing of it. `age-encryption` is a dependency (`~0.4.0`, `@softistx/backup`'s
   range), not a peer: `mongoBackups` and `keygen` make and read an age
   identity, and a caller hands it only strings, so a second copy has no
   class to clash with. Neither `@softistx/backup` nor any other sibling knows it.
@@ -418,8 +418,8 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   is worse than one waited on.
 
 - **`@softistx/redis/testing` is a subpath, and `redis-memory-server` its
-  optional peer** (`>=0.17.1 <0.18`, `peerDependenciesMeta.optional`, the
-  exact `0.17.1` as a devDependency; raise them together). npm has no
+  optional peer** (`>=0.17.1 <0.19`, `peerDependenciesMeta.optional`, the
+  exact `0.18.2` as a devDependency; raise them together). npm has no
   dependency per subpath, so an optional peer is the only way an application
   that never imports `/testing` never installs a package that compiles
   Redis; `verify:artifacts` installs optional peers on purpose and loads the

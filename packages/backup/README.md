@@ -67,7 +67,7 @@ bun add -d @types/bun typescript
   the first `create` rejects with `ReferenceError: Bun is not defined`.
 - `typescript` `^6.0.3 || ^7.0.0`: required peer, the range every `@nxgt` package
   accepts.
-- `age-encryption` `~0.3.1` is a **dependency**, installed with it — the
+- `age-encryption` `~0.4.0` is a **dependency**, installed with it — the
   TypeScript age implementation by Filippo Valsorda, BSD-3-Clause. You never
   hand it an age object, only key strings.
 - It depends on no other `@nxgt` package.
@@ -80,15 +80,16 @@ with the `age-keygen` command or in code:
 
 ```ts
 // bun add age-encryption — only to generate keys yourself
-import { generateIdentity, identityToRecipient } from 'age-encryption';
+import { generateX25519Identity, identityToRecipient } from 'age-encryption';
 
-const identity = await generateIdentity(); // AGE-SECRET-KEY-1… — keep it offline
+const identity = await generateX25519Identity(); // AGE-SECRET-KEY-1… — keep it offline
 const recipient = await identityToRecipient(identity); // age1… — give it to the backup host
 ```
 
 The host that makes backups holds `recipient` only; whoever restores holds
 `identity`. Hybrid post-quantum keys (`generateHybridIdentity()`, `age1pq1…`)
-work the same way — [encryption](docs/guide/encryption.md).
+work the same way, but cannot be mixed with `age1…` recipients —
+[encryption](docs/guide/encryption.md).
 
 ## Back up
 

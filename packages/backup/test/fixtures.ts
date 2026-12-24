@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
 	generateHybridIdentity,
-	generateIdentity,
+	generateX25519Identity,
 	identityToRecipient,
 } from 'age-encryption';
 import type { Repository } from '../src/repository/types';
@@ -18,7 +18,7 @@ export interface KeyPair {
 export async function keyPair(hybrid = false): Promise<KeyPair> {
 	const identity = hybrid
 		? await generateHybridIdentity()
-		: await generateIdentity();
+		: await generateX25519Identity();
 	return { identity, recipient: await identityToRecipient(identity) };
 }
 

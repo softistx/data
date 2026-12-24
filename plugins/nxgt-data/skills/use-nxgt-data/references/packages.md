@@ -171,7 +171,7 @@ Keeps Meilisearch indexes in step with MongoDB collections, one or every collect
 Redis on Bun's own client: one connection shared per URI, typed caches, locks, typed pub/sub, rate limits, idempotency, streams and a queue
 
 - Entry points: `@softistx/redis`, `@softistx/redis/testing`
-- Peers: `redis-memory-server` `>=0.17.1 <0.18` (optional), `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
+- Peers: `redis-memory-server` `>=0.17.1 <0.19` (optional), `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
 - Read first: `node_modules/@softistx/redis/README.md` (sections API and Traps)
 - Shipped docs:
   - `node_modules/@softistx/redis/docs/README.md`: `@softistx/redis` documentation

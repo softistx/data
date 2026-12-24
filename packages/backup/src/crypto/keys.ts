@@ -4,6 +4,10 @@ import { Decrypter, Encrypter } from 'age-encryption';
  * The age recipients a backup is encrypted to, checked once. A recipient
  * that age refuses is a bare `TypeError` naming its position, never the
  * key, and carrying no `cause`: age's own message can quote the string.
+ *
+ * So is a list mixing post-quantum and classic recipients: age-encryption
+ * refuses to encrypt to both, which would otherwise show at the first
+ * `create` rather than here.
  */
 export function checkRecipients(
 	recipients: readonly string[],
@@ -25,7 +29,17 @@ export function checkRecipients(
 			);
 		}
 	}
+	const quantumSafe = recipients.filter(isPostQuantum).length;
+	if (quantumSafe > 0 && quantumSafe < recipients.length) {
+		throw new TypeError(
+			`${where}: recipients cannot mix post-quantum (age1pq1…) and classic (age1…) public keys`,
+		);
+	}
 	return [...recipients];
+}
+
+function isPostQuantum(recipient: string): boolean {
+	return recipient.startsWith('age1pq1') || recipient.startsWith('age1tagpq1');
 }
 
 /** A fresh encrypter to `recipients`, which `checkRecipients` accepted. */

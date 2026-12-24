@@ -2,7 +2,7 @@ import { createPublicKey } from 'node:crypto';
 import { open, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { generateSigningKeys } from '@softistx/backup';
-import { generateIdentity, identityToRecipient } from 'age-encryption';
+import { generateX25519Identity, identityToRecipient } from 'age-encryption';
 import { MongoBackupError } from '../errors';
 
 /** The keys a backup job needs, all read from one file. */
@@ -41,7 +41,9 @@ const unusable = (where: string, what: string, cause?: unknown) =>
 export async function generateKeyFile(
 	path: string,
 ): Promise<{ recipient: string }> {
-	const identity = await generateIdentity();
+	// X25519 on purpose: `generateIdentity` is post-quantum since
+	// age-encryption 0.4.0, and `readKeyFile` takes `AGE-SECRET-KEY-1…`.
+	const identity = await generateX25519Identity();
 	const { privateKey } = generateSigningKeys();
 	const file = await open(path, 'wx', 0o600);
 	try {

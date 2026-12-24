@@ -31,7 +31,7 @@ await backups.restore(id, directoryTarget({ path: '/srv/restore' }), {
 
 Encryption is [age](https://age-encryption.org), through the
 [`age-encryption`](https://www.npmjs.com/package/age-encryption) package
-(`~0.3.1`, BSD-3-Clause, by Filippo Valsorda), streaming: a 64 MB entry goes
+(`~0.4.0`, BSD-3-Clause, by Filippo Valsorda), streaming: a 64 MB entry goes
 through at a peak RSS of 88 MB, measured on Bun 1.4.2.
 
 ## Keys
@@ -46,11 +46,11 @@ Make a pair with the `age-keygen` command, or in code:
 ```ts
 import {
 	generateHybridIdentity,
-	generateIdentity,
+	generateX25519Identity,
 	identityToRecipient,
 } from 'age-encryption';
 
-const identity = await generateIdentity();          // AGE-SECRET-KEY-1…
+const identity = await generateX25519Identity();    // AGE-SECRET-KEY-1…
 const recipient = await identityToRecipient(identity); // age1…
 
 const pqIdentity = await generateHybridIdentity();      // AGE-SECRET-KEY-PQ-1…
@@ -133,9 +133,15 @@ them once a quantum computer exists.
 recipients: [pqRecipient, pqEscrowRecipient],
 ```
 
-age accepts an X25519 recipient beside a hybrid one, and the package does
-not stop you — but then the file is only as strong as its X25519 stanza.
-Make every recipient hybrid when that is the point.
+Every recipient is hybrid, or none is: a file with an X25519 stanza beside a
+hybrid one is only as strong as the X25519 one, so `age-encryption` 0.4.0
+refuses the mix, and `bindBackup` throws a `TypeError` for it. To move to
+post-quantum keys, replace every recipient at once. Backups already written to
+a mixed list still open with any of their identities.
+
+`generateIdentity()` of `age-encryption` 0.4.0 gives a hybrid key;
+`generateX25519Identity()`, which that library marks deprecated, gives the
+classic one.
 
 ## zstd, then age
 

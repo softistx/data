@@ -27,6 +27,20 @@ describe('keys', () => {
 		expect((error as Error).cause).toBeUndefined();
 	});
 
+	test('post-quantum and classic recipients together are a TypeError', async () => {
+		const classic = await keyPair();
+		const hybrid = await keyPair(true);
+		expect(() =>
+			checkRecipients([classic.recipient, hybrid.recipient], 'bindBackup'),
+		).toThrow(
+			'bindBackup: recipients cannot mix post-quantum (age1pq1…) and classic (age1…) public keys',
+		);
+		const other = await keyPair(true);
+		expect(
+			checkRecipients([hybrid.recipient, other.recipient], 'bindBackup'),
+		).toEqual([hybrid.recipient, other.recipient]);
+	});
+
 	test('a bad identity never reaches the message, nor the cause', () => {
 		// Measured on age-encryption 0.3.1: age's own message quotes it whole.
 		const secret = 'AGE-SECRET-KEY-1SHOULDNOTAPPEARQQQQ';
