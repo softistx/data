@@ -1,5 +1,15 @@
 # @softistx/redis
 
+## 0.24.3
+
+### Patch Changes
+
+- [#532](https://github.com/softistx/data/pull/532) [`3e28cc3`](https://github.com/softistx/data/commit/3e28cc35be2edbc7535224f2fa24b8766e80071a) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Queues: `keepCompleted` and `keepFailed` ages are now applied by every worker
+  claim, not only when another job settles the same way. On a quiet queue a
+  finished job past its age, payload included, is deleted within seconds while a
+  worker runs (at most 100 per set per claim). `localQueues` does the same. With
+  no worker running, nothing is trimmed. No option or behaviour of a call changes.
+
 ## 0.24.2
 
 ### Patch Changes
