@@ -23,6 +23,7 @@ or `hold on "app": …`.
   - [`bindBackup: tmpDir must be an absolute path`](#bindbackup-tmpdir-must-be-an-absolute-path)
   - [`bindBackup: recipients must list at least one age public key`](#bindbackup-recipients-must-list-at-least-one-age-public-key)
   - [`bindBackup: recipient 0 is not an age public key (age1… or age1pq1…)`](#bindbackup-recipient-0-is-not-an-age-public-key-age1-or-age1pq1)
+  - [`bindBackup: recipients cannot mix post-quantum (age1pq1…) and classic (age1…) public keys`](#bindbackup-recipients-cannot-mix-post-quantum-age1pq1-and-classic-age1-public-keys)
   - [`bindBackup: signing.key is not an Ed25519 private key (PEM, PKCS#8)`](#bindbackup-signingkey-is-not-an-ed25519-private-key-pem-pkcs8)
   - [`bindBackup: trusted 0 is a private key; give its public key`](#bindbackup-trusted-0-is-a-private-key-give-its-public-key)
   - [`bindBackup: trusted 0 is not an Ed25519 public key (PEM, SPKI)`](#bindbackup-trusted-0-is-not-an-ed25519-public-key-pem-spki)
@@ -231,6 +232,15 @@ import { identityToRecipient } from 'age-encryption';
 
 const recipient = await identityToRecipient(identity); // age1… — this goes in recipients
 ```
+
+### `bindBackup: recipients cannot mix post-quantum (age1pq1…) and classic (age1…) public keys`
+
+**When:** `bindBackup`, since the move to `age-encryption` 0.4.0.
+**Why:** `recipients` holds both a hybrid `age1pq1…` key and an `age1…` one,
+and age refuses to encrypt to both: the classic stanza would leave the file
+open to a quantum computer.
+**Fix:** make every recipient hybrid, or none. Backups already written to both
+still open with either identity.
 
 ### `bindBackup: signing.key is not an Ed25519 private key (PEM, PKCS#8)`
 

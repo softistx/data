@@ -23,11 +23,11 @@
 		"zod": "4.6.7"
 	},
 	"devDependencies": {
-		"@redocly/openapi-core": "^2.97.0",
+		"@redocly/openapi-core": "^2.99.0",
 		"@softistx/openapi-codegen": "0.13.1",
 		"@types/bun": "^1.5.0",
 		"mongodb-memory-server-core": "11.4.0",
-		"redis-memory-server": "0.17.2",
+		"redis-memory-server": "0.18.2",
 		"typescript": "~6.0.3"
 	}
 }

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bindBackup, defineBackup, localRepository } from '@softistx/backup';
-import { generateIdentity, identityToRecipient } from 'age-encryption';
+import { generateX25519Identity, identityToRecipient } from 'age-encryption';
 import { BSON, type Db } from 'mongodb';
 
 export interface Harness {
@@ -15,7 +15,7 @@ export interface Harness {
 /** A local repository in a fresh folder, and a binding to it with a fresh key. */
 export async function harness(): Promise<Harness> {
 	const path = await mkdtemp(join(tmpdir(), 'nxgt-mongo-backup-spec-'));
-	const identity = await generateIdentity();
+	const identity = await generateX25519Identity();
 	const backups = bindBackup(defineBackup({ name: 'db' }), {
 		repositories: [localRepository({ path: join(path, 'repo') })],
 		recipients: [await identityToRecipient(identity)],
