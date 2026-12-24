@@ -2,8 +2,10 @@ import type { RedisClient } from 'bun';
 import { defineScript, runScript } from '../../../scripts/run-script';
 import type { queueKeys } from '../../keys';
 import type { QueueGroups, QueueRate } from '../../types/flow';
+import type { QueueDefinition } from '../../types/queue';
 import { groupLocals } from '../groups/groups';
 import { guardMode } from '../groups/mode';
+import { retentionArgs } from '../trim';
 import { CLAIM_FN, NOW_LUA } from './body';
 import { type ClaimReply, parseClaimReply } from './replies';
 
@@ -14,7 +16,8 @@ import { type ClaimReply, parseClaimReply } from './replies';
  * rate, schedules, groupsReady, groupsQueued, groupsMode.
  * ARGV: job-key prefix, n, lease (ms), the rate's `per` (ms), `limit` and
  * `burst` (`0 0 0` for none; see {@link rateArgs}), the schedule-key prefix,
- * the three group arguments (see {@link groupArgs}), then `n` tokens.
+ * the three group arguments (see {@link groupArgs}), the two retention ages
+ * (see `retentionArgs`), then `n` tokens.
  * Returns `{jobs, stalled, invalid, next, due}`.
  */
 export const CLAIM = defineScript(`
@@ -22,8 +25,9 @@ local prefix = ARGV[1]${groupLocals(8)}
 ${CLAIM_FN}
 ${NOW_LUA}
 local tokens = {}
-for i = 11, #ARGV do tokens[#tokens + 1] = ARGV[i] end
-return claim(tonumber(ARGV[2]), tonumber(ARGV[3]), tokens, now, rate_of(4, now_us), ARGV[7])
+for i = 13, #ARGV do tokens[#tokens + 1] = ARGV[i] end
+return claim(tonumber(ARGV[2]), tonumber(ARGV[3]), tokens, now, rate_of(4, now_us), ARGV[7],
+	tonumber(ARGV[11]), tonumber(ARGV[12]))
 `);
 
 /**
@@ -82,6 +86,8 @@ export function newToken(): string {
  * @param lease - ms the lease lasts, from the server's clock.
  * @param rate - the queue's `rateLimit`, or none.
  * @param groups - the queue's `groups`, or none for an ungrouped queue.
+ * @param retention - the queue's `keepCompleted` and `keepFailed`; without it
+ * the claim trims nothing.
  */
 export async function claim(
 	client: RedisClient,
@@ -92,6 +98,7 @@ export async function claim(
 	groups?: QueueGroups,
 	// Production callers pass the definition's name; only specs rely on ''.
 	name = '',
+	retention?: Pick<QueueDefinition<never>, 'keepCompleted' | 'keepFailed'>,
 ): Promise<ClaimReply> {
 	const tokens = Array.from({ length: n }, newToken);
 	const argv = [
@@ -101,6 +108,7 @@ export async function claim(
 		...rateArgs(rate),
 		keys.schedule,
 		...groupArgs(keys, groups),
+		...retentionArgs(retention),
 		...tokens,
 	];
 	return parseClaimReply(

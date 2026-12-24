@@ -7,6 +7,7 @@ import { groupArgs, newToken, rateArgs, scriptKeys } from './claim/claim';
 import { type ClaimReply, parseComplete, parseFail } from './claim/replies';
 import { groupLocals } from './groups/groups';
 import { guardMode } from './groups/mode';
+import { retentionArgs } from './trim';
 
 /*
  * Settling trusts the token alone: the job is the caller's only while the
@@ -16,32 +17,6 @@ import { guardMode } from './groups/mode';
  * numeric guard, so a hash this package could not have written fails for
  * good rather than retries.
  */
-
-/**
- * Drops what a retention rule no longer keeps from `zkey`: first the ids
- * older than `age` ms, then the oldest beyond `count` (`-1` for no count),
- * deleting their hashes. At most 100 removals per call, so a backlog is
- * trimmed over many settles and none is slowed by it.
- */
-const TRIM_FN = `
-local function trim(zkey, now, age, count)
-	local left = 100
-	local function drop(ids)
-		for _, id in ipairs(ids) do
-			redis.call('DEL', prefix .. id)
-			redis.call('ZREM', zkey, id)
-		end
-		left = left - #ids
-	end
-	drop(redis.call('ZRANGEBYSCORE', zkey, '-inf', '(' .. string.format('%d', now - age), 'LIMIT', 0, left))
-	if count >= 0 and left > 0 then
-		local excess = redis.call('ZCARD', zkey) - count
-		if excess > 0 then
-			drop(redis.call('ZRANGE', zkey, 0, math.min(excess, left) - 1))
-		end
-	end
-end
-`;
 
 /**
  * Completes a job if its token still holds: `state=completed`, `finished`,
@@ -58,13 +33,13 @@ end
  * ARGV: job-key prefix, id, token, keepAge (ms, -1 to keep nothing),
  * keepCount, lease (ms), claim token (`''` for no claim), result (JSON,
  * `''` for none), then the rate's `per`, `limit` and `burst` (`0 0 0` for
- * none), the schedule-key prefix and the three group arguments (see
- * `groupArgs`). Returns `{settled, jobs, stalled, invalid, next, due}`.
+ * none), the schedule-key prefix, the three group arguments (see
+ * `groupArgs`) and the keepFailed age (ms), for the claim's trim.
+ * Returns `{settled, jobs, stalled, invalid, next, due}`.
  */
 export const COMPLETE = defineScript(`
 local prefix = ARGV[1]${groupLocals(13)}
 ${CLAIM_FN}
-${TRIM_FN}
 ${NOW_LUA}
 local id, token = ARGV[2], ARGV[3]
 local key = prefix .. id
@@ -91,7 +66,8 @@ end
 -- The claim depends on the worker's free slot, not on the settle taking.
 local out = {settled, {}, {}, {}, -1, {}}
 if ARGV[7] ~= '' then
-	local claimed = claim(1, tonumber(ARGV[6]), {ARGV[7]}, now, rate_of(9, now_us), ARGV[12])
+	local claimed = claim(1, tonumber(ARGV[6]), {ARGV[7]}, now, rate_of(9, now_us), ARGV[12],
+		math.max(tonumber(ARGV[4]), 0), tonumber(ARGV[16]))
 	out = {settled, claimed[1], claimed[2], claimed[3], claimed[4], claimed[5]}
 elseif freed and redis.call('EXISTS', KEYS[9]) == 0 then
 	wake(KEYS[7])
@@ -112,13 +88,13 @@ return out
  * ARGV: job-key prefix, id, token, error (JSON `{name, message}`), retryIn
  * (ms, -1 for no retry), keepFailed age (ms), lease (ms), claim token (`''`
  * for no claim), then the rate's `per`, `limit` and `burst` (`0 0 0` for
- * none), the schedule-key prefix and the three group arguments (see
- * `groupArgs`). Returns `{settled, final, jobs, stalled, invalid, next, due}`.
+ * none), the schedule-key prefix, the three group arguments (see
+ * `groupArgs`) and the keepCompleted age (ms, 0 for `false`), for the claim's
+ * trim. Returns `{settled, final, jobs, stalled, invalid, next, due}`.
  */
 export const FAIL = defineScript(`
 local prefix = ARGV[1]${groupLocals(13)}
 ${CLAIM_FN}
-${TRIM_FN}
 ${NOW_LUA}
 local id, token = ARGV[2], ARGV[3]
 local key = prefix .. id
@@ -145,7 +121,8 @@ if redis.call('HGET', key, 'token') == token then
 end
 local out = {settled, final, {}, {}, {}, -1, {}}
 if ARGV[8] ~= '' then
-	local claimed = claim(1, tonumber(ARGV[7]), {ARGV[8]}, now, rate_of(9, now_us), ARGV[12])
+	local claimed = claim(1, tonumber(ARGV[7]), {ARGV[8]}, now, rate_of(9, now_us), ARGV[12],
+		tonumber(ARGV[16]), tonumber(ARGV[6]))
 	out = {settled, final, claimed[1], claimed[2], claimed[3], claimed[4], claimed[5]}
 elseif freed and redis.call('EXISTS', KEYS[9]) == 0 then
 	wake(KEYS[7])
@@ -191,6 +168,7 @@ export async function complete(
 		...rateArgs(definition.rateLimit),
 		keys.schedule,
 		...groupArgs(keys, definition.groups),
+		definition.keepFailed,
 	];
 	return parseComplete(
 		await guardMode(
@@ -231,6 +209,7 @@ export async function fail(
 		...rateArgs(definition.rateLimit),
 		keys.schedule,
 		...groupArgs(keys, definition.groups),
+		retentionArgs(definition)[0],
 	];
 	return parseFail(
 		await guardMode(
