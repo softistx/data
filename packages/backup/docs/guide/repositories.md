@@ -690,7 +690,7 @@ paths that this package builds — `uploads/20261003T221500123Z-9f3a61c0/0.age`
 ```ts
 interface Repository {
 	readonly name: string;
-	put(key: string, file: string): Promise<void>;
+	put(key: string, file: string, options?: { signal?: AbortSignal | undefined }): Promise<void>;
 	get(key: string): Promise<ReadableStream<Uint8Array> | undefined>;
 	list(prefix: string): AsyncIterable<string>;
 	delete(key: string): Promise<void>;
@@ -700,7 +700,7 @@ interface Repository {
 | Member | What the rest of the package relies on |
 | --- | --- |
 | `name` | how it is named in outcomes, errors and `from`: `local`, `s3`, or what you choose. **Never a credential, nor a URL that holds one** — it is in every error message |
-| `put(key, file)` | stores the local file at `file` under `key`, **whole or not at all**: a key is never visible holding part of its bytes, and once it resolves the bytes are as durable as the store makes them. Overwrites. The file is removed once every repository has resolved, so read it **before** resolving |
+| `put(key, file)` | stores the local file at `file` under `key`, **whole or not at all**: a key is never visible holding part of its bytes, and once it resolves the bytes are as durable as the store makes them. Overwrites. The file is removed once every repository has resolved, so read it **before** resolving. `options.signal` is the call's: a repository that can cancel an upload does; one that ignores it is abandoned on abort, not waited for |
 | `get(key)` | the bytes under `key`, or `undefined` when there are none. `undefined` for the manifest is `NOT_FOUND`; for `manifest.sig`, when `trusted` keys are set, `SIGNATURE`; for an object, `INTEGRITY`. The package reads no more than 65 bytes of `manifest.sig` and 64 MiB and one byte of a manifest, and stops reading an object as soon as it runs past the size its manifest gives — so a repository that sends more cannot fill `tmpDir`. It cancels the rest of the stream |
 | `list(prefix)` | every key that starts with `prefix`, in any order, keys of writes in progress left out — and **every key whose `put` has resolved**, from that moment on: the [lock](locking.md#how-it-works) is safe only on a store that does this, and a listing that lags behind writes would let two writers in. A local folder and AWS S3 do; SeaweedFS's S3 gateway is covered by the package's own spec. The package lists `<backup>/` and keeps the keys that end in `/manifest.json` — `prune` keeps every key under a backup id — `<backup>/locks/` for the lock, and `<backup>/holds/` for the holds |
 | `appendOnly`, `history` | optional. `appendOnly: true` says `delete` hides and may be refused: a lock that cannot be removed is then overwritten as expired. `history` (`list(prefix)` of `ObjectVersion`, newest first per key, and `get(key, versionId)`) is what `listHidden` and `unhide` read |

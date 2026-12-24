@@ -36,6 +36,9 @@ version an item shipped in is the only number on this page.
 
 ## Shipped
 
+- **Stop a backup or a restore with an `AbortSignal`** — 0.8.0: `mongoSource`
+  and `mongoTarget` honour it, even while the server does not answer —
+  [aborting with a signal](guide/errors.md#aborting-with-a-signal).
 - **Backups with the decisions made** — 0.3.0: `mongoBackups` takes a
   database, a repository and one key file (`nxgt-mongo-backup keygen`), and
   gives `run` — a full backup a week, incrementals in between, a full one

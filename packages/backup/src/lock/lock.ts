@@ -1,3 +1,4 @@
+import { type Gate, gateOf } from '../abort/gate';
 import type { BackupContext } from '../backups/context';
 import { newBackupId } from '../format/ids';
 import type { Repository } from '../repository/types';
@@ -33,6 +34,7 @@ export async function acquireLock(
 	folder: string,
 	call: string,
 	overridden?: string[],
+	gate: Gate = gateOf(ctx, call, undefined),
 ): Promise<Lease> {
 	const record: LockRecord = {
 		format: LOCK_FORMAT,
@@ -44,17 +46,20 @@ export async function acquireLock(
 	// the write begins: a wall clock stepped back would stretch it.
 	const deadline = performance.now() + ctx.lease;
 	try {
-		await writeLock(ctx, repository, folder, record);
+		await gate.race(
+			() => writeLock(ctx, repository, folder, record),
+			() => giveUp(ctx, repository, record),
+		);
 	} catch (error) {
 		// A put that rejected after it landed still leaves a lock behind,
 		// which would hold every writer off for two leases.
-		await giveUp(ctx, repository, folder, record);
+		await gate.bounded(giveUp(ctx, repository, record)).catch(() => undefined);
 		throw error;
 	}
-	const lease = renewing(ctx, repository, folder, record, deadline);
+	const lease = renewing(ctx, repository, folder, record, deadline, gate);
 	try {
 		const own = lockKey(ctx, record.id);
-		await refuseOthers(ctx, repository, own, call, overridden);
+		await gate.race(() => refuseOthers(ctx, repository, own, call, overridden));
 	} catch (error) {
 		await lease.release();
 		throw error;

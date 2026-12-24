@@ -1,5 +1,6 @@
 import type { SourceEntry } from '@softistx/backup';
 import type { ClientSession, Db, Timestamp } from 'mongodb';
+import { cleanUp, raced } from '../abort';
 import { MongoBackupError, serverCode } from '../errors';
 import { writeMetadata } from '../format/metadata';
 import { DOCUMENTS, METADATA } from '../format/names';
@@ -13,10 +14,14 @@ const SNAPSHOT_TOO_OLD = 239;
  * The cluster's operation time now, read through a session of its own:
  * what a change stream started there misses nothing after.
  */
-export async function operationTime(db: Db): Promise<Timestamp> {
+export async function operationTime(
+	db: Db,
+	signal?: AbortSignal,
+): Promise<Timestamp> {
+	signal?.throwIfAborted();
 	const session = db.client.startSession();
 	try {
-		await db.command({ ping: 1 }, { session });
+		await raced(signal, () => db.command({ ping: 1 }, { session }));
 		const time = session.operationTime;
 		if (!time) {
 			throw new MongoBackupError(
@@ -27,7 +32,7 @@ export async function operationTime(db: Db): Promise<Timestamp> {
 		}
 		return time;
 	} finally {
-		await session.endSession();
+		await cleanUp(signal, () => session.endSession());
 	}
 }
 
@@ -44,6 +49,7 @@ function documentsOf(
 	db: Db,
 	name: string,
 	session: ClientSession,
+	signal: AbortSignal | undefined,
 ): ReadableStream<Uint8Array> {
 	const cursor = db
 		.collection(name)
@@ -51,10 +57,14 @@ function documentsOf(
 	return new ReadableStream<Uint8Array>({
 		async pull(controller) {
 			try {
-				const next = (await cursor.next()) as Uint8Array | null;
+				const next = (await raced(signal, () =>
+					cursor.next(),
+				)) as Uint8Array | null;
 				if (next === null) controller.close();
 				else controller.enqueue(next);
 			} catch (error) {
+				// Not waited for: a close can be held by the read it ends.
+				if (signal?.aborted) cursor.close().catch(() => undefined);
 				controller.error(
 					serverCode(error) === SNAPSHOT_TOO_OLD
 						? new MongoBackupError(
@@ -85,8 +95,9 @@ export async function* snapshotEntries(
 	db: Db,
 	filter: CollectionFilter | undefined,
 	record: (start: Timestamp) => void,
+	signal?: AbortSignal,
 ): AsyncGenerator<SourceEntry> {
-	const { session, at, catalog } = await pinnedCatalog(db, filter);
+	const { session, at, catalog } = await pinnedCatalog(db, filter, signal);
 	const fingerprint = `snapshot:${at.toString()}`;
 	try {
 		for (const collection of catalog) {
@@ -100,12 +111,12 @@ export async function* snapshotEntries(
 				yield {
 					name: `${DOCUMENTS}${collection.name}`,
 					fingerprint,
-					open: () => documentsOf(db, collection.name, session),
+					open: () => documentsOf(db, collection.name, session, signal),
 				};
 			}
 		}
 		record(after(at));
 	} finally {
-		await session.endSession();
+		await cleanUp(signal, () => session.endSession());
 	}
 }

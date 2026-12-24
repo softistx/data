@@ -585,6 +585,29 @@ const target: RestoreTarget = {
 
 ## Creating
 
+### `create on "app": the call was aborted`
+
+**Code:** `ABORTED`.
+**When:** `create`, `verify`, `restore` or `prune` (the message names the
+call) given a `signal` that was aborted, before the call or during it.
+**Why:** your code aborted it, or its `AbortSignal.timeout` ran out;
+`error.cause` is the signal's reason.
+**Fix:** nothing to repair. Run it again, with a longer timeout if it ran out
+of time. Before treating an aborted `create` as if it had made nothing, check
+`list()` for `error.id`: a whole, valid backup may stay listed —
+[an aborted backup that stays listed](guide/errors.md#an-aborted-backup-that-stays-listed).
+The objects of an unfinished one are removed by a later `prune` once older
+than `incompleteAfter` (on an append-only repository, by one with the delete
+right). A `LOCKED` just after an abort is the lock kept while a request is
+unanswered —
+[aborting a call](guide/errors.md#the-lock-while-a-request-is-unanswered).
+
+```ts
+if (error instanceof BackupError && error.code === 'ABORTED') {
+	console.warn('aborted', error.cause);
+}
+```
+
 ### `create on "app": stored in 1 of 2 repositories`
 
 **Code:** `PARTIAL`.

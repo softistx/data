@@ -45,6 +45,7 @@ async function* changesEntries(
 	options: MongoSourceOptions,
 	since: Since,
 	record: (position: Position) => void,
+	signal: AbortSignal | undefined,
 ): AsyncGenerator<SourceEntry> {
 	const from = readPosition(since.position);
 	if (!from) {
@@ -56,10 +57,10 @@ async function* changesEntries(
 	}
 	const full = heldByFull(since);
 	const held = followedFrom(full, from);
-	const until = await operationTime(options.db);
+	const until = await operationTime(options.db, signal);
 	// MongoDB 9.0 no longer streams a time-series creation, so the refusal
 	// cannot wait for the event: the collections themselves are listed.
-	await refuseTimeSeries(options.db, options.collections);
+	await refuseTimeSeries(options.db, options.collections, signal);
 	let changes = 0;
 	for (const [name, known] of since.entries) {
 		if (name.startsWith(CHANGES)) changes++;
@@ -87,6 +88,7 @@ async function* changesEntries(
 				until,
 				options.collections,
 				(resume) => record({ resume, ...differenceOf(full, held) }),
+				signal,
 			),
 	};
 }
@@ -108,16 +110,20 @@ export function mongoSource(options: MongoSourceOptions): BackupSource {
 	};
 	return {
 		kind: 'mongo',
-		entries(since) {
+		entries(since, { signal } = {}) {
 			position = undefined;
 			return since
-				? changesEntries(options, since, record)
-				: snapshotEntries(options.db, options.collections, (start) =>
-						record({
-							resume: { startAtOperationTime: start },
-							added: [],
-							removed: [],
-						}),
+				? changesEntries(options, since, record, signal)
+				: snapshotEntries(
+						options.db,
+						options.collections,
+						(start) =>
+							record({
+								resume: { startAtOperationTime: start },
+								added: [],
+								removed: [],
+							}),
+						signal,
 					);
 		},
 		position: () => position,

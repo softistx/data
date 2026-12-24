@@ -1,29 +1,24 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { type Gate, gateOf, underGate } from '../abort/gate';
 import { type Base, baseOf } from '../chain/base';
 import { decrypterFor } from '../crypto/keys';
-import { signBytes } from '../crypto/signing';
 import { BackupError, type RepositoryOutcome } from '../errors/backup-error';
 import { CATALOG_FORMAT, type Catalog } from '../format/catalog';
 import { newBackupId } from '../format/ids';
 import {
 	type BackupKind,
 	MANIFEST_FORMAT,
-	MANIFEST_MAX_BYTES,
 	type Manifest,
 } from '../format/manifest';
 import { lockAll, releaseAll } from '../lock/run-locks';
 import type { BackupSource } from '../source/types';
+import { putManifest } from './commit';
 import type { BackupContext } from './context';
 import { nowhereLeft, type Stored, store, storeEntries } from './entries';
-import { MANIFEST, SIGNATURE } from './read';
-import { putAll, type Run } from './run';
+import type { Run } from './run';
 
-/**
- * What `create` stores: a full backup by default, or one that builds on
- * an earlier one — which needs a key, to read what that one recorded.
- */
-export type CreateOptions =
+type Kind =
 	| { kind?: 'full' | undefined }
 	| {
 			/**
@@ -37,6 +32,22 @@ export type CreateOptions =
 			/** Where to look for the backup to build on. The first repository by default. */
 			from?: string | undefined;
 	  };
+
+/**
+ * What `create` stores: a full backup by default, or one that builds on
+ * an earlier one — which needs a key, to read what that one recorded.
+ */
+export type CreateOptions = Kind & {
+	/**
+	 * Ends the call with `ABORTED`, even while a source or a repository does
+	 * not answer. Before the manifest is put, no backup is listed. Once it is
+	 * being put, the call ends as it would have when any repository confirms
+	 * it; when none does, the manifest is removed, and where that removal is
+	 * refused, fails or comes after the lock's lease, a whole backup stays
+	 * listed: look for the error's `id` in `list()`.
+	 */
+	signal?: AbortSignal | undefined;
+};
 
 /** What `create` stored. */
 export interface Created {
@@ -83,31 +94,6 @@ function settle(run: Run, created: Created): Created {
 		`create on "${run.ctx.backup}": stored in ${stored} of ${created.outcomes.length} repositories`,
 		{ code, backup: run.ctx.backup, id: run.id, outcomes: created.outcomes },
 	);
-}
-
-/**
- * Puts the manifest, preceded by its signature when there is a signing
- * key: the signature is over the exact bytes written, and goes first so
- * that a manifest — which makes a backup exist — never stands unsigned.
- */
-async function putManifest(run: Run, manifest: Manifest): Promise<void> {
-	const bytes = new TextEncoder().encode(
-		`${JSON.stringify(manifest, null, '\t')}\n`,
-	);
-	if (bytes.length > MANIFEST_MAX_BYTES) {
-		throw new TypeError(
-			`create on "${run.ctx.backup}": the manifest would be larger than 64 MiB; ` +
-				'split the source into several backups',
-		);
-	}
-	const manifestFile = join(run.folder, MANIFEST);
-	await Bun.write(manifestFile, bytes);
-	if (run.ctx.signer) {
-		const signatureFile = join(run.folder, SIGNATURE);
-		await Bun.write(signatureFile, signBytes(run.ctx.signer, bytes));
-		await putAll(run, SIGNATURE, signatureFile);
-	}
-	await putAll(run, MANIFEST, manifestFile);
 }
 
 function kindOf(ctx: BackupContext, options: CreateOptions): BackupKind {
@@ -183,6 +169,16 @@ export async function createBackup(
 	source: BackupSource,
 	options: CreateOptions = {},
 ): Promise<Created> {
+	const gate = gateOf(ctx, 'create', options.signal);
+	return underGate(gate, () => create(ctx, source, options, gate));
+}
+
+async function create(
+	ctx: BackupContext,
+	source: BackupSource,
+	options: CreateOptions,
+	gate: Gate,
+): Promise<Created> {
 	if (ctx.trusted.length > 0 && !ctx.signer) {
 		throw new TypeError(
 			`create on "${ctx.backup}": trusted keys are set but no signing key, ` +
@@ -206,18 +202,23 @@ export async function createBackup(
 		failed: new Map(),
 		leases: new Map(),
 		kind,
+		gate,
 	};
+	gate.id = run.id;
 	try {
-		run.leases = await lockAll(ctx, 'create', folder, run.failed);
+		run.leases = await lockAll(ctx, 'create', folder, run.failed, gate);
 		const base =
 			chained && decrypter && !nowhereLeft(run)
-				? await baseOf(run, {
-						kind: chained.kind,
-						from: chained.from,
-						decrypter,
-						sourceKind: source.kind,
-						path: join(folder, 'base.age'),
-					})
+				? await baseOf(
+						{ ...run, ctx: gate.scope(ctx) },
+						{
+							kind: chained.kind,
+							from: chained.from,
+							decrypter,
+							sourceKind: source.kind,
+							path: join(folder, 'base.age'),
+						},
+					)
 				: undefined;
 		const stored = nowhereLeft(run)
 			? { entries: [], objects: [], reused: 0, position: undefined }
@@ -237,6 +238,10 @@ export async function createBackup(
 			});
 		}
 		return await finish(run, source, createdAt, stored, base);
+	} catch (error) {
+		// Decided before the locks go: an abort while they do changes nothing.
+		if (!gate.signal?.aborted) gate.committed = true;
+		throw error;
 	} finally {
 		await releaseAll(run.leases);
 		await rm(folder, { recursive: true, force: true });

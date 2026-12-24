@@ -34,6 +34,10 @@ item shipped in is the only number on this page.
 
 ## Shipped
 
+- **Stop a call with an `AbortSignal`** — 0.9.0: `create`, `restore`,
+  `verify` and `prune` end with `ABORTED` even while a source, a target or a
+  repository does not answer —
+  [aborting a call](guide/errors.md#aborting-a-call).
 - **A bucket with Object Lock and credentials that cannot delete** — 0.8.0:
   `s3Repository({ appendOnly })`, so the backed-up host can add backups and
   never destroy one; `listHidden` and `unhide` bring a removed or overwritten

@@ -113,8 +113,12 @@ iterable of entries, each a name and a way to open its bytes.
 ```ts
 interface BackupSource {
 	readonly kind: string;                             // 'directory', 'pg_dump', …
-	entries(since?: Since): AsyncIterable<SourceEntry>; // each opened in turn: never two at once
-	position?(): string | undefined | Promise<string | undefined>; // optional; after the last entry
+	entries(since?: Since, options?: SourceOptions): AsyncIterable<SourceEntry>; // each opened in turn: never two at once
+	position?(options?: SourceOptions): string | undefined | Promise<string | undefined>; // optional; after the last entry
+}
+
+interface SourceOptions {
+	signal?: AbortSignal | undefined; // the call's: see Signal below
 }
 
 interface SourceEntry {
@@ -205,7 +209,7 @@ A target takes each entry back, by name, as a stream.
 
 ```ts
 interface RestoreTarget {
-	write(name: string, stream: ReadableStream<Uint8Array>): Promise<void>;
+	write(name: string, stream: ReadableStream<Uint8Array>, options?: SourceOptions): Promise<void>;
 }
 ```
 
@@ -217,6 +221,25 @@ keeps it apart until the stream has ended, as `directoryTarget` does. Reject
 from `write` and the restore stops with your error. **Resolve `write` only
 once the stream has ended**: one that resolves sooner had nothing checked,
 and `restore` refuses it with a `TypeError` — [troubleshooting](../troubleshooting.md#restore-on-app-the-target-resolved-write-before-reading-its-stream-to-the-end-so-nothing-it-was-given-was-checked).
+
+### `signal`
+
+A call given a `signal` passes it to `entries`, `position` and `write` as
+`options.signal`. When it aborts, the call ends with `ABORTED`, waiting at
+most 5 seconds for yours, and the stream it gave or was given fails. A source or a
+target that holds a connection, a cursor or a process closes it itself:
+
+```ts
+const source: BackupSource = {
+	kind: 'pg_dump',
+	async *entries(since, { signal } = {}) {
+		const dump = Bun.spawn(['pg_dump', '--format=custom'], { stdout: 'pipe', signal });
+		yield { name: 'database.dump', open: () => dump.stdout };
+	},
+};
+```
+
+(Check the exit code too, as [the source above](#writing-a-source) does.)
 
 An in-memory target for specs, lifted from the package's own:
 

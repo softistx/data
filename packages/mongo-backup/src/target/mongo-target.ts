@@ -74,20 +74,20 @@ export function mongoTarget(options: MongoTargetOptions): RestoreTarget {
 	const tmpDir = options.tmpDir ?? tmpdir();
 	const metadata = new Map<string, Metadata>();
 	return {
-		async write(name, stream) {
+		async write(name, stream, { signal } = {}) {
 			const parsed = parseName(name);
 			if (!parsed) {
 				await stream.cancel();
 				throw malformed('an entry name is not one this version writes');
 			}
 			if (parsed.kind === 'changes') {
-				return restoreChanges(db, stream, tmpDir, replace);
+				return restoreChanges(db, stream, tmpDir, replace, signal);
 			}
 			if (parsed.kind === 'metadata') {
 				const read = await metadataFrom(stream);
 				metadata.set(parsed.collection, read);
 				if (read.type === 'view') {
-					await restoreView(db, parsed.collection, read, replace);
+					await restoreView(db, parsed.collection, read, replace, signal);
 				}
 				return;
 			}
@@ -96,7 +96,14 @@ export function mongoTarget(options: MongoTargetOptions): RestoreTarget {
 				await stream.cancel();
 				throw malformed('a collection’s documents came before its metadata');
 			}
-			await restoreCollection(db, parsed.collection, known, stream, replace);
+			await restoreCollection(
+				db,
+				parsed.collection,
+				known,
+				stream,
+				replace,
+				signal,
+			);
 		},
 	};
 }

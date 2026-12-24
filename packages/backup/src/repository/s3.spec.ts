@@ -191,6 +191,35 @@ describe('s3Repository', () => {
 		expect(await client.exists('cut/0.age')).toBe(false);
 	}, 120_000);
 
+	test('an upload aborted between two parts rejects, and leaves no object', async () => {
+		const controller = new AbortController();
+		const reason = new Error('stop');
+		let writes = 0;
+		const aborting = withWriter(client, (writer) => ({
+			write: (chunk: Uint8Array) => {
+				writes++;
+				return writer.write(chunk);
+			},
+			flush: async () => {
+				const flushed = await writer.flush();
+				controller.abort(reason);
+				return flushed;
+			},
+			end: () => writer.end(),
+		}));
+		const repository = s3Repository({
+			client: aborting,
+			partSize: 5 * 1024 * 1024,
+		});
+		const file = await fileOf(bytes(65 * 1024 * 1024 + 1));
+		const error = await rejection(
+			repository.put('stop/0.age', file, { signal: controller.signal }),
+		);
+		expect(error).toBe(reason);
+		expect(writes).toBe(1);
+		expect(await client.exists('stop/0.age')).toBe(false);
+	}, 120_000);
+
 	test('an upload the store refuses at the end rejects', async () => {
 		const refusing = withWriter(client, (writer) => ({
 			write: (chunk: Uint8Array) => writer.write(chunk),

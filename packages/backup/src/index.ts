@@ -49,4 +49,5 @@ export type {
 	RestoreTarget,
 	Since,
 	SourceEntry,
+	SourceOptions,
 } from './source/types';

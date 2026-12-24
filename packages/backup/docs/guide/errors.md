@@ -43,7 +43,8 @@ type BackupErrorCode =
 	| 'NOT_STORED'
 	| 'LOCKED'
 	| 'LEASE_LOST'
-	| 'AMBIGUOUS';
+	| 'AMBIGUOUS'
+	| 'ABORTED';
 
 type RepositoryOutcome =
 	| { repository: string; stored: true }
@@ -66,6 +67,7 @@ log.
 | `LOCKED` | `create`, as one repository's `outcomes[].error` — as its rejection only for an incremental or differential whose named `from` could not be locked; `prune`, `hold`, `unhold` and `unhide`, as their rejection | another `create`, `prune`, `hold` or `unhide` of the same definition has that repository's lock: `another create, prune, hold or unhide has the lock`. Nothing was written or removed there; a `hold` or `unhold` keeps what it did in the repositories before. For `create`, the other repositories go on, and when every one is `LOCKED` the source is never opened. Retry later — [locking](locking.md) | `repository` |
 | `LEASE_LOST` | `create`, as one repository's `outcomes[].error` — never as its rejection; `prune`, `hold`, `unhold` and `unhide`, as their rejection | this run held that repository's lock and could not renew it in time — the store out of reach for the lock's writes, or the process paused longer than the lease: `the lock's lease ran out before it was done`. It started nothing more there. For `create`, that repository has no manifest for the id, a `put` already under way may still have landed, and the other repositories go on; for `prune`, what was removed is gone and the rest stays — [rotation](rotation.md#the-lock-and-lease_lost). Worth an alert, not just a retry — [locking](locking.md#when-it-refuses-and-when-its-lease-runs-out) | `id` (for `prune`, the backup it was removing), `repository` |
 | `AMBIGUOUS` | `unhide` | the store keeps several manifests for the id that differ, each signed by a `trusted` key where keys are set: `several manifests differ; choose one with `manifests`: <version id> of <date>, …`, an incomplete one marked `(not all its objects are there)`. Nothing was written — [after a takeover](repositories.md#after-a-takeover) | `id`, `repository`, `versions` |
+| `ABORTED` | `create`, `verify`, `restore`, `prune`, as their rejection; `create`, as a repository's `outcomes[].error` inside `PARTIAL` when that repository did not answer the manifest's put after the abort | the `signal` given to the call was aborted. It is not a failure of the backup: [aborting a call](#aborting-a-call) | `id` when there is one, `repository` not set, `cause` (the signal's reason) |
 
 `list` throws none of them for a bad manifest: an id whose manifest does not
 read, or — with `trusted` keys — is not signed by one of them, goes into
@@ -76,6 +78,79 @@ its read of the manifest is skipped silently — neither in `backups` nor in
 
 Every message, with what causes it and what to do, is in
 [troubleshooting](../troubleshooting.md).
+
+## Aborting a call
+
+`create`, `verify`, `restore` and `prune` take `signal`. An abort rejects
+with `ABORTED`, whose `cause` is `signal.reason`; a signal aborted before the
+call starts nothing. Every wait is raced against the signal, so a driver or a
+store that never answers cannot hold the call. Clean-up (locks, staged files,
+cursors) is then given at most 5 seconds, or the lock's lease when that is
+shorter, per step.
+
+```ts
+try {
+	await backups.create(source, { signal: AbortSignal.timeout(60_000) });
+} catch (error) {
+	if (!(error instanceof BackupError && error.code === 'ABORTED')) throw error;
+	console.warn('the backup ran out of time', error.cause);
+}
+```
+
+| Call | What an abort leaves |
+| --- | --- |
+| `create`, before the manifest is put | no backup is listed. Objects already stored stay under the id as an incomplete backup, which `prune` removes once it is older than `incompleteAfter`. On an [append-only](repositories.md#append-only-a-bucket-that-keeps-what-is-removed) repository, whose writer cannot delete, they stay until a `prune` with the delete right removes them |
+| `create`, while the manifest is put | the point of no return. A repository that confirms within the wait has the backup, and `create` resolves, or rejects with `PARTIAL`. When none does, it rejects with `ABORTED` and tries to remove the manifest, again if the put lands later — and may not manage: see [an aborted backup that stays listed](#an-aborted-backup-that-stays-listed) |
+| `verify` | nothing is written |
+| `restore` | what the target had written whole stays; the entry under way is not landed by `directoryTarget` or `mongoTarget`. An abort after the last write resolves as usual |
+| `prune` | what was already removed is gone, the rest stays; a delete already sent may still land. A backup caught part way has no manifest: it is incomplete, and a later `prune` finishes it |
+
+### An aborted backup that stays listed
+
+`ABORTED` says the call stopped, not that the backup is absent. A whole,
+valid backup may stay listed, and `restore` and `verify` read it, when:
+
+- the repository refuses the delete — an
+  [append-only](repositories.md#append-only-a-bucket-that-keeps-what-is-removed)
+  one, whose writer may not remove anything;
+- the delete fails, or cannot reach the store, or the process exits first;
+- the lock's lease ran out. Nothing is removed without the lock: another
+  writer may already have built on that backup.
+
+So check before treating it as absent. `error.id` names it:
+
+```ts
+if (error instanceof BackupError && error.code === 'ABORTED') {
+	const { backups: listed } = await backups.list();
+	const stayed = listed.some((backup) => backup.id === error.id);
+}
+```
+
+On a versioned bucket where a delete only hides, a removed backup can still
+appear in `listHidden`.
+
+### The lock while a request is unanswered
+
+When the manifest's put, its removal, or one of `prune`'s deletes has not
+answered as the call ends, the call still rejects within the wait, but that
+repository's lock is **not** released: it is no longer renewed, and is
+removed once the request answers. Until then, or until it expires, the next
+writer gets `LOCKED` — at most two leases when the request never answers or
+the process exits.
+
+One window is left: a removal sent while the lease was held that takes
+longer than a lease past its end to land can reach the store after another
+writer took the lock.
+
+What the package cannot stop:
+
+- a request already sent goes on in the store: Bun has no way to cancel a
+  single `PUT` (objects of 64 MiB or less). It is not waited for;
+- a source or a target of your own is abandoned, not interrupted: close what
+  it holds [when `signal` aborts](sources-and-targets.md#signal);
+- a lock whose removal does not answer expires with its lease.
+
+`hold`, `unhold`, `list`, `listHidden` and `unhide` take no signal.
 
 ## Bare `TypeError`s
 

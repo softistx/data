@@ -385,6 +385,25 @@ no half backup; and it also removes what failed runs left without a
 manifest, once older than `incompleteAfter` (a day). A backup whose manifest
 does not read is never removed — [rotation](docs/guide/rotation.md).
 
+## Stop a call: `signal`
+
+`create`, `restore`, `verify` and `prune` take an `AbortSignal`:
+
+```ts
+await backups.create(directorySource({ path: '/srv/uploads' }), {
+	signal: AbortSignal.timeout(30 * 60_000),
+});
+```
+
+An abort ends the call with a `BackupError` of code `ABORTED`, the signal's
+reason as its `cause` — even while a source, a target or a repository does
+not answer. Staged files are removed, and locks released — the lock of a
+repository with a put or a delete still unanswered only once it answers, or
+with its lease. An aborted backup is normally not listed, but a whole, valid
+one may stay: check `list()` for `error.id` before treating it as absent. Once `create` is putting the manifest, a repository that
+confirms it makes the backup, and the call resolves (or rejects with
+`PARTIAL`) as usual. [What an abort leaves](docs/guide/errors.md#aborting-a-call).
+
 ## Your own source, target or repository
 
 A source is a `kind` and an async iterable of `{ name, open }` — plus, for
@@ -428,11 +447,11 @@ const settings: BackupSource = {
 | `BoundBackup<Name>` | |
 | --- | --- |
 | `definition`, `repositories` | the definition, and the repository names in the order given |
-| `create(source, { kind?, identities?, from? })` | takes the lock in every repository, reads every entry and stores a backup in each: a full one by default; with `kind: 'incremental'` or `'differential'` and `identities`, one that stores only what changed since the newest backup, or the newest full one, found in `from` — `NOT_FOUND` when there is none, and a repository lacking it is left out with a `NOT_FOUND` outcome. Resolves to `Created` — `kind`, `parent`, `entries` (its whole view), `reused` (the entries pointing to an older backup) — once each holds it; rejects with `PARTIAL` or `NOT_STORED` otherwise — a repository whose lock was held is `LOCKED` in `outcomes`, one whose lease ran out `LEASE_LOST` |
+| `create(source, { kind?, identities?, from?, signal? })` | takes the lock in every repository, reads every entry and stores a backup in each: a full one by default; with `kind: 'incremental'` or `'differential'` and `identities`, one that stores only what changed since the newest backup, or the newest full one, found in `from` — `NOT_FOUND` when there is none, and a repository lacking it is left out with a `NOT_FOUND` outcome. Resolves to `Created` — `kind`, `parent`, `entries` (its whole view), `reused` (the entries pointing to an older backup) — once each holds it; rejects with `PARTIAL` or `NOT_STORED` otherwise — a repository whose lock was held is `LOCKED` in `outcomes`, one whose lease ran out `LEASE_LOST` |
 | `list({ from? })` | the backups one repository holds, oldest first — each with `kind`, `parent` (the backup it builds on, `null` for a full one), `entries` (those it stores itself) and `held`, whether it is under a legal hold — and the ids whose manifest does not read. No key |
-| `verify(id, { from?, identities? })` | reads a backup back and checks it — without `identities`, every object of it and of every backup it builds on against their manifests; with them, every entry of its view against the catalog, wherever stored. `Verified.chain` lists the backups read, newest first |
-| `restore(id, target, { identities, from?, only? })` | writes the entries of its whole view, or those `only` picks, to `target`, each from the backup of its chain that stored it |
-| `prune({ keep, from?, dryRun?, incompleteAfter?, now? })` | applies a retention policy to one repository under its lock, and resolves to `Pruned`: `kept` and `removed`, each `Decision` with its `reasons`, the `incomplete` ids it cleaned, the `unreadable` ones it left, and `overSize`. `dryRun` removes nothing and takes no lock. No key. Rejects with `LOCKED` or `LEASE_LOST` itself |
+| `verify(id, { from?, identities?, signal? })` | reads a backup back and checks it — without `identities`, every object of it and of every backup it builds on against their manifests; with them, every entry of its view against the catalog, wherever stored. `Verified.chain` lists the backups read, newest first |
+| `restore(id, target, { identities, from?, only?, signal? })` | writes the entries of its whole view, or those `only` picks, to `target`, each from the backup of its chain that stored it |
+| `prune({ keep, from?, dryRun?, incompleteAfter?, now?, signal? })` | applies a retention policy to one repository under its lock, and resolves to `Pruned`: `kept` and `removed`, each `Decision` with its `reasons`, the `incomplete` ids it cleaned, the `unreadable` ones it left, and `overSize`. `dryRun` removes nothing and takes no lock. No key. Rejects with `LOCKED` or `LEASE_LOST` itself |
 | `hold(id, { from? })` | puts a legal hold on a backup in every repository that has it — or in `from` alone — taking each one's lock in turn: `prune` keeps it until `unhold`. Resolves to `HoldResult` (`{ id, repositories }`, where it landed); `NOT_FOUND` when no repository has the backup, `LOCKED` while another `create`, `prune` or `hold` runs there |
 | `unhold(id, { from? })` | lifts it in every repository, or `from`, under each lock; resolves to `HoldResult`. Lifting a hold that is not there is not an error |
 | `listHidden({ from? })` | the backups removed or written over in one repository that it still keeps versions of: `{ repository, backups, altered, unreadable }`, with `createdAt`, `kind`, `parent`, `storedSize`, and `hiddenAt` or `alteredAt`. Needs `history`; no key to decrypt, no lock |
@@ -450,6 +469,7 @@ const settings: BackupSource = {
 | `Repository`, `LocalRepositoryOptions`, `S3RepositoryOptions` | where backups are kept, the shipped repositories' options, and the contract to write your own |
 | `S3Target`, `RepositoryHistory`, `ObjectVersion` | where `history` reads versions, and what a repository that keeps them gives |
 | `HiddenOptions`, `HiddenListing`, `HiddenBackup`, `AlteredBackup`, `UnhideOptions`, `Unhidden` | what `listHidden` and `unhide` take and resolve to |
+| `SourceOptions` | `{ signal? }`, what a source's `entries` and `position` and a target's `write` are given |
 | `BackupSource`, `SourceEntry`, `RestoreTarget` | what a backup reads from and a restore writes to. `SourceEntry.fingerprint` and `BackupSource.position()` are optional, for incremental backups |
 | `Since` | what `BackupSource.entries(since)` gets when the backup builds on another: its `id`, its `position`, and its `entries` by name with their `size`, `sha256` and `fingerprint` |
 | `DirectoryOptions`, `DirectoryTargetOptions` | `directorySource`'s and `directoryTarget`'s options |
@@ -474,6 +494,7 @@ source**.
 | `LOCKED` | another `create`, `prune`, `hold` or `unhide` of the definition has that repository's lock: try later. Never thrown by `create` itself: it is one repository's `outcomes[].error`, and the others go on. `prune`, `hold`, `unhold` and `unhide` reject with it | `create on "uploads": another create, prune, hold or unhide has the lock (repository "nas")` |
 | `LEASE_LOST` | this run held that repository's lock and could not renew it in time — the store out of reach, or the process paused longer than the lease — so it started nothing more there: worth an alert. From `create`, like `LOCKED`, only ever one repository's `outcomes[].error`; `prune`, `hold`, `unhold` and `unhide` reject with it | `create on "uploads": the lock's lease ran out before it was done (repository "local")` |
 | `AMBIGUOUS` | `unhide` found several manifests of one backup that differ, signed or not: choose with `manifests`. `error.versions` lists them | `unhide on "uploads": several manifests differ; choose one with `manifests`: …` |
+| `ABORTED` | the `signal` given to `create`, `verify`, `restore` or `prune` was aborted: not a failure; its reason is `cause` | `create on "uploads": the call was aborted` |
 
 **Wiring is a bare `TypeError`**: a bad name, an empty repository list, two
 repositories with one name, a key age refuses, a signing or trusted key that

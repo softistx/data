@@ -1,5 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { type Gate, gateOf, underGate } from '../abort/gate';
 import { chainOf, openEntry } from '../chain/view';
 import { decrypterFor } from '../crypto/keys';
 import type { CatalogEntry } from '../format/catalog';
@@ -18,6 +19,11 @@ export interface RestoreOptions {
 	 * `NOT_FOUND`, before anything is written.
 	 */
 	only?: readonly string[] | ((name: string) => boolean) | undefined;
+	/**
+	 * Ends the call with `ABORTED`, even while a repository or the target does
+	 * not answer. What was written before stays written.
+	 */
+	signal?: AbortSignal | undefined;
 }
 
 /** What `restore` wrote. */
@@ -68,6 +74,19 @@ export async function restoreBackup(
 	target: RestoreTarget,
 	options: RestoreOptions,
 ): Promise<Restored> {
+	const gate = gateOf(ctx, 'restore', options.signal, id);
+	return underGate(gate, () =>
+		restore(gate.scope(ctx), id, target, options, gate),
+	);
+}
+
+async function restore(
+	ctx: BackupContext,
+	id: string,
+	target: RestoreTarget,
+	options: RestoreOptions,
+	gate: Gate,
+): Promise<Restored> {
 	const at: At = {
 		call: 'restore',
 		id,
@@ -92,9 +111,16 @@ export async function restoreBackup(
 				file,
 				seen,
 			);
-			await target.write(entry.name, checked);
+			const given = gate.stream(checked);
+			try {
+				await gate.race(() => target.write(entry.name, given, gate.options));
+			} catch (error) {
+				// A target may throw and leave its stream open.
+				given.cancel().catch(() => undefined);
+				throw error;
+			}
 			if (!seen.ended) {
-				await checked.cancel().catch(() => undefined);
+				await given.cancel().catch(() => undefined);
 				throw new TypeError(
 					`restore on "${ctx.backup}": the target resolved write before reading ` +
 						'its stream to the end, so nothing it was given was checked',

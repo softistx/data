@@ -32,6 +32,16 @@ export interface Since {
 	>;
 }
 
+/** What `create` passes its source. */
+export interface SourceOptions {
+	/**
+	 * `create`'s own: once it aborts, nothing more the source gives is read.
+	 * A source that holds a cursor or a session closes it on this — while it
+	 * is still waiting, `create` cannot do it in its place.
+	 */
+	signal?: AbortSignal | undefined;
+}
+
 /** What a backup reads from. */
 export interface BackupSource {
 	/** What it is, recorded in the backup: `directory`, `mongo`. */
@@ -42,14 +52,16 @@ export interface BackupSource {
 	 * not in the new backup, and one it yields with the recorded
 	 * fingerprint is not opened.
 	 */
-	entries(since?: Since): AsyncIterable<SourceEntry>;
+	entries(since?: Since, options?: SourceOptions): AsyncIterable<SourceEntry>;
 	/**
 	 * Where the source is, once every entry was read — a change stream's
 	 * resume token, a log's offset — recorded in the backup, encrypted, and
 	 * given back in `since.position` to the next backup that builds on it.
 	 * At most 64 KiB.
 	 */
-	position?(): string | undefined | Promise<string | undefined>;
+	position?(
+		options?: SourceOptions,
+	): string | undefined | Promise<string | undefined>;
 }
 
 /** Where a restore writes to. */
@@ -61,5 +73,9 @@ export interface RestoreTarget {
 	 * resolves only once the stream has been read to its end: `restore`
 	 * refuses one that resolves sooner, since nothing was checked yet.
 	 */
-	write(name: string, stream: ReadableStream<Uint8Array>): Promise<void>;
+	write(
+		name: string,
+		stream: ReadableStream<Uint8Array>,
+		options?: { signal?: AbortSignal | undefined },
+	): Promise<void>;
 }

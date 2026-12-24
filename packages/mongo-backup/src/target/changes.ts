@@ -6,6 +6,7 @@ import type {
 	Document,
 	IndexDescription,
 } from 'mongodb';
+import { raced } from '../abort';
 import { MongoBackupError, serverCode } from '../errors';
 import { bsonDocuments } from '../format/bson-stream';
 import { type Change, readChange } from '../format/change';
@@ -77,50 +78,61 @@ async function applyToCollection(
 	db: Db,
 	change: Exclude<Change, { key: Document }>,
 	replace: boolean,
+	signal: AbortSignal | undefined,
 ): Promise<void> {
+	// Each step is raced apart, so that none is started once aborted.
+	const run = <T>(work: () => Promise<T>) => raced(signal, work);
 	switch (change.op) {
 		case 'create':
-			if (await exists(db, change.coll)) {
+			if (await run(() => exists(db, change.coll))) {
 				if (!replace) throw taken();
-				await dropIfThere(db, change.coll);
+				await run(() => dropIfThere(db, change.coll));
 			}
-			await db.createCollection(change.coll, change.options);
+			await run(() => db.createCollection(change.coll, change.options));
 			return;
 		case 'createIndexes':
-			await db
-				.collection(change.coll)
-				.createIndexes(change.indexes as IndexDescription[]);
+			await run(() =>
+				db
+					.collection(change.coll)
+					.createIndexes(change.indexes as IndexDescription[]),
+			);
 			return;
 		case 'dropIndexes':
 			for (const name of change.names) {
-				await db
-					.collection(change.coll)
-					.dropIndex(name)
-					.catch(ignoring(INDEX_NOT_FOUND, NAMESPACE_NOT_FOUND));
+				await run(() =>
+					db
+						.collection(change.coll)
+						.dropIndex(name)
+						.catch(ignoring(INDEX_NOT_FOUND, NAMESPACE_NOT_FOUND)),
+				);
 			}
 			return;
 		case 'modify':
-			await db
-				.command({ collMod: change.coll, ...change.changes })
-				.catch(ignoring(NAMESPACE_NOT_FOUND));
+			await run(() =>
+				db
+					.command({ collMod: change.coll, ...change.changes })
+					.catch(ignoring(NAMESPACE_NOT_FOUND)),
+			);
 			return;
 		case 'drop':
-			return dropIfThere(db, change.coll);
+			return run(() => dropIfThere(db, change.coll));
 		case 'rename':
 			// A collection the rename did not replace at the source is not
 			// one to replace here, unless `replace` says so: the server refuses
 			// a name taken, even one taken a moment ago.
-			await db
-				.renameCollection(change.coll, change.to, {
-					dropTarget: change.dropTarget || replace,
-				})
-				.catch((error: unknown) => {
-					if (serverCode(error) === NAMESPACE_EXISTS) throw taken();
-					ignoring(NAMESPACE_NOT_FOUND)(error);
-				});
+			await run(() =>
+				db
+					.renameCollection(change.coll, change.to, {
+						dropTarget: change.dropTarget || replace,
+					})
+					.catch((error: unknown) => {
+						if (serverCode(error) === NAMESPACE_EXISTS) throw taken();
+						ignoring(NAMESPACE_NOT_FOUND)(error);
+					}),
+			);
 			return;
 		case 'dropDatabase':
-			await db.dropDatabase();
+			await run(() => db.dropDatabase());
 			return;
 	}
 }
@@ -134,14 +146,18 @@ async function applyFile(
 	db: Db,
 	file: string,
 	replace: boolean,
+	signal: AbortSignal | undefined,
 ): Promise<void> {
 	let coll = '';
 	let pending: AnyBulkWriteOperation[] = [];
 	const flush = async () => {
 		if (pending.length > 0) {
-			await db
-				.collection(coll)
-				.bulkWrite(pending, { ordered: true, bypassDocumentValidation: true });
+			await raced(signal, () =>
+				db.collection(coll).bulkWrite(pending, {
+					ordered: true,
+					bypassDocumentValidation: true,
+				}),
+			);
 		}
 		pending = [];
 	};
@@ -158,7 +174,7 @@ async function applyFile(
 		}
 		if (!('key' in change)) {
 			await flush();
-			await applyToCollection(db, change, replace);
+			await applyToCollection(db, change, replace, signal);
 			continue;
 		}
 		if (change.coll !== coll || pending.length >= BATCH) await flush();
@@ -178,14 +194,20 @@ export async function restoreChanges(
 	stream: ReadableStream<Uint8Array>,
 	tmpDir: string,
 	replace: boolean,
+	signal?: AbortSignal,
 ): Promise<void> {
 	// A folder of its own, which only this user can read: the changes hold
 	// whole documents, in the clear.
 	const folder = await mkdtemp(join(tmpDir, 'nxgt-mongo-changes-'));
 	try {
 		const file = join(folder, 'changes.bson');
-		await Bun.write(file, new Response(stream));
-		await applyFile(db, file, replace);
+		await raced(
+			signal,
+			() => Bun.write(file, new Response(stream)),
+			// Written after the folder was removed, it would be there again.
+			() => rm(folder, { recursive: true, force: true }),
+		);
+		await applyFile(db, file, replace, signal);
 	} finally {
 		await rm(folder, { recursive: true, force: true });
 	}
