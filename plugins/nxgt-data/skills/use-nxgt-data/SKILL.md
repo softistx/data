@@ -107,7 +107,7 @@ Each rule is stated once, in the docs the package ships.
   with the soft-delete `$match` right after the stage. A server without mongot
   is `searchIndexes.unavailable` in the report (`requireSearch: true` throws a
   `SearchUnavailableError`): `docs/guide/search.md`.
-- **`appendOnly` relies on the bucket.** `@softistx/backup`'s `s3Repository({ appendOnly: true })` hides only on a versioned bucket, and `prune` still needs `s3:DeleteObject`, with `s3:DeleteObjectVersion` denied: `docs/guide/repositories.md`, "Append-only".
+- **`appendOnly` relies on the bucket.** `@softistx/backup`'s `s3Repository({ appendOnly: true })` hides only on a versioned bucket, and `prune` still needs `s3:DeleteObject`, with `s3:DeleteObjectVersion` denied: `docs/guide/repositories.md`, "Append-only". `s3Repository` never checks the bucket: call `checkS3Bucket(target, { prefix })` when the storage is configured.
 - **Time is explicit.** Deadlines, TTLs and timeouts have units that differ by
   package (`redis` cache seconds, lock milliseconds; `s3` `timeoutMs`): read
   Traps before setting one.

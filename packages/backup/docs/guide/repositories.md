@@ -317,8 +317,68 @@ What changes with `appendOnly`, and what does not:
   `s3:DeleteObjectVersion`.
 - `list`, `verify` and `restore` see the current state only: a pruned backup
   is not there.
-- **The bucket must be versioned, and nothing checks it.** On a bucket that
-  is not, a delete destroys.
+- **The bucket must be versioned, and `s3Repository` never checks it.** On a
+  bucket that is not, a delete destroys: ask with
+  [`checkS3Bucket`](#checking-the-bucket).
+
+#### Checking the bucket
+
+With a setting missing, every backup still succeeds and nothing says the copies
+can be erased. `checkS3Bucket(target, { prefix?, signal? })` asks the bucket.
+Run it when the storage is configured, with the credentials the backup host
+will hold.
+
+```ts
+import { checkS3Bucket } from '@softistx/backup';
+
+const found = await checkS3Bucket(connection, {
+	prefix: 'nightly',
+	signal: AbortSignal.timeout(30_000),
+});
+
+const kept =
+	found.status === 'checked' &&
+	found.versioning !== 'off' &&
+	(found.deleteVersion === 'denied' || found.deleteVersion === 'locked');
+```
+
+`connection` is an `S3Target`: `{ endpoint, bucket, region?, accessKeyId,
+secretAccessKey, sessionToken? }`, the endpoint an origin, asked path-style.
+The result holds closed values only: no text from the store, no key, no
+endpoint.
+
+| `status` | means |
+| --- | --- |
+| `unreachable` | nothing answered at the endpoint |
+| `wrong-key` | the store does not know the access key or secret, or the token expired |
+| `no-bucket` | the bucket does not exist |
+| `checked` | the points below |
+
+| Point | Values |
+| --- | --- |
+| `write`, `read`, `list` | `ok`, `refused` (HTTP 403), `failed`, `not-tried`. `read` is `ok` only when the bytes come back the same |
+| `versioning` | `on`, `off` (suspended included), `not-allowed` (the credentials may not read the setting: it says nothing about it), `failed` |
+| `retention` | `{ state: 'on', mode: 'governance' \| 'compliance', duration: { unit: 'days' \| 'years', count } }`, or `{ state: 'off' \| 'not-allowed' \| 'failed' }` |
+| `remove` | removing the object as `prune` removes a backup, with no version id: `ok`, `refused`, `failed`, `not-tried`. A host that only runs `create` may well read `refused` |
+| `deleteVersion` | `denied` (`AccessDenied`), `locked` (the store said the object is locked), `allowed` (**the version is destroyed: not protected**), `failed`, `not-tried` (nothing written, or no version id, as on a bucket without versioning) |
+
+- `denied` and `locked` are both refusals. AWS answers `AccessDenied` for a
+  lock too, so `denied` does not say which of the two held. Whether the lock
+  holds is what `retention` answers.
+- A host with only the rights in [the table below](#the-rights) reads
+  `versioning` and `retention` as `not-allowed`; add `s3:GetBucketVersioning`
+  and `s3:GetBucketObjectLockConfiguration` to have them answered.
+  `deleteVersion` `denied` or `locked` already shows a version id was given,
+  so the bucket keeps versions.
+- It writes one small object at `<prefix>/.bucket-check`, a key no backup name
+  can take, tries to delete that version by its id, then deletes it with no
+  id. Each check leaves versions there, which your lifecycle rule erases.
+- It rejects with the signal's `reason` once `signal` aborts, which can leave
+  the object current until the next check. A `prefix` or an endpoint that
+  could never work is a bare `TypeError`.
+- It asks about the settings only: not the lifecycle rule, nor whether the
+  credentials hold rights they should not, a bypass of governance retention
+  among them.
 
 #### The bucket
 
@@ -539,7 +599,9 @@ neither `Content-MD5` nor `x-amz-checksum-*`); a delete without an id is
 `403 AccessDenied` for keys with no delete right, and `204` with a delete
 marker for keys with it; a delete of a locked version by id is refused
 (`400 InvalidRequest`, or `403` without the right). The package's own specs run
-on SeaweedFS with versioning, without a lock.
+on SeaweedFS with versioning, without a lock. `checkS3Bucket` is specified on
+SeaweedFS, and on MinIO by a spec that needs Docker
+(`BACKUP_MINIO_IMAGE=… bun test minio.spec`).
 
 **Not confirmed on AWS S3 nor on Backblaze B2**: a multipart upload under a
 default retention, and whether the missing checksum headers are accepted; what

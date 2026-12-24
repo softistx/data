@@ -29,7 +29,10 @@ const encode = (text: string): string =>
  * Refuses an endpoint this cannot sign for, rather than dropping part of it.
  * The message never repeats it: it could hold a credential.
  */
-export function checkEndpoint(endpoint: string): URL {
+export function checkEndpoint(
+	endpoint: string,
+	what = 's3Repository: history.endpoint',
+): URL {
 	let url: URL | undefined;
 	try {
 		url = new URL(endpoint);
@@ -44,7 +47,7 @@ export function checkEndpoint(endpoint: string): URL {
 		url.password !== ''
 	) {
 		throw new TypeError(
-			's3Repository: history.endpoint must be an origin, such as ' +
+			`${what} must be an origin, such as ` +
 				'https://s3.example.com, with no path, query or credentials',
 		);
 	}
@@ -63,6 +66,7 @@ export async function s3Request(
 	key: string,
 	query: Record<string, string> = {},
 	body?: Blob,
+	signal?: AbortSignal,
 ): Promise<Response> {
 	const region = target.region ?? 'us-east-1';
 	const url = checkEndpoint(target.endpoint);
@@ -109,5 +113,6 @@ export async function s3Request(
 			authorization: `AWS4-HMAC-SHA256 Credential=${target.accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`,
 		},
 		...(body ? { body } : {}),
+		...(signal ? { signal } : {}),
 	});
 }
