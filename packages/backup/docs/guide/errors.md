@@ -100,10 +100,47 @@ try {
 | Call | What an abort leaves |
 | --- | --- |
 | `create`, before the manifest is put | no backup is listed. Objects already stored stay under the id as an incomplete backup, which `prune` removes once it is older than `incompleteAfter`. On an [append-only](repositories.md#append-only-a-bucket-that-keeps-what-is-removed) repository, whose writer cannot delete, they stay until a `prune` with the delete right removes them |
-| `create`, while the manifest is put | the point of no return. A repository that confirms within the wait has the backup, and `create` resolves, or rejects with `PARTIAL`. When none does, it rejects with `ABORTED` and removes the manifest, also if the put lands later — a removal that itself cannot reach the store, or a process that exits first, can leave a whole, listed backup |
+| `create`, while the manifest is put | the point of no return. A repository that confirms within the wait has the backup, and `create` resolves, or rejects with `PARTIAL`. When none does, it rejects with `ABORTED` and tries to remove the manifest, again if the put lands later — and may not manage: see [an aborted backup that stays listed](#an-aborted-backup-that-stays-listed) |
 | `verify` | nothing is written |
 | `restore` | what the target had written whole stays; the entry under way is not landed by `directoryTarget` or `mongoTarget`. An abort after the last write resolves as usual |
-| `prune` | what was already removed is gone, the rest stays. A backup caught part way has no manifest: it is incomplete, and a later `prune` finishes it |
+| `prune` | what was already removed is gone, the rest stays; a delete already sent may still land. A backup caught part way has no manifest: it is incomplete, and a later `prune` finishes it |
+
+### An aborted backup that stays listed
+
+`ABORTED` says the call stopped, not that the backup is absent. A whole,
+valid backup may stay listed, and `restore` and `verify` read it, when:
+
+- the repository refuses the delete — an
+  [append-only](repositories.md#append-only-a-bucket-that-keeps-what-is-removed)
+  one, whose writer may not remove anything;
+- the delete fails, or cannot reach the store, or the process exits first;
+- the lock's lease ran out. Nothing is removed without the lock: another
+  writer may already have built on that backup.
+
+So check before treating it as absent. `error.id` names it:
+
+```ts
+if (error instanceof BackupError && error.code === 'ABORTED') {
+	const { backups: listed } = await backups.list();
+	const stayed = listed.some((backup) => backup.id === error.id);
+}
+```
+
+On a versioned bucket where a delete only hides, a removed backup can still
+appear in `listHidden`.
+
+### The lock while a request is unanswered
+
+When the manifest's put, its removal, or one of `prune`'s deletes has not
+answered as the call ends, the call still rejects within the wait, but that
+repository's lock is **not** released: it is no longer renewed, and is
+removed once the request answers. Until then, or until it expires, the next
+writer gets `LOCKED` — at most two leases when the request never answers or
+the process exits.
+
+One window is left: a removal sent while the lease was held that takes
+longer than a lease past its end to land can reach the store after another
+writer took the lock.
 
 What the package cannot stop:
 

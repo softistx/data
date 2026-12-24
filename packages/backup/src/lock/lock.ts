@@ -48,14 +48,12 @@ export async function acquireLock(
 	try {
 		await gate.race(
 			() => writeLock(ctx, repository, folder, record),
-			() => giveUp(ctx, repository, folder, record),
+			() => giveUp(ctx, repository, record),
 		);
 	} catch (error) {
 		// A put that rejected after it landed still leaves a lock behind,
 		// which would hold every writer off for two leases.
-		await gate
-			.bounded(giveUp(ctx, repository, folder, record))
-			.catch(() => undefined);
+		await gate.bounded(giveUp(ctx, repository, record)).catch(() => undefined);
 		throw error;
 	}
 	const lease = renewing(ctx, repository, folder, record, deadline, gate);

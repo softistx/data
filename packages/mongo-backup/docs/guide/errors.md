@@ -317,7 +317,10 @@ await backups.create(mongoSource({ db }), { signal: AbortSignal.timeout(30 * 60_
 ```
 
 Cursors, change streams and the snapshot session are closed, and staging
-collections and staged files are removed, each given at most 5 seconds.
+collections and staged files are removed. **This clean-up runs after the call
+has rejected**, each step waited for up to 5 seconds, and one that follows a
+late answer runs later still. Do not close the
+client or exit at once: an `nxgt-restore-*` collection can stay behind.
 
 - A command already sent keeps running until the server answers it, or the
   client's `timeoutMS` does; one that lands late has its staging collection
@@ -325,6 +328,8 @@ collections and staged files are removed, each given at most 5 seconds.
 - A rename, a view's creation or a change already sent may land: a renamed
   collection is then there, whole.
 - Changes already applied by an incremental restore stay applied.
+- With `replace: true`, an abort after the old collection or view was dropped
+  and before the restored one took its name leaves neither. Restore again.
 
 `mongoBackups`' `run`, `restore` and `drill`, and `restoreCollections`, take
 no signal yet: use [the lower level](../../README.md#lower-level).

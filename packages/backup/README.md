@@ -397,8 +397,10 @@ await backups.create(directorySource({ path: '/srv/uploads' }), {
 
 An abort ends the call with a `BackupError` of code `ABORTED`, the signal's
 reason as its `cause` — even while a source, a target or a repository does
-not answer. An aborted backup is never listed, locks are released and staged
-files removed. Once `create` is putting the manifest, a repository that
+not answer. Staged files are removed, and locks released — the lock of a
+repository with a put or a delete still unanswered only once it answers, or
+with its lease. An aborted backup is normally not listed, but a whole, valid
+one may stay: check `list()` for `error.id` before treating it as absent. Once `create` is putting the manifest, a repository that
 confirms it makes the backup, and the call resolves (or rejects with
 `PARTIAL`) as usual. [What an abort leaves](docs/guide/errors.md#aborting-a-call).
 

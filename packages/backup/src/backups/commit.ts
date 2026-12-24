@@ -1,0 +1,68 @@
+import { join } from 'node:path';
+import { signBytes } from '../crypto/signing';
+import { MANIFEST_MAX_BYTES, type Manifest } from '../format/manifest';
+import type { Lease } from '../lock/record';
+import { keyOf } from './context';
+import { nowhereLeft } from './entries';
+import { MANIFEST, SIGNATURE } from './read';
+import { putAll, type Run } from './run';
+
+/**
+ * Puts the manifest, preceded by its signature when there is a signing
+ * key: the signature is over the exact bytes written, and goes first so
+ * that a manifest — which makes a backup exist — never stands unsigned.
+ */
+export async function putManifest(run: Run, manifest: Manifest): Promise<void> {
+	const bytes = new TextEncoder().encode(
+		`${JSON.stringify(manifest, null, '\t')}\n`,
+	);
+	if (bytes.length > MANIFEST_MAX_BYTES) {
+		throw new TypeError(
+			`create on "${run.ctx.backup}": the manifest would be larger than 64 MiB; ` +
+				'split the source into several backups',
+		);
+	}
+	const manifestFile = join(run.folder, MANIFEST);
+	await Bun.write(manifestFile, bytes);
+	if (run.ctx.signer) {
+		const signatureFile = join(run.folder, SIGNATURE);
+		await Bun.write(signatureFile, signBytes(run.ctx.signer, bytes));
+		await putAll(run, SIGNATURE, signatureFile);
+	}
+	await commit(run, manifestFile);
+}
+
+/**
+ * Puts the manifest, which makes the backup exist: the last moment an abort
+ * stops `create`. From here a put is given time to answer, and one
+ * repository confirming it is a backup made. When none does before the
+ * signal ends the wait, the manifest is removed, under the lock only: once
+ * that is gone, another writer may build on this backup, and a whole one
+ * left listed is the safe outcome.
+ */
+async function commit(run: Run, manifestFile: string): Promise<void> {
+	const { gate } = run;
+	gate.check();
+	const puts: { lease: Lease; put: Promise<void> }[] = [];
+	await putAll(run, MANIFEST, manifestFile, (repository, key, file) => {
+		// `putAll` puts only where the lease is held.
+		const lease = run.leases.get(repository.name) as Lease;
+		const put = lease.awaiting(repository.put(key, file));
+		puts.push({ lease, put });
+		return gate.bounded(put);
+	});
+	gate.committed = !nowhereLeft(run);
+	if (gate.committed || !gate.signal?.aborted) return;
+	const key = keyOf(run.ctx, run.id, MANIFEST);
+	await Promise.allSettled(
+		puts.map(({ lease, put }) => {
+			const remove = async () => {
+				if (lease.held()) await lease.repository.delete(key);
+			};
+			// Again once the put answers: it may land after the first removal.
+			lease.awaiting(put.then(remove, remove));
+			return gate.bounded(lease.awaiting(remove()));
+		}),
+	);
+	gate.check();
+}

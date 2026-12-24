@@ -3,23 +3,20 @@ import { join } from 'node:path';
 import { type Gate, gateOf, underGate } from '../abort/gate';
 import { type Base, baseOf } from '../chain/base';
 import { decrypterFor } from '../crypto/keys';
-import { signBytes } from '../crypto/signing';
 import { BackupError, type RepositoryOutcome } from '../errors/backup-error';
 import { CATALOG_FORMAT, type Catalog } from '../format/catalog';
 import { newBackupId } from '../format/ids';
 import {
 	type BackupKind,
 	MANIFEST_FORMAT,
-	MANIFEST_MAX_BYTES,
 	type Manifest,
 } from '../format/manifest';
 import { lockAll, releaseAll } from '../lock/run-locks';
-import type { Repository } from '../repository/types';
 import type { BackupSource } from '../source/types';
-import { type BackupContext, keyOf } from './context';
+import { putManifest } from './commit';
+import type { BackupContext } from './context';
 import { nowhereLeft, type Stored, store, storeEntries } from './entries';
-import { MANIFEST, SIGNATURE } from './read';
-import { putAll, type Run } from './run';
+import type { Run } from './run';
 
 type Kind =
 	| { kind?: 'full' | undefined }
@@ -42,9 +39,12 @@ type Kind =
  */
 export type CreateOptions = Kind & {
 	/**
-	 * Ends the call with `ABORTED` — even while a source or a repository does
-	 * not answer. No backup is then listed. Once the manifest is being put,
-	 * the call ends as it would have when any repository confirms it.
+	 * Ends the call with `ABORTED`, even while a source or a repository does
+	 * not answer. Before the manifest is put, no backup is listed. Once it is
+	 * being put, the call ends as it would have when any repository confirms
+	 * it; when none does, the manifest is removed, and where that removal is
+	 * refused, fails or comes after the lock's lease, a whole backup stays
+	 * listed: look for the error's `id` in `list()`.
 	 */
 	signal?: AbortSignal | undefined;
 };
@@ -94,60 +94,6 @@ function settle(run: Run, created: Created): Created {
 		`create on "${run.ctx.backup}": stored in ${stored} of ${created.outcomes.length} repositories`,
 		{ code, backup: run.ctx.backup, id: run.id, outcomes: created.outcomes },
 	);
-}
-
-/**
- * Puts the manifest, preceded by its signature when there is a signing
- * key: the signature is over the exact bytes written, and goes first so
- * that a manifest — which makes a backup exist — never stands unsigned.
- */
-async function putManifest(run: Run, manifest: Manifest): Promise<void> {
-	const bytes = new TextEncoder().encode(
-		`${JSON.stringify(manifest, null, '\t')}\n`,
-	);
-	if (bytes.length > MANIFEST_MAX_BYTES) {
-		throw new TypeError(
-			`create on "${run.ctx.backup}": the manifest would be larger than 64 MiB; ` +
-				'split the source into several backups',
-		);
-	}
-	const manifestFile = join(run.folder, MANIFEST);
-	await Bun.write(manifestFile, bytes);
-	if (run.ctx.signer) {
-		const signatureFile = join(run.folder, SIGNATURE);
-		await Bun.write(signatureFile, signBytes(run.ctx.signer, bytes));
-		await putAll(run, SIGNATURE, signatureFile);
-	}
-	await commit(run, manifestFile);
-}
-
-/**
- * Puts the manifest, which makes the backup exist: the last moment an abort
- * stops `create`. From here a put is given time to answer, and one
- * repository confirming it is a backup made. When none does before the
- * signal ends the wait, the manifest is removed wherever it may still land.
- */
-async function commit(run: Run, manifestFile: string): Promise<void> {
-	const { gate } = run;
-	gate.check();
-	const puts: { repository: Repository; key: string; put: Promise<void> }[] =
-		[];
-	await putAll(run, MANIFEST, manifestFile, (repository, key, file) => {
-		const put = repository.put(key, file);
-		puts.push({ repository, key, put });
-		return gate.bounded(put);
-	});
-	gate.committed = !nowhereLeft(run);
-	if (gate.committed || !gate.signal?.aborted) return;
-	const key = keyOf(run.ctx, run.id, MANIFEST);
-	await Promise.all(
-		puts.map(({ repository, put }) => {
-			const remove = () => repository.delete(key);
-			void put.then(remove).catch(() => undefined);
-			return gate.bounded(remove()).catch(() => undefined);
-		}),
-	);
-	gate.check();
 }
 
 function kindOf(ctx: BackupContext, options: CreateOptions): BackupKind {
@@ -292,6 +238,10 @@ async function create(
 			});
 		}
 		return await finish(run, source, createdAt, stored, base);
+	} catch (error) {
+		// Decided before the locks go: an abort while they do changes nothing.
+		if (!gate.signal?.aborted) gate.committed = true;
+		throw error;
 	} finally {
 		await releaseAll(run.leases);
 		await rm(folder, { recursive: true, force: true });

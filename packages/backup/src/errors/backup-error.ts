@@ -60,7 +60,8 @@ export interface BackupErrorOptions {
  *   signature settles; `versions` lists them. Nothing was written.
  * - `ABORTED`: the `signal` given to `create`, `verify`, `restore` or
  *   `prune` aborted before the call was done; `cause` is its `reason`. Not a
- *   failure of a repository: an aborted `create` lists no backup. In a
+ *   failure of a repository. An aborted `create` normally lists no backup,
+ *   but a whole, valid one may stay: check `list()` for `id`. In a
  *   `PARTIAL`, it is the outcome of a repository that had not confirmed the
  *   manifest when the signal aborted.
  *

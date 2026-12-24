@@ -2,6 +2,14 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { mkdir, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
+	aborting,
+	expectAborted,
+	isLock,
+	keysOf,
+	never,
+	overriding,
+} from '../../test/aborting';
+import {
 	bytes,
 	folder,
 	type KeyPair,
@@ -13,7 +21,7 @@ import {
 import { rejection } from '../../test/rejection';
 import { bindBackup } from '../backups/bind-backup';
 import { defineBackup } from '../definition/define-backup';
-import { BackupError } from '../errors/backup-error';
+import type { BackupError } from '../errors/backup-error';
 import { localRepository } from '../repository/local';
 import type { Repository } from '../repository/types';
 import type { BackupSource, SourceEntry } from '../source/types';
@@ -32,8 +40,6 @@ beforeEach(async () => {
 });
 afterEach(() => dir.remove());
 
-const never = <T = never>() => new Promise<T>(() => {});
-
 /** A binding whose lease of one second is also the longest a clean-up waits. */
 const bound = (...repositories: Repository[]) =>
 	bindBackup(defineBackup({ name: 'db' }), {
@@ -45,46 +51,9 @@ const bound = (...repositories: Repository[]) =>
 		lock: { lease: 1000 },
 	});
 
-/** `store`, with the calls `over` replaces. */
-const over = (calls: Partial<Repository>, name = 'local'): Repository => ({
-	name,
-	put: (k, file) => store.put(k, file),
-	get: (k) => store.get(k),
-	list: (prefix) => store.list(prefix),
-	delete: (k) => store.delete(k),
-	...calls,
-});
-
-const isLock = (k: string) => k.split('/')[1] === 'locks';
-
-async function keys(): Promise<string[]> {
-	const found: string[] = [];
-	for await (const k of store.list('db/')) found.push(k);
-	return found;
-}
-
-/** A controller, and a way to abort it once something was reached. */
-function aborting() {
-	const controller = new AbortController();
-	const reason = new Error('the caller gave up');
-	return {
-		signal: controller.signal,
-		reason,
-		abort: () => controller.abort(reason),
-		/** Aborts shortly after it is called, and never answers. */
-		hang: <T = never>() => {
-			setTimeout(() => controller.abort(reason), 20);
-			return never<T>();
-		},
-	};
-}
-
-async function expectAborted(call: Promise<unknown>, reason: unknown) {
-	const error = (await rejection(call)) as BackupError;
-	expect(error).toBeInstanceOf(BackupError);
-	expect(error.code).toBe('ABORTED');
-	expect(error.cause).toBe(reason);
-}
+const over = (calls: Partial<Repository>, name = 'local') =>
+	overriding(store, calls, name);
+const keys = () => keysOf(store);
 
 /** Nothing staged, no lock, and no backup listed. */
 async function expectNothingLeft() {
@@ -311,10 +280,12 @@ test('a manifest no storage confirms is aborted and removed, even late', async (
 		},
 	});
 	await expectAborted(bound(hanging).create(source(), { signal }), reason);
-	await expectNothingLeft();
+	expect(await readdir(tmpDir)).toEqual([]);
+	expect((await bound().list()).backups).toEqual([]);
 	await land();
 	await Bun.sleep(50);
-	expect((await bound().list()).backups).toEqual([]);
+	// Removed, and only then the lock.
+	await expectNothingLeft();
 });
 
 test('a manifest one storage confirms, one not: PARTIAL', async () => {
@@ -422,7 +393,8 @@ test('a prune whose storage never removes leaves what stays readable', async () 
 	);
 	expect(deletes).toBe(2);
 	expect((await bound().list()).backups.map((b) => b.id)).toEqual([kept.id]);
-	expect((await keys()).filter(isLock)).toEqual([]);
+	// Held while the delete is unanswered.
+	expect((await keys()).filter(isLock)).toHaveLength(1);
 	await bound().verify(kept.id, { identities: [key.identity] });
 	expect(old.id).not.toBe(kept.id);
 });

@@ -43,7 +43,10 @@ export interface Gate {
 	stream(stream: ReadableStream<Uint8Array>): ReadableStream<Uint8Array>;
 	/** `iterable`, each of its steps raced. */
 	iterate<T>(iterable: AsyncIterable<T>): AsyncIterable<T>;
-	/** `repository`, each of its calls raced. Never for a lock: see `renewing`. */
+	/**
+	 * `repository`, each of its calls raced but `delete`, which is waited for
+	 * under the lock: see `Lease.awaiting`. Never for a lock: see `renewing`.
+	 */
 	repository(repository: Repository): Repository;
 	/** `ctx` over such repositories. */
 	scope(ctx: BackupContext): BackupContext;
@@ -194,16 +197,10 @@ async function* abortableIterable<T>(
 	iterable: AsyncIterable<T>,
 ): AsyncGenerator<T> {
 	const iterator = iterable[Symbol.asyncIterator]();
-	let pending = false;
 	let ended = false;
 	try {
 		for (;;) {
-			pending = true;
-			const next = await gate.race(async () => {
-				const result = await iterator.next();
-				pending = false;
-				return result;
-			});
+			const next = await gate.race(() => iterator.next());
 			if (next.done) {
 				ended = true;
 				return;
@@ -212,10 +209,10 @@ async function* abortableIterable<T>(
 		}
 	} finally {
 		if (!ended) {
+			// A generator closes only after the step it is in: one that never
+			// answers is given the grace, no more.
 			const closing = Promise.resolve(iterator.return?.()).catch(ignore);
-			// A generator closes only after the step it is in: with one that
-			// never answers, there is nothing to wait for.
-			if (!pending) await gate.bounded(closing).catch(ignore);
+			await gate.bounded(closing).catch(ignore);
 		}
 	}
 }
@@ -235,6 +232,6 @@ function abortableRepository(gate: Gate, repository: Repository): Repository {
 			return stream && gate.stream(stream);
 		},
 		list: (prefix) => gate.iterate(repository.list(prefix)),
-		delete: (key) => gate.race(() => repository.delete(key)),
+		delete: (key) => repository.delete(key),
 	};
 }

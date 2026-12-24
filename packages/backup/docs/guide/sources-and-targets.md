@@ -230,10 +230,13 @@ waiting for yours, and the stream it gave or was given fails. A source or a
 target that holds a connection, a cursor or a process closes it itself:
 
 ```ts
-async *entries(since, { signal } = {}) {
-	const dump = Bun.spawn(['pg_dump', '--format=custom'], { stdout: 'pipe', signal });
-	yield { name: 'database.dump', open: () => dump.stdout };
-}
+const source: BackupSource = {
+	kind: 'pg_dump',
+	async *entries(since, { signal } = {}) {
+		const dump = Bun.spawn(['pg_dump', '--format=custom'], { stdout: 'pipe', signal });
+		yield { name: 'database.dump', open: () => dump.stdout };
+	},
+};
 ```
 
 (Check the exit code too, as [the source above](#writing-a-source) does.)

@@ -22,6 +22,7 @@ export function renewing(
 	let deadline = firstDeadline;
 	let lost = false;
 	let renewal: Promise<void> | undefined;
+	const unanswered = new Set<Promise<unknown>>();
 	const held = (): boolean => {
 		if (!lost && performance.now() >= deadline) {
 			lost = true;
@@ -52,10 +53,24 @@ export function renewing(
 	return {
 		repository,
 		held,
+		awaiting: (operation) => {
+			unanswered.add(operation);
+			const answered = () => {
+				unanswered.delete(operation);
+			};
+			operation.then(answered, answered);
+			return operation;
+		},
 		release: async () => {
 			clearInterval(timer);
-			const release = () => giveUp(ctx, repository, folder, record);
+			const release = () =>
+				giveUp(ctx, repository, record).catch(() => undefined);
 			const pending = renewal;
+			if (unanswered.size > 0) {
+				// Not waited for: the caller has its answer to get.
+				void Promise.allSettled([...unanswered, pending]).then(release);
+				return;
+			}
 			if (pending) {
 				await gate.bounded(pending).catch(() => {
 					// Unanswered: if it lands after all, it must not leave a lock.

@@ -112,7 +112,13 @@ async function restore(
 				seen,
 			);
 			const given = gate.stream(checked);
-			await gate.race(() => target.write(entry.name, given, gate.options));
+			try {
+				await gate.race(() => target.write(entry.name, given, gate.options));
+			} catch (error) {
+				// A target may throw and leave its stream open.
+				given.cancel().catch(() => undefined);
+				throw error;
+			}
 			if (!seen.ended) {
 				await given.cancel().catch(() => undefined);
 				throw new TypeError(

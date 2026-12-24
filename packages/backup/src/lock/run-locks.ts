@@ -90,6 +90,10 @@ export async function withLock<T>(
 		);
 		try {
 			return await work(lease);
+		} catch (error) {
+			// Decided before the lock goes: an abort while it does changes nothing.
+			if (!gate.signal?.aborted) gate.committed = true;
+			throw error;
 		} finally {
 			await lease.release();
 		}
