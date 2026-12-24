@@ -285,6 +285,10 @@ if (latest) {
 - **Documents are written with `bypassDocumentValidation`**, so a document
   the validator would refuse today comes back as it was.
 
+To stop a `create` or a `restore`, pass it a `signal`: both `mongoSource` and
+`mongoTarget` honour it, even while the server does not answer —
+[aborting](docs/guide/errors.md#aborting-with-a-signal).
+
 ### Restore part of a backup with `restoreCollections`
 
 ```ts

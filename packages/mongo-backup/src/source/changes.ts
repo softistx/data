@@ -1,4 +1,5 @@
 import type { ChangeStream, Db, Document, Timestamp } from 'mongodb';
+import { raced } from '../abort';
 import { MongoBackupError, serverCode } from '../errors';
 import { EXACT, writeChange } from '../format/change';
 import type { Resume } from '../format/position';
@@ -33,6 +34,7 @@ export function changesOf(
 	until: Timestamp,
 	filter: CollectionFilter | undefined,
 	record: (resume: Resume) => void,
+	signal?: AbortSignal,
 ): ReadableStream<Uint8Array> {
 	let stream: ChangeStream | undefined;
 	let resume = from;
@@ -51,7 +53,10 @@ export function changesOf(
 					...EXACT,
 				});
 				for (;;) {
-					const event = (await stream.tryNext()) as Event | null;
+					const open = stream;
+					const event = (await raced(signal, () =>
+						open.tryNext(),
+					)) as Event | null;
 					// An empty read: the stream has caught up with now, past `until`.
 					if (event === null) {
 						resume = { startAfter: stream.resumeToken as Document };
@@ -74,7 +79,9 @@ export function changesOf(
 					}
 				}
 			} catch (error) {
-				await stream?.close().catch(() => undefined);
+				const closing = stream?.close().catch(() => undefined);
+				// Not waited for once aborted: the read it ends may hold it.
+				if (!signal?.aborted) await closing;
 				controller.error(lost(error));
 			}
 		},

@@ -5,6 +5,7 @@ import {
 	type Document,
 	type Timestamp,
 } from 'mongodb';
+import { cleanUp, raced } from '../abort';
 import { MongoBackupError, serverCode } from '../errors';
 import type { Metadata } from '../format/metadata';
 import { type CollectionFilter, type Listed, listed } from './collections';
@@ -21,9 +22,15 @@ export interface Described extends Listed {
 }
 
 /** Its indexes, `_id` apart, as `listIndexes` gave them less `v` and `ns`. */
-async function indexesOf(db: Db, collection: Listed): Promise<Document[]> {
+async function indexesOf(
+	db: Db,
+	collection: Listed,
+	signal: AbortSignal | undefined,
+): Promise<Document[]> {
 	if (collection.type === 'view') return [];
-	const indexes = await db.collection(collection.name).listIndexes().toArray();
+	const indexes = await raced(signal, () =>
+		db.collection(collection.name).listIndexes().toArray(),
+	);
 	return indexes
 		.filter((index) => index['name'] !== '_id_')
 		.map(({ v: _v, ns: _ns, ...index }) => index);
@@ -36,11 +43,12 @@ async function indexesOf(db: Db, collection: Listed): Promise<Document[]> {
 export async function describe(
 	db: Db,
 	filter: CollectionFilter | undefined,
+	signal?: AbortSignal,
 ): Promise<Described[] | undefined> {
 	const found: Described[] = [];
 	try {
-		for (const collection of await listed(db, filter)) {
-			const indexes = await indexesOf(db, collection);
+		for (const collection of await listed(db, filter, signal)) {
+			const indexes = await indexesOf(db, collection, signal);
 			found.push({
 				...collection,
 				metadata: {
@@ -63,12 +71,18 @@ export async function describe(
  * collection no one has, which reads nothing and is the read whose reply
  * carries that time — rather than whenever the first entry is opened.
  */
-async function pin(db: Db): Promise<{ session: ClientSession; at: Timestamp }> {
+async function pin(
+	db: Db,
+	signal: AbortSignal | undefined,
+): Promise<{ session: ClientSession; at: Timestamp }> {
+	signal?.throwIfAborted();
 	const session = db.client.startSession({ snapshot: true });
 	try {
-		await db
-			.collection(`nxgt-snapshot-${crypto.randomUUID()}`)
-			.distinct('_id', {}, { session });
+		await raced(signal, () =>
+			db
+				.collection(`nxgt-snapshot-${crypto.randomUUID()}`)
+				.distinct('_id', {}, { session }),
+		);
 		const at = (session as { snapshotTime?: Timestamp }).snapshotTime;
 		if (!at) {
 			throw new MongoBackupError(
@@ -79,7 +93,7 @@ async function pin(db: Db): Promise<{ session: ClientSession; at: Timestamp }> {
 		}
 		return { session, at };
 	} catch (error) {
-		await session.endSession();
+		await cleanUp(signal, () => session.endSession());
 		throw error;
 	}
 }
@@ -101,14 +115,17 @@ const same = (a: Described[] | undefined, b: Described[] | undefined) =>
 export async function pinnedCatalog(
 	db: Db,
 	filter: CollectionFilter | undefined,
+	signal?: AbortSignal,
 ): Promise<{ session: ClientSession; at: Timestamp; catalog: Described[] }> {
 	for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-		const before = await describe(db, filter);
-		const pinned = await pin(db);
-		const after = await describe(db, filter).catch(async (error: unknown) => {
-			await pinned.session.endSession();
-			throw error;
-		});
+		const before = await describe(db, filter, signal);
+		const pinned = await pin(db, signal);
+		const after = await describe(db, filter, signal).catch(
+			async (error: unknown) => {
+				await cleanUp(signal, () => pinned.session.endSession());
+				throw error;
+			},
+		);
 		if (same(before, after)) {
 			return { ...pinned, catalog: after as Described[] };
 		}

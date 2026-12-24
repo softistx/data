@@ -306,6 +306,29 @@ repositories, `tmpDir` — when it is called, so none of `defineBackup`'s or
   `PARTIAL`, … — are its own `BackupError`, documented with it:
   [errors](https://github.com/softistx/data/blob/develop/packages/backup/docs/guide/errors.md).
 
+## Aborting with a `signal`
+
+`mongoSource` and `mongoTarget` honour the `signal` that `@softistx/backup`'s
+`create` and `restore` take, which then reject with a `BackupError` of code
+`ABORTED` — even while the server does not answer:
+
+```ts
+await backups.create(mongoSource({ db }), { signal: AbortSignal.timeout(30 * 60_000) });
+```
+
+Cursors, change streams and the snapshot session are closed, and staging
+collections and staged files are removed, each given at most 5 seconds.
+
+- A command already sent keeps running until the server answers it, or the
+  client's `timeoutMS` does; one that lands late has its staging collection
+  dropped again.
+- A rename, a view's creation or a change already sent may land: a renamed
+  collection is then there, whole.
+- Changes already applied by an incremental restore stay applied.
+
+`mongoBackups`' `run`, `restore` and `drill`, and `restoreCollections`, take
+no signal yet: use [the lower level](../../README.md#lower-level).
+
 ## A handler for a scheduled job
 
 `run` already starts a new chain on `HISTORY_LOST`. What is left: skip a

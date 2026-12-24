@@ -1,3 +1,4 @@
+import { type Gate, gateOf, underGate } from '../abort/gate';
 import { type BackupContext, keyOf, repositoryOf } from '../backups/context';
 import { type At, fetchManifest, MANIFEST } from '../backups/read';
 import { BackupError } from '../errors/backup-error';
@@ -34,6 +35,11 @@ export interface PruneOptions {
 	incompleteAfter?: number | undefined;
 	/** The moment the policy is applied at. Now by default. */
 	now?: Date | undefined;
+	/**
+	 * Ends the call with `ABORTED`, even while the repository does not answer:
+	 * what it had not yet removed stays.
+	 */
+	signal?: AbortSignal | undefined;
 }
 
 /** What `prune` removed — or, with `dryRun`, would remove. */
@@ -81,6 +87,7 @@ async function parentOfUnreadable(
 	ctx: BackupContext,
 	repository: Repository,
 	id: string,
+	gate: Gate,
 ): Promise<string | undefined> {
 	const stream = await repository.get(keyOf(ctx, id, MANIFEST));
 	if (!stream) return undefined;
@@ -91,6 +98,8 @@ async function parentOfUnreadable(
 		const parent = (value as { parent?: unknown } | null)?.parent;
 		return isBackupId(parent) && parent < id ? parent : undefined;
 	} catch {
+		// An aborted read is not a manifest that names no parent.
+		gate.check();
 		return undefined;
 	}
 }
@@ -100,6 +109,7 @@ async function candidatesOf(
 	repository: Repository,
 	ids: readonly string[],
 	held: ReadonlySet<string>,
+	gate: Gate,
 ): Promise<{ candidates: Candidate[]; unreadable: string[] }> {
 	const candidates: Candidate[] = [];
 	const unreadable: string[] = [];
@@ -127,7 +137,7 @@ async function candidatesOf(
 				id,
 				createdAt: timeOfId(id),
 				storedSize: 0,
-				parent: (await parentOfUnreadable(ctx, repository, id)) ?? null,
+				parent: (await parentOfUnreadable(ctx, repository, id, gate)) ?? null,
 				held: true,
 				standIn: true,
 			});
@@ -165,6 +175,7 @@ async function removeBackup(
 	lease: Lease,
 	id: string,
 	keys: readonly string[],
+	gate: Gate,
 ): Promise<void> {
 	const manifest = `${ctx.backup}/${id}/${MANIFEST}`;
 	const ordered = [
@@ -172,6 +183,7 @@ async function removeBackup(
 		...keys.filter((k) => k !== manifest),
 	];
 	for (const key of ordered) {
+		gate.check();
 		if (!lease.held()) throw leaseLost(ctx, 'prune', id, repository.name);
 		await repository.delete(key);
 	}
@@ -188,8 +200,19 @@ export async function pruneBackups(
 	ctx: BackupContext,
 	options: PruneOptions,
 ): Promise<Pruned> {
+	const gate = gateOf(ctx, 'prune', options.signal);
+	return underGate(gate, () => prune(ctx, options, gate));
+}
+
+async function prune(
+	ctx: BackupContext,
+	options: PruneOptions,
+	gate: Gate,
+): Promise<Pruned> {
 	const incompleteAfter = checkOptions(ctx, options);
-	const repository = repositoryOf(ctx, options.from, 'prune');
+	const locked = repositoryOf(ctx, options.from, 'prune');
+	// The lock is taken and released on the repository itself.
+	const repository = gate.repository(locked);
 	const now = options.now ?? new Date();
 	const decide = async () => {
 		const byId = await scan(ctx, repository);
@@ -202,6 +225,7 @@ export async function pruneBackups(
 			repository,
 			complete.sort(),
 			held,
+			gate,
 		);
 		const incomplete = [...byId.keys()]
 			.filter((id) => !complete.includes(id))
@@ -228,7 +252,7 @@ export async function pruneBackups(
 		overSize: d.overSize,
 	});
 	if (options.dryRun) return result(await decide(), true);
-	return withLock(ctx, repository, 'prune', 'prune', async (lease) => {
+	const work = async (lease: Lease) => {
 		const decided = await decide();
 		for (const id of [
 			...decided.removed.map((d) => d.id),
@@ -240,8 +264,10 @@ export async function pruneBackups(
 				lease,
 				id,
 				decided.byId.get(id) ?? [],
+				gate,
 			);
 		}
 		return result(decided, false);
-	});
+	};
+	return withLock(ctx, locked, 'prune', 'prune', work, undefined, gate);
 }

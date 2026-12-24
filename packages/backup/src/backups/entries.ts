@@ -72,8 +72,12 @@ async function storeOne(
 ): Promise<{ entry: CatalogEntry; object?: StoredObject }> {
 	const file = join(run.folder, key);
 	try {
+		const opened = await run.gate.race(
+			() => entry.open(),
+			(late) => late.cancel(run.gate.signal?.reason),
+		);
 		const sealed = await sealToFile(
-			await entry.open(),
+			run.gate.stream(opened),
 			run.ctx.recipients,
 			file,
 		);
@@ -123,7 +127,9 @@ export async function storeEntries(
 	const objects: StoredObject[] = [];
 	const names = new Set<string>();
 	let reused = 0;
-	for await (const entry of source.entries(base?.since)) {
+	const { gate } = run;
+	const given = gate.iterate(source.entries(base?.since, gate.options));
+	for await (const entry of given) {
 		checkEntry(run, entry, names);
 		const known = base?.known.get(entry.name);
 		if (
@@ -142,7 +148,7 @@ export async function storeEntries(
 		else reused++;
 		if (nowhereLeft(run)) break;
 	}
-	const position = await source.position?.();
+	const position = await gate.race(() => source.position?.(gate.options));
 	if (!isOptionalText(position, POSITION_MAX)) {
 		throw new TypeError(
 			`create on "${run.ctx.backup}": the source gave a position that is ` +

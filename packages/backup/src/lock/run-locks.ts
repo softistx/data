@@ -1,5 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { type Gate, gateOf } from '../abort/gate';
 import type { BackupContext } from '../backups/context';
 import { BackupError } from '../errors/backup-error';
 import type { Repository } from '../repository/types';
@@ -16,6 +17,7 @@ export async function lockAll(
 	operation: LockRecord['operation'],
 	folder: string,
 	failed: Map<string, unknown>,
+	gate: Gate,
 ): Promise<Map<string, Lease>> {
 	const leases = new Map<string, Lease>();
 	await Promise.all(
@@ -23,7 +25,15 @@ export async function lockAll(
 			try {
 				leases.set(
 					repository.name,
-					await acquireLock(ctx, repository, operation, folder, operation),
+					await acquireLock(
+						ctx,
+						repository,
+						operation,
+						folder,
+						operation,
+						undefined,
+						gate,
+					),
 				);
 			} catch (error) {
 				failed.set(repository.name, error);
@@ -65,6 +75,7 @@ export async function withLock<T>(
 	call: string,
 	work: (lease: Lease) => Promise<T>,
 	overridden?: string[],
+	gate: Gate = gateOf(ctx, call, undefined),
 ): Promise<T> {
 	const folder = await mkdtemp(join(ctx.tmpDir, 'nxgt-backup-lock-'));
 	try {
@@ -75,6 +86,7 @@ export async function withLock<T>(
 			folder,
 			call,
 			overridden,
+			gate,
 		);
 		try {
 			return await work(lease);

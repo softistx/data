@@ -92,7 +92,7 @@ async function present(
  * in flight, since `write` only queues — it held +80 MB at 16 MiB parts.
  * A part S3 refuses is retried, then
  * the upload is aborted by Bun and `end()` rejects. A local read that fails
- * is the other way out, and there Bun has no abort: `end()` completes what
+ * — or an aborted `signal` — is the other way out, and there Bun has no abort: `end()` completes what
  * it was given, so that object is deleted straight after.
  */
 async function upload(
@@ -100,11 +100,13 @@ async function upload(
 	key: string,
 	file: string,
 	partSize: number,
+	signal: AbortSignal | undefined,
 ): Promise<void> {
 	const writer = client.file(key).writer({ partSize });
 	try {
 		const source = Bun.file(file);
 		for (let start = 0; start < source.size; start += partSize) {
+			signal?.throwIfAborted();
 			writer.write(await source.slice(start, start + partSize).bytes());
 			await writer.flush();
 		}
@@ -150,13 +152,13 @@ export function s3Repository(options: S3RepositoryOptions): Repository {
 		...(options.history
 			? { history: s3History(options.history, base, keyOf) }
 			: {}),
-		async put(key, file) {
+		async put(key, file, options) {
 			const target = keyOf(key);
 			const size = Bun.file(file).size;
 			if (size <= SINGLE_PUT_MAX_BYTES) {
 				await client.write(target, await Bun.file(file).bytes());
 			} else {
-				await upload(client, target, file, partSize);
+				await upload(client, target, file, partSize, options?.signal);
 			}
 			const stored = await client.file(target).stat();
 			if (stored.size !== size) {

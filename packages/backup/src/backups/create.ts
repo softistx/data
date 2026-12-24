@@ -1,5 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { type Gate, gateOf, underGate } from '../abort/gate';
 import { type Base, baseOf } from '../chain/base';
 import { decrypterFor } from '../crypto/keys';
 import { signBytes } from '../crypto/signing';
@@ -13,17 +14,14 @@ import {
 	type Manifest,
 } from '../format/manifest';
 import { lockAll, releaseAll } from '../lock/run-locks';
+import type { Repository } from '../repository/types';
 import type { BackupSource } from '../source/types';
-import type { BackupContext } from './context';
+import { type BackupContext, keyOf } from './context';
 import { nowhereLeft, type Stored, store, storeEntries } from './entries';
 import { MANIFEST, SIGNATURE } from './read';
 import { putAll, type Run } from './run';
 
-/**
- * What `create` stores: a full backup by default, or one that builds on
- * an earlier one — which needs a key, to read what that one recorded.
- */
-export type CreateOptions =
+type Kind =
 	| { kind?: 'full' | undefined }
 	| {
 			/**
@@ -37,6 +35,19 @@ export type CreateOptions =
 			/** Where to look for the backup to build on. The first repository by default. */
 			from?: string | undefined;
 	  };
+
+/**
+ * What `create` stores: a full backup by default, or one that builds on
+ * an earlier one — which needs a key, to read what that one recorded.
+ */
+export type CreateOptions = Kind & {
+	/**
+	 * Ends the call with `ABORTED` — even while a source or a repository does
+	 * not answer. No backup is then listed. Once the manifest is being put,
+	 * the call ends as it would have when any repository confirms it.
+	 */
+	signal?: AbortSignal | undefined;
+};
 
 /** What `create` stored. */
 export interface Created {
@@ -107,7 +118,36 @@ async function putManifest(run: Run, manifest: Manifest): Promise<void> {
 		await Bun.write(signatureFile, signBytes(run.ctx.signer, bytes));
 		await putAll(run, SIGNATURE, signatureFile);
 	}
-	await putAll(run, MANIFEST, manifestFile);
+	await commit(run, manifestFile);
+}
+
+/**
+ * Puts the manifest, which makes the backup exist: the last moment an abort
+ * stops `create`. From here a put is given time to answer, and one
+ * repository confirming it is a backup made. When none does before the
+ * signal ends the wait, the manifest is removed wherever it may still land.
+ */
+async function commit(run: Run, manifestFile: string): Promise<void> {
+	const { gate } = run;
+	gate.check();
+	const puts: { repository: Repository; key: string; put: Promise<void> }[] =
+		[];
+	await putAll(run, MANIFEST, manifestFile, (repository, key, file) => {
+		const put = repository.put(key, file);
+		puts.push({ repository, key, put });
+		return gate.bounded(put);
+	});
+	gate.committed = !nowhereLeft(run);
+	if (gate.committed || !gate.signal?.aborted) return;
+	const key = keyOf(run.ctx, run.id, MANIFEST);
+	await Promise.all(
+		puts.map(({ repository, put }) => {
+			const remove = () => repository.delete(key);
+			void put.then(remove).catch(() => undefined);
+			return gate.bounded(remove()).catch(() => undefined);
+		}),
+	);
+	gate.check();
 }
 
 function kindOf(ctx: BackupContext, options: CreateOptions): BackupKind {
@@ -183,6 +223,16 @@ export async function createBackup(
 	source: BackupSource,
 	options: CreateOptions = {},
 ): Promise<Created> {
+	const gate = gateOf(ctx, 'create', options.signal);
+	return underGate(gate, () => create(ctx, source, options, gate));
+}
+
+async function create(
+	ctx: BackupContext,
+	source: BackupSource,
+	options: CreateOptions,
+	gate: Gate,
+): Promise<Created> {
 	if (ctx.trusted.length > 0 && !ctx.signer) {
 		throw new TypeError(
 			`create on "${ctx.backup}": trusted keys are set but no signing key, ` +
@@ -206,18 +256,23 @@ export async function createBackup(
 		failed: new Map(),
 		leases: new Map(),
 		kind,
+		gate,
 	};
+	gate.id = run.id;
 	try {
-		run.leases = await lockAll(ctx, 'create', folder, run.failed);
+		run.leases = await lockAll(ctx, 'create', folder, run.failed, gate);
 		const base =
 			chained && decrypter && !nowhereLeft(run)
-				? await baseOf(run, {
-						kind: chained.kind,
-						from: chained.from,
-						decrypter,
-						sourceKind: source.kind,
-						path: join(folder, 'base.age'),
-					})
+				? await baseOf(
+						{ ...run, ctx: gate.scope(ctx) },
+						{
+							kind: chained.kind,
+							from: chained.from,
+							decrypter,
+							sourceKind: source.kind,
+							path: join(folder, 'base.age'),
+						},
+					)
 				: undefined;
 		const stored = nowhereLeft(run)
 			? { entries: [], objects: [], reused: 0, position: undefined }

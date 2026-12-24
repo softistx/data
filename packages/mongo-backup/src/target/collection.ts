@@ -1,4 +1,5 @@
 import { BSON, type Db, type Document, type IndexDescription } from 'mongodb';
+import { cleanUp, raced } from '../abort';
 import { MongoBackupError, serverCode } from '../errors';
 import { bsonDocuments } from '../format/bson-stream';
 import { EXACT } from '../format/change';
@@ -47,28 +48,32 @@ export async function restoreView(
 	name: string,
 	metadata: Metadata,
 	replace: boolean,
+	signal?: AbortSignal,
 ): Promise<void> {
-	if (await exists(db, name)) {
+	if (await raced(signal, () => exists(db, name))) {
 		if (!replace) throw taken();
-		await dropIfThere(db, name);
+		await raced(signal, () => dropIfThere(db, name));
 	}
-	await db.createCollection(name, metadata.options);
+	await raced(signal, () => db.createCollection(name, metadata.options));
 }
 
 async function insertAll(
 	db: Db,
 	staging: string,
 	stream: ReadableStream<Uint8Array>,
+	writing: (work: () => Promise<unknown>) => Promise<unknown>,
 ): Promise<void> {
 	const collection = db.collection(staging);
 	let batch: Document[] = [];
 	let bytes = 0;
 	const flush = async () => {
 		if (batch.length === 0) return;
-		await collection.insertMany(batch, {
-			bypassDocumentValidation: true,
-			ordered: true,
-		});
+		await writing(() =>
+			collection.insertMany(batch, {
+				bypassDocumentValidation: true,
+				ordered: true,
+			}),
+		);
 		batch = [];
 		bytes = 0;
 	};
@@ -94,31 +99,43 @@ export async function restoreCollection(
 	metadata: Metadata,
 	stream: ReadableStream<Uint8Array>,
 	replace: boolean,
+	signal?: AbortSignal,
 ): Promise<void> {
-	if (!replace && (await exists(db, name))) {
+	if (!replace && (await raced(signal, () => exists(db, name)))) {
 		await stream.cancel();
 		throw taken();
 	}
 	const staging = `nxgt-restore-${crypto.randomUUID()}`;
+	const discard = () =>
+		cleanUp(signal, () => dropIfThere(db, staging)).catch(() => undefined);
+	// A write abandoned by an abort may still land, after the collection was
+	// dropped, and would make it again: it is dropped once more then.
+	const writing = <T>(work: () => Promise<T>) => raced(signal, work, discard);
 	try {
-		await db.createCollection(staging, metadata.options);
-		await insertAll(db, staging, stream);
+		await writing(() => db.createCollection(staging, metadata.options));
+		await insertAll(db, staging, stream, writing);
 		if (metadata.indexes.length > 0) {
-			await db
-				.collection(staging)
-				.createIndexes(metadata.indexes as IndexDescription[]);
+			await writing(() =>
+				db
+					.collection(staging)
+					.createIndexes(metadata.indexes as IndexDescription[]),
+			);
 		}
 		// The server renames over a collection, never over a view: with
 		// `replace`, one there is dropped first — once the documents landed.
-		if (replace && (await isView(db, name))) await dropIfThere(db, name);
-		await db
-			.collection(staging)
-			.rename(name, { dropTarget: replace })
-			.catch((error: unknown) => {
-				throw serverCode(error) === NAMESPACE_EXISTS ? taken() : error;
-			});
+		if (replace && (await raced(signal, () => isView(db, name)))) {
+			await raced(signal, () => dropIfThere(db, name));
+		}
+		await writing(() =>
+			db
+				.collection(staging)
+				.rename(name, { dropTarget: replace })
+				.catch((error: unknown) => {
+					throw serverCode(error) === NAMESPACE_EXISTS ? taken() : error;
+				}),
+		);
 	} catch (error) {
-		await dropIfThere(db, staging).catch(() => undefined);
+		await discard();
 		throw error;
 	}
 }

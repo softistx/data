@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Decrypter } from 'age-encryption';
+import { type Gate, gateOf, underGate } from '../abort/gate';
 import { chainOf, openEntry } from '../chain/view';
 import { decrypterFor } from '../crypto/keys';
 import type { Manifest, StoredObject } from '../format/manifest';
@@ -17,6 +18,8 @@ export interface VerifyOptions {
 	 * decrypted, decompressed and checked against what the source gave.
 	 */
 	identities?: readonly string[] | undefined;
+	/** Ends the call with `ABORTED`, even while a repository does not answer. */
+	signal?: AbortSignal | undefined;
 }
 
 /** What `verify` checked. */
@@ -62,6 +65,7 @@ async function openAll(
 	chain: ReadonlyMap<string, Manifest>,
 	decrypter: Decrypter,
 	file: string,
+	gate: Gate,
 ): Promise<StoredObject[]> {
 	const manifest = chain.get(at.id) as Manifest;
 	const catalog = await fetchCatalog(ctx, at, manifest, decrypter, file);
@@ -75,7 +79,7 @@ async function openAll(
 			decrypter,
 			file,
 		);
-		for await (const _ of stream) {
+		for await (const _ of gate.stream(stream)) {
 			// Read to the end: the checks run as the bytes go through.
 		}
 		checked.push(object);
@@ -96,6 +100,16 @@ export async function verifyBackup(
 	id: string,
 	options: VerifyOptions = {},
 ): Promise<Verified> {
+	const gate = gateOf(ctx, 'verify', options.signal, id);
+	return underGate(gate, () => verify(gate.scope(ctx), id, options, gate));
+}
+
+async function verify(
+	ctx: BackupContext,
+	id: string,
+	options: VerifyOptions,
+	gate: Gate,
+): Promise<Verified> {
 	const at: At = {
 		call: 'verify',
 		id,
@@ -111,7 +125,7 @@ export async function verifyBackup(
 	try {
 		const file = join(folder, 'object.age');
 		const checked = decrypter
-			? await openAll(ctx, at, chain, decrypter, file)
+			? await openAll(ctx, at, chain, decrypter, file, gate)
 			: await stageAll(ctx, at, chain, file);
 		return {
 			id,

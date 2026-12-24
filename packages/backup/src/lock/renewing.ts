@@ -1,3 +1,4 @@
+import type { Gate } from '../abort/gate';
 import type { BackupContext } from '../backups/context';
 import type { Repository } from '../repository/types';
 import { giveUp, type Lease, type LockRecord, writeLock } from './record';
@@ -16,6 +17,7 @@ export function renewing(
 	folder: string,
 	record: LockRecord,
 	firstDeadline: number,
+	gate: Gate,
 ): Lease {
 	let deadline = firstDeadline;
 	let lost = false;
@@ -52,8 +54,15 @@ export function renewing(
 		held,
 		release: async () => {
 			clearInterval(timer);
-			await renewal;
-			await giveUp(ctx, repository, folder, record);
+			const release = () => giveUp(ctx, repository, folder, record);
+			const pending = renewal;
+			if (pending) {
+				await gate.bounded(pending).catch(() => {
+					// Unanswered: if it lands after all, it must not leave a lock.
+					void pending.then(release);
+				});
+			}
+			await gate.bounded(release()).catch(() => undefined);
 		},
 	};
 }

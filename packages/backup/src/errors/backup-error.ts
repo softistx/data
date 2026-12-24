@@ -8,7 +8,8 @@ export type BackupErrorCode =
 	| 'NOT_STORED'
 	| 'LOCKED'
 	| 'LEASE_LOST'
-	| 'AMBIGUOUS';
+	| 'AMBIGUOUS'
+	| 'ABORTED';
 
 /** How one repository took a backup: stored, or the error that stopped it. */
 export type RepositoryOutcome =
@@ -57,6 +58,11 @@ export interface BackupErrorOptions {
  *   `create`, a repository's outcome, without a manifest there.
  * - `AMBIGUOUS`: `unhide` found several manifests that differ, which no
  *   signature settles; `versions` lists them. Nothing was written.
+ * - `ABORTED`: the `signal` given to `create`, `verify`, `restore` or
+ *   `prune` aborted before the call was done; `cause` is its `reason`. Not a
+ *   failure of a repository: an aborted `create` lists no backup. In a
+ *   `PARTIAL`, it is the outcome of a repository that had not confirmed the
+ *   manifest when the signal aborted.
  *
  * The message names the call, the definition and the repository, never an
  * entry's name, a key or anything read from a source.

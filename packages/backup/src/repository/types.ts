@@ -18,8 +18,16 @@ export interface Repository {
 	 * makes them. One that rejects may leave part of an object under `key`
 	 * for a moment — never a key a manifest names, since the manifest goes
 	 * last and only to a repository that took everything. Overwrites.
+	 *
+	 * `options.signal` is the caller's: a put may stop when it aborts, and
+	 * reject. One that cannot is left to answer on its own — it is no longer
+	 * waited for, and what it then stored is deleted.
 	 */
-	put(key: string, file: string): Promise<void>;
+	put(
+		key: string,
+		file: string,
+		options?: { signal?: AbortSignal | undefined },
+	): Promise<void>;
 	/** The bytes under `key`, or `undefined` when there are none. */
 	get(key: string): Promise<ReadableStream<Uint8Array> | undefined>;
 	/** Every key that starts with `prefix`, in any order. */

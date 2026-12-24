@@ -1,4 +1,5 @@
 import { BSON, type Db, type Document } from 'mongodb';
+import { raced } from '../abort';
 import { MongoBackupError } from '../errors';
 
 /** Which collections a backup reads: their names, or a test on each name. */
@@ -38,8 +39,10 @@ const UNSUPPORTED_TYPE = () =>
 export async function refuseTimeSeries(
 	db: Db,
 	filter: CollectionFilter | undefined,
+	signal?: AbortSignal,
 ): Promise<void> {
-	for (const info of await db.listCollections().toArray()) {
+	const all = await raced(signal, () => db.listCollections().toArray());
+	for (const info of all) {
 		if (takes(filter, info.name) && info.type === 'timeseries') {
 			throw UNSUPPORTED_TYPE();
 		}
@@ -54,8 +57,11 @@ export async function refuseTimeSeries(
 export async function listed(
 	db: Db,
 	filter: CollectionFilter | undefined,
+	signal?: AbortSignal,
 ): Promise<Listed[]> {
-	const all = await db.listCollections({}, { nameOnly: false }).toArray();
+	const all = await raced(signal, () =>
+		db.listCollections({}, { nameOnly: false }).toArray(),
+	);
 	const found: Listed[] = [];
 	for (const info of all) {
 		if (!takes(filter, info.name)) continue;
