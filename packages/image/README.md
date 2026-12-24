@@ -37,15 +37,15 @@ bun add pdfjs-dist @napi-rs/canvas   # optional: only for @softistx/image/pdf
 - `@softistx/s3`: **optional** peer, needed only for the `/s3` subpath. The root
   entry never imports it.
 - `pdfjs-dist` `^6.5.0` and `@napi-rs/canvas` `^1.1.0`: **optional** peers, needed
-  only for the `/pdf` subpath (a thumbnail of a PDF). Prebuilt binaries, no
-  system binary; the root entry never imports them.
+  only for the `/pdf` subpath (pages and text of a PDF; text alone needs `pdfjs-dist`
+  only). Prebuilt binaries, no system binary; the root entry never imports them.
 
 ## Subpaths
 
 | Subpath | Exports |
 | --- | --- |
 | `@softistx/image` | `defineImageSet`, `renderImage`, `stripImage`, `cropFromQuery`, `ImageError`, and the types `RenderOptions`, `RenderedImage`, `RenderFormat`, `RenderFormatOption`, `FillSize`, `InsideSize`, `StripOptions`, `CropRect`, `ImageSet`, `ImageSetOptions`, `ImageFormat`, `ImageContentType`, `ProcessOptions`, `CropBox`, `ProcessedImage`, `ImageVariant`, `ImageInput`, `ImageErrorCode`, `ImageErrorReason` |
-| `@softistx/image/pdf` | `renderPdfFirstPage`, and the types `PdfRenderOptions`, `PdfRenderedImage`, `PdfInput` (needs `pdfjs-dist` and `@napi-rs/canvas`) |
+| `@softistx/image/pdf` | `renderPdfPage`, `renderPdfFirstPage`, `extractPdfText`, and the types `PdfRenderOptions`, `PdfPageRenderOptions`, `PdfRenderedImage`, `PdfTextOptions`, `PdfText`, `PdfInput` (needs `pdfjs-dist`, and `@napi-rs/canvas` to draw) |
 | `@softistx/image/s3` | `bindImageStore`, `uploadImage`, and the types `ImageStore`, `StoredImage`, `StoredVariant` (needs `@softistx/s3`) |
 
 ## Process an upload
@@ -249,26 +249,34 @@ branch no longer sees it. A wrong kind of option (an unknown `format` or `fit`,
 or `quality` with PNG, explicit or through `format: 'same'` on a PNG upload)
 stays a `TypeError`.
 
-## Thumbnail of a PDF
+## PDF pages and text
 
-`renderPdfFirstPage` draws page 1 of a PDF as JPEG, WebP or PNG, with the same
-inputs, limits and refusals as `renderImage`. Install the optional peers first:
+`renderPdfPage` draws a page of a PDF as JPEG, WebP or PNG
+(`renderPdfFirstPage` is page 1, for a thumbnail), and `extractPdfText` reads
+its text layer. Install the optional peers first:
 `bun add pdfjs-dist @napi-rs/canvas`.
 
 ```ts
-import { renderPdfFirstPage } from '@softistx/image/pdf';
+import { extractPdfText, renderPdfPage } from '@softistx/image/pdf';
 
-const { bytes, width, height, contentType, source } = await renderPdfFirstPage(
-	await request.blob(),
-	{ width: 256, format: 'webp' }, // height follows the page's ratio
-);
+const pdf = await request.blob();
+const { bytes, contentType, source } = await renderPdfPage(pdf, {
+	page: 2, // from 1, default 1
+	width: 256, // height follows the page's ratio
+	format: 'webp',
+});
 // source: { format: 'pdf', pages, width, height } (the page, in points)
+
+const { text, pages, truncated } = await extractPdfText(pdf, {
+	maxTextBytes: 256 * 1024,
+});
+// pages separated by '\f'; '' for a scan, so you can run OCR instead
 ```
 
-The page is drawn on white at `width` (a vector page is never stretched);
-`height` is an optional cap. Bytes without a `%PDF-` header are
-`UNSUPPORTED_TYPE`, a damaged or password-protected PDF is `UNDECODABLE`. See
-[Thumbnail of a PDF](docs/guide/pdf.md).
+Bytes without a `%PDF-` header are `UNSUPPORTED_TYPE`, a damaged or
+password-protected PDF is `UNDECODABLE`, a page the document does not have is
+`INVALID_OPTIONS`. See [PDF pages and text](docs/guide/pdf.md), with the limits
+of the text's reading order.
 
 ## Output and metadata
 
@@ -397,10 +405,13 @@ type StripOptions<F> = {
 };
 ```
 
-### `renderPdfFirstPage(input, options)` (`@softistx/image/pdf`)
+### `renderPdfPage`, `renderPdfFirstPage`, `extractPdfText` (`@softistx/image/pdf`)
 
-`<F extends 'jpeg' | 'webp' | 'png'>(input: ImageInput, options: PdfRenderOptions<F>) => Promise<PdfRenderedImage<F>>`.
-See [Thumbnail of a PDF](#thumbnail-of-a-pdf).
+- `renderPdfPage<F>(input: ImageInput, options: PdfPageRenderOptions<F>) => Promise<PdfRenderedImage<F>>`
+- `renderPdfFirstPage<F>(input: ImageInput, options: PdfRenderOptions<F>) => Promise<PdfRenderedImage<F>>`
+- `extractPdfText(input: ImageInput, options?: PdfTextOptions) => Promise<PdfText>`
+
+See [PDF pages and text](#pdf-pages-and-text).
 
 ```ts
 type PdfRenderOptions<F extends RenderFormat = RenderFormat> = {
@@ -412,12 +423,26 @@ type PdfRenderOptions<F extends RenderFormat = RenderFormat> = {
 	maxPixels?: number; // default 25 000 000
 	signal?: AbortSignal;
 };
+type PdfPageRenderOptions<F extends RenderFormat = RenderFormat> =
+	PdfRenderOptions<F> & { page?: number }; // from 1, default 1
 type PdfRenderedImage<F extends RenderFormat = RenderFormat> = {
-	source: { format: 'pdf'; pages: number; width: number; height: number }; // page 1, in points
+	source: { format: 'pdf'; pages: number; width: number; height: number }; // the drawn page, in points
 	bytes: Uint8Array;
 	width: number;
 	height: number;
 	contentType: 'image/jpeg' | 'image/webp' | 'image/png'; // follows F
+};
+type PdfTextOptions = {
+	maxTextBytes?: number; // default 1 MiB, of UTF-8
+	maxPages?: number; // default 1000
+	maxBytes?: number; // the PDF, default 5 MiB
+	signal?: AbortSignal;
+};
+type PdfText = {
+	text: string; // '\f' between pages
+	pages: number;
+	pagesRead: number;
+	truncated: boolean;
 };
 ```
 
@@ -514,11 +539,11 @@ check failed. Every one is thrown before anything is stored.
 | `code` | `reason` | When |
 | --- | --- | --- |
 | `TOO_LARGE` | `bytes`, `pixels` | the upload is over `maxBytes`, or claims more than `maxPixels` |
-| `UNSUPPORTED_TYPE` | `format`, `heic-unavailable` | the first bytes are not a JPEG, PNG, WebP or HEIC (a PDF for `renderPdfFirstPage`), a HEIC on a machine that cannot decode one (Linux), or a format this machine cannot decode |
+| `UNSUPPORTED_TYPE` | `format`, `heic-unavailable` | the first bytes are not a JPEG, PNG, WebP or HEIC (a PDF for the `/pdf` calls), a HEIC on a machine that cannot decode one (Linux), or a format this machine cannot decode |
 | `UNDECODABLE` | `decode` | the format is right and the content is damaged or unsupported (for a PDF: damaged, password-protected or without a page) |
 | `TOO_SMALL` | `dimensions` | the short side, or the crop, is under `minSide`; for `renderImage`, the crop (or picture) is smaller than `width` x `height` on either side |
 | `INVALID_CROP` | `crop` | the `crop` is not three whole numbers of 0 or more (`{ x, y, width, height }` for `renderImage`), or does not fit the image |
-| `INVALID_OPTIONS` | `options` | a `renderImage` or `stripImage` option is out of range (a side over 8192, a bad `quality`, `maxBytes` or `maxPixels`) or inconsistent (`maxSide` beside `width`, no size in the exact mode) |
+| `INVALID_OPTIONS` | `options` | a `renderImage` or `stripImage` option is out of range (a side over 8192, a bad `quality`, `maxBytes` or `maxPixels`) or inconsistent (`maxSide` beside `width`, no size in the exact mode); or a `page` that `renderPdfPage` cannot draw |
 | `TOO_LARGE` | `dimensions` | with `fit: 'inside'` and no cap, a side of the output would be over 8192 pixels: pass `maxSide` |
 
 ```ts
@@ -623,7 +648,7 @@ Each is a `@ts-expect-error` case in `test/types/process.ts` or
 - [docs/README.md](docs/README.md): the index of the guides.
 - [Processing](docs/guide/processing.md): inputs, limits, the crop, memory, HEIC.
 - [Rendering](docs/guide/rendering.md): `renderImage`, rectangle crops, JPEG, never enlarging.
-- [Thumbnail of a PDF](docs/guide/pdf.md): `renderPdfFirstPage`, the optional peers, refusals.
+- [PDF pages and text](docs/guide/pdf.md): `renderPdfPage`, `extractPdfText`, the optional peers, refusals, reading order.
 - [Storing](docs/guide/storing.md): bucket keys, the fresh-id recipe, serving.
 - [docs/troubleshooting.md](docs/troubleshooting.md): the messages a consumer sees, and their fixes.
 - [docs/roadmap.md](docs/roadmap.md): what is next.

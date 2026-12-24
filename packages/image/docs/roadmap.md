@@ -15,7 +15,11 @@ item shipped in is the only number on this page.
 - **A thumbnail of a PDF** — built, released with the next minor.
   `@softistx/image/pdf` `renderPdfFirstPage` draws page 1 of a PDF as JPEG,
   WebP or PNG on pdf.js and `@napi-rs/canvas` (optional peers), encoded by
-  `Bun.Image`. Other pages and a text layer are not planned yet.
+  `Bun.Image`.
+
+- **Any page of a PDF, and its text** — built, released with the next minor.
+  `renderPdfPage` draws the page asked for, and `extractPdfText` returns the
+  text layer, capped in bytes and in pages, empty for a scan.
 
 ## Next
 
