@@ -176,20 +176,58 @@ describe('local queues', () => {
 		await local.close();
 	});
 
-	test('keepFailed drops a failed job once it is old enough, when the next one finishes', async () => {
+	test('a failed job past keepFailed goes while a worker is there, with no other job finishing', async () => {
 		const t = stepped(queues.fails);
 		const worker = t.queue.work(() => {
 			throw new Error('x');
 		});
 		await t.queue.add({ n: 1 }, { id: 'old' });
 		await worker.idle();
+		t.advance(999);
 		expect((await t.queue.get('old'))?.state).toBe('failed');
-		t.advance(1000);
-		await t.queue.add({ n: 2 }, { id: 'new' });
-		await worker.idle();
+		t.advance(1);
 		expect(await t.queue.get('old')).toBeUndefined();
-		expect((await t.queue.get('new'))?.state).toBe('failed');
 		t.close();
+	});
+
+	test('a failed job past keepFailed stays while no worker runs, and goes when one starts', async () => {
+		const t = stepped(queues.fails);
+		const worker = t.queue.work(() => {
+			throw new Error('x');
+		});
+		await t.queue.add({ n: 1 }, { id: 'old' });
+		await worker.idle();
+		await worker.close();
+		t.advance(5000);
+		expect((await t.queue.get('old'))?.state).toBe('failed');
+		t.queue.work(() => {});
+		expect(await t.queue.get('old')).toBeUndefined();
+		t.close();
+	});
+
+	test('the timer alone drops a completed job past its age', async () => {
+		const local = localQueues({
+			queues: {
+				brief: defineQueue({
+					name: 'brief',
+					schema: z.object({ n: z.number() }),
+					keepCompleted: { age: 50 },
+				}),
+			},
+		});
+		local.queues.brief.work(() => {});
+		const handle = await local.queues.brief.add({ n: 1 });
+		await handle.finished();
+		expect((await local.queues.brief.get(handle.id))?.state).toBe('completed');
+		const deadline = Date.now() + 2000;
+		while (
+			Date.now() < deadline &&
+			(await local.queues.brief.get(handle.id)) !== undefined
+		) {
+			await Bun.sleep(10);
+		}
+		expect(await local.queues.brief.get(handle.id)).toBeUndefined();
+		await local.close();
 	});
 
 	test('a group runs one job at a time under its cap, other groups beside it', async () => {

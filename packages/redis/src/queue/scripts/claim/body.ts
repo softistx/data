@@ -1,6 +1,7 @@
 import { GCRA_FN } from '../../../rate-limit/gcra';
 import { GROUP_FN } from '../groups/groups';
 import { SCHEDULE_FIELDS, SCHEDULE_SOUND_FN } from '../schedule/schedule';
+import { TRIM_FN } from '../trim';
 import { WAKE_FN } from '../wake';
 import { CLAIM_STEPS_FN } from './steps';
 
@@ -54,8 +55,10 @@ end
  * `paused` (KEYS[9]), `rate` (KEYS[10], the queue-wide GCRA state),
  * `schedules` (KEYS[11]), `groupsReady` (KEYS[12]) and `groupsQueued`
  * (KEYS[13])).
- * `claim(n, lease, tokens, now, rate, sprefix)` takes a table of at least `n`
- * tokens, one per slot, and the schedule-hash key prefix, and returns
+ * `claim(n, lease, tokens, now, rate, sprefix, completed_age, failed_age)`
+ * takes a table of at least `n`
+ * tokens, one per slot, the schedule-hash key prefix and the retention ages
+ * (see `retentionArgs`), and returns
  * `{jobs, stalled, invalid, next, due}`, each job being
  * `{id, data, attempt, attempts, token, timeout}` (`timeout` in ms, `-1` for
  * none), and `due` the schedules to fire (see below):
@@ -66,6 +69,8 @@ end
  *    score rebuilt from its stored `priority` and a fresh `INCR seq`,
  *    otherwise to `failed` as `LeaseLapsed`;
  * 2. promotes up to 1000 due `delayed` ids to `ready`;
+ *    then drops up to 100 `completed` and 100 `failed` jobs past their age
+ *    (`trim`), paused or rate-limited too;
  * 3. pops up to `n` from `ready`, marking each `active` with its token,
  *    `attempt + 1` and a lease ending at `now + lease`. While `paused`
  *    exists (1 and 2 still run, so `counts` stays honest) it pops nothing.
@@ -171,11 +176,15 @@ local function due_schedules(sprefix, now)
 	return out
 end
 ${CLAIM_STEPS_FN}
-local function claim(n, lease, tokens, now, rate, sprefix)
+${TRIM_FN}
+local function claim(n, lease, tokens, now, rate, sprefix, completed_age, failed_age)
 	local jobs, invalid = {}, {}
 	local scheduled = due_schedules(sprefix, now)
 	local stalled = reclaim(now, invalid)
 	promote(now, invalid)
+	-- By age only: the count rule can only be broken by a completion, which trims it.
+	if completed_age >= 0 then trim(KEYS[4], now, completed_age, -1) end
+	if failed_age >= 0 then trim(KEYS[5], now, failed_age, -1) end
 	local paused = redis.call('EXISTS', KEYS[9]) == 1
 	local admit = admitted(n, paused, rate)
 	local function begin(id, g)

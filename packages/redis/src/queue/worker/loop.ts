@@ -89,6 +89,7 @@ export async function loop<S extends z.ZodType>(
 				context.definition.rateLimit,
 				context.definition.groups,
 				context.definition.name,
+				context.definition,
 			);
 			retry = FIRST_RETRY;
 			announce(context, reply);

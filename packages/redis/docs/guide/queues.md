@@ -1126,6 +1126,30 @@ With `keepCompleted: false` a job is deleted the moment it completes, and its id
 is free again. Otherwise the id stays taken (so `add` deduplicates against it)
 until the job is trimmed.
 
+### When a job is trimmed
+
+Retention is applied by the queue's workers; no other timer runs:
+
+- **When a job settles**, the set it joins (`completed` or `failed`) is
+  trimmed: by age, then, for `completed`, by `count`.
+- **When a worker claims**, both sets are trimmed by age, whether or not there
+  is a job to take, and also while the queue is paused or rate-limited. An idle
+  worker claims at least every 5 seconds, so a job past its age goes then, even
+  on a queue where nothing else ever finishes. A worker whose slots are all busy
+  claims again when one of its jobs settles.
+
+One pass drops at most 100 jobs from each set, so a large backlog goes over
+several passes. A trimmed job is deleted with everything stored on it: payload,
+result, error, progress and steps.
+
+**While no worker of the queue runs, nothing is trimmed**: finished jobs and
+their payloads stay in Redis past their age, until a worker starts. When a job
+holds something that must not outlive its use (a one-time link, personal data),
+delete it at once with `queue.remove(id)`, or keep a worker running.
+
+`get`, `list` and `counts` do not filter by age: a job past it that no pass has
+reached yet is still returned.
+
 ## Inspecting and repairing
 
 ```ts
@@ -1234,7 +1258,8 @@ await local.close(); // stops the workers and the schedules
   after the backoff up to `attempts` (a `JobError` chooses `retry` or
   `retryIn`); `timeout` and `cancel` abort the run's `signal`; `job.step` keeps
   its value across attempts and `job.key(name)` is `<queue>:<id>:<name>`;
-  `keepCompleted` and `keepFailed` apply. A debounce joins only a job that has
+  `keepCompleted` and `keepFailed` apply, and as with Redis a job past its age
+  goes only while a worker of the queue is open. A debounce joins only a job that has
   not started, as in Redis. The worker's events are the same except `stalled`,
   which needs a lease and is never emitted; `idle()` and `close({ grace })`
   behave the same (`idle()` answers at once on a closed worker).

@@ -77,6 +77,9 @@ export function pump(q: LocalState): void {
 			worker.idle.clear();
 		}
 	}
+	// A claim of the Redis engine trims too, so a job past its age goes with no
+	// other job finishing; with no worker, nothing does.
+	if (hasWorker(q)) prune(q);
 	sweepKeys(q, now);
 	arm(q);
 }
@@ -90,7 +93,10 @@ export function hasWorker(q: LocalState): boolean {
 	return false;
 }
 
-/** One timer per queue, for the earliest delayed job or schedule. */
+/**
+ * One timer per queue, for the earliest delayed job or schedule, or, with a
+ * worker, the next finished job to pass its age.
+ */
 function arm(q: LocalState): void {
 	if (q.timer !== undefined) clearTimeout(q.timer);
 	q.timer = undefined;
@@ -99,10 +105,29 @@ function arm(q: LocalState): void {
 		if (job.state === 'delayed') at = Math.min(at, job.runAt);
 	}
 	if (hasWorker(q)) at = Math.min(at, nextScheduleAt(q));
+	const expiry = hasWorker(q) ? nextExpiry(q) : Number.POSITIVE_INFINITY;
+	// Retention alone never keeps the process alive.
+	const background = !hasWorker(q) || at === Number.POSITIVE_INFINITY;
+	at = Math.min(at, expiry);
 	if (at === Number.POSITIVE_INFINITY) return;
 	const wait = Math.min(Math.max(at - q.now(), 0), MAX_TIMER_MS);
 	q.timer = setTimeout(() => pump(q), wait);
-	if (!hasWorker(q)) q.timer.unref?.();
+	if (background) q.timer.unref?.();
+}
+
+/** When the next finished job passes its age. */
+function nextExpiry(q: LocalState): number {
+	const { keepCompleted, keepFailed } = q.definition;
+	let at = Number.POSITIVE_INFINITY;
+	for (const job of q.jobs.values()) {
+		if (job.finished === undefined) continue;
+		if (job.state === 'failed') {
+			at = Math.min(at, job.finished + keepFailed);
+		} else if (job.state === 'completed' && keepCompleted !== false) {
+			at = Math.min(at, job.finished + keepCompleted.age);
+		}
+	}
+	return at;
 }
 
 /** Settles every `finished` waiting on `id`. */
