@@ -14,6 +14,7 @@
  * printed.
  */
 import { S3Client } from 'bun';
+import { checkS3Bucket } from '../src/repository/check/check-s3-bucket';
 import { s3Request } from '../src/repository/s3-request';
 
 function env(name: string): string {
@@ -76,6 +77,10 @@ const small = `${run}/small.age`;
 const big = `${run}/big.age`;
 const lock = `${run}/lock.json`;
 
+// What the package's own check answers, deleting a version by id included.
+await step('checkS3Bucket', async () =>
+	JSON.stringify(await checkS3Bucket(target, { prefix: run })),
+);
 await step('PUT (Bun client.write, no lock header)', async () => {
 	await client.write(small, new TextEncoder().encode('probe'));
 	return `stored ${(await client.file(small).stat()).size} bytes`;
@@ -115,11 +120,6 @@ await step('list versions after that DELETE', async () =>
 await step('GET the first version by id', () =>
 	first
 		? answer('GET', small, { versionId: first })
-		: Promise.resolve('skipped: versions not listed'),
-);
-await step('DELETE the locked version by id', () =>
-	first
-		? answer('DELETE', small, { versionId: first })
 		: Promise.resolve('skipped: versions not listed'),
 );
 await step('DELETE the multipart object without a version id', () =>

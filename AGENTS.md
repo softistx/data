@@ -747,7 +747,12 @@ runs Biome instead.
   `packages/s3/src/testing/seaweedfs.ts` (the pinned version and hashes) and
   the script. A download is checked against the SHA-256 pinned per asset. **Not MinIO** — measured 2026-09-18, `dl.min.io`
   answers `410 Gone` and the project is archived, so nothing in any repository
-  should plan around it. Five things about SeaweedFS were measured here and
+  should plan around it. The one exception
+  is opt-in: `packages/backup/src/repository/check/minio.spec.ts` runs
+  `checkS3Bucket` against MinIO's enforced rights and locks, in Docker, only
+  when `BACKUP_MINIO_IMAGE` names a local image holding `minio` and `mc`; CI
+  skips it. SeaweedFS with admin keys creates a missing bucket on a write, so
+  that check reads before it writes. Five things about SeaweedFS were measured here and
   every one of them is a line in `src/testing/weed.ts`: `-dir` must already exist,
   or it dies; 4.47 starts an **Iceberg** catalog on a fixed 8181 and a
   **Lance** namespace on a fixed 9101, either of which kills the process when

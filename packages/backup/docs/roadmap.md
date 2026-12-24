@@ -34,6 +34,10 @@ item shipped in is the only number on this page.
 
 ## Shipped
 
+- **Check that a bucket is set up for append-only backups** — 0.11.0:
+  `checkS3Bucket(target, { prefix, signal })` answers each point, rights,
+  versioning, default retention and whether a version can be deleted —
+  [checking the bucket](guide/repositories.md#checking-the-bucket).
 - **Stop a call with an `AbortSignal`** — 0.9.0: `create`, `restore`,
   `verify` and `prune` end with `ABORTED` even while a source, a target or a
   repository does not answer —

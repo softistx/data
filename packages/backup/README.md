@@ -442,6 +442,7 @@ const settings: BackupSource = {
 | `generateSigningKeys()` | a new Ed25519 key pair for `signing` and `trusted`: `{ privateKey, publicKey }`, PEM |
 | `localRepository({ path, name? })` | a repository in a local folder — a disk, a mounted volume, a share. `name` is `local` by default |
 | `s3Repository({ client, prefix?, name?, partSize?, appendOnly?, history? })` | a repository in an S3 bucket, AWS or compatible, through your own Bun `S3Client`. `name` is `s3` by default; `partSize` 16 MiB, 5 MiB at least. `appendOnly` is for a [versioned bucket whose credentials cannot destroy](docs/guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed); `history` is what `listHidden` and `unhide` read versions with. A `prefix` or `partSize` that could never work is a bare `TypeError` |
+| `checkS3Bucket(target, { prefix?, signal? })` | asks a bucket whether it is set up for `appendOnly`: rights, versioning, default retention, and whether a version can be deleted — [checking the bucket](docs/guide/repositories.md#checking-the-bucket). It writes one small object under `prefix` |
 | `directorySource({ path })` | every regular file under a folder, by relative path, sorted, each with a fingerprint, `size:mtimeNs:ctimeNs:ino` — none for a file changed in the last two seconds, which the next backup reads again. Symbolic links and empty folders are skipped |
 | `directoryTarget({ path, overwrite? })` | writes each entry to a file under a folder. Refuses an unsafe name, and an existing file unless `overwrite: true` |
 
@@ -533,7 +534,8 @@ Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com
 - **AWS S3 and Backblaze B2 are not confirmed yet.** Append-only mode was
   tried on MinIO only — [what has been tried](docs/guide/repositories.md#what-has-been-tried).
 - **`appendOnly` does not version the bucket.** On a bucket without
-  versioning a delete destroys, and nothing checks it. And credentials with
+  versioning a delete destroys, and only
+  [`checkS3Bucket`](docs/guide/repositories.md#checking-the-bucket) tells. And credentials with
   `s3:DeleteObject` and no deny of `s3:DeleteObjectVersion` may destroy an
   unlocked version — [the rights](docs/guide/repositories.md#the-rights).
 - **A backup brought back by `unhide` is pruned again** by the next `prune`

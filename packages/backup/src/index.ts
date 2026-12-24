@@ -19,6 +19,16 @@ export type {
 } from './errors/backup-error';
 export { BackupError } from './errors/backup-error';
 export type { BackupKind } from './format/manifest';
+export { checkS3Bucket } from './repository/check/check-s3-bucket';
+export type {
+	CheckS3BucketOptions,
+	S3BucketCheck,
+	S3BucketPoints,
+	S3CheckAnswer,
+	S3DefaultRetention,
+	S3DeleteVersionAnswer,
+	S3Versioning,
+} from './repository/check/types';
 export type { LocalRepositoryOptions } from './repository/local';
 export { localRepository } from './repository/local';
 export type { S3RepositoryOptions } from './repository/s3';
