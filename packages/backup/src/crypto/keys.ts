@@ -39,9 +39,7 @@ export function checkRecipients(
 }
 
 function isPostQuantum(recipient: string): boolean {
-	return (
-		recipient.startsWith('age1pq1') || recipient.startsWith('age1tagpq1')
-	);
+	return recipient.startsWith('age1pq1') || recipient.startsWith('age1tagpq1');
 }
 
 /** A fresh encrypter to `recipients`, which `checkRecipients` accepted. */
