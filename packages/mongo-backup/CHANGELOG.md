@@ -1,5 +1,16 @@
 # @softistx/mongo-backup
 
+## 0.8.0
+
+### Minor Changes
+
+- [#535](https://github.com/softistx/data/pull/535) [`03a4408`](https://github.com/softistx/data/commit/03a4408664298816604bd7d78d7f1ad7fcb23f0e) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `mongoSource` and `mongoTarget` honour the `signal` of `create` and `restore`, also while the server does not answer: cursors and sessions are closed, staging collections and staged files removed. That clean-up may still be running after the call has rejected, so keep the client open and the process alive for it. Needs the `@softistx/backup` release that adds the signal.
+
+### Patch Changes
+
+- Updated dependencies [[`03a4408`](https://github.com/softistx/data/commit/03a4408664298816604bd7d78d7f1ad7fcb23f0e)]:
+  - @softistx/backup@0.9.0
+
 ## 0.7.0
 
 ### Minor Changes
