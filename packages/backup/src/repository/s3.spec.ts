@@ -138,7 +138,11 @@ describe('s3Repository', () => {
 	test('a write the client reports and the store does not hold is refused', async () => {
 		const forgetful = new Proxy(client, {
 			get(target, property, receiver) {
-				if (property === 'write') return async () => 0;
+				// Signed for another key than the one asked, then read back.
+				if (property === 'presign') {
+					return (key: string, options: object) =>
+						target.presign(`elsewhere/${key}`, options);
+				}
 				const value = Reflect.get(target, property, receiver);
 				return typeof value === 'function' ? value.bind(target) : value;
 			},
@@ -153,9 +157,8 @@ describe('s3Repository', () => {
 	test('a short object is refused rather than taken whole', async () => {
 		const short = new Proxy(client, {
 			get(target, property, receiver) {
-				if (property === 'write') {
-					return (key: string, body: Uint8Array) =>
-						target.write(key, body.subarray(0, body.length - 1));
+				if (property === 'file') {
+					return () => ({ stat: async () => ({ size: 4 }) });
 				}
 				const value = Reflect.get(target, property, receiver);
 				return typeof value === 'function' ? value.bind(target) : value;

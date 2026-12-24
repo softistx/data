@@ -299,8 +299,9 @@ A host that must not be able to destroy its backups uses a versioned bucket
 with Object Lock and `appendOnly: true` —
 [append-only](docs/guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
 
-Up to 64 MiB an object goes in one `PUT`, which S3 shows whole or not at
-all; a larger one is streamed from disk in parts of `partSize` (16 MiB by
+Up to 64 MiB an object goes in one `PUT` with its `Content-MD5` (which a
+bucket with a default Object Lock retention requires), which S3 shows whole
+or not at all; a larger one is streamed from disk in parts of `partSize` (16 MiB by
 default, 5 MiB at least). Every write reads the stored size back before it
 counts, so a bucket that did not keep an object fails that repository's
 outcome at backup time. The writer needs `s3:PutObject`, `s3:GetObject`,
