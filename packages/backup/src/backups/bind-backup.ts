@@ -1,5 +1,15 @@
 import type { BackupDefinition } from '../definition/define-backup';
 import {
+	type HiddenListing,
+	type HiddenOptions,
+	listHidden,
+} from '../rotation/hidden/list';
+import {
+	type Unhidden,
+	type UnhideOptions,
+	unhideBackup,
+} from '../rotation/hidden/unhide';
+import {
 	type HoldOptions,
 	type HoldResult,
 	holdBackup,
@@ -52,6 +62,17 @@ export interface BoundBackup<Name extends string = string> {
 	hold(id: string, options?: HoldOptions): Promise<HoldResult>;
 	/** Lifts a legal hold, in every repository (or `from` alone). */
 	unhold(id: string, options?: HoldOptions): Promise<HoldResult>;
+	/**
+	 * The backups removed from one repository, or written over in it, that it
+	 * can still give back.
+	 * Needs a repository with `history`, and no key.
+	 */
+	listHidden(options?: HiddenOptions): Promise<HiddenListing>;
+	/**
+	 * Brings a removed or altered backup back, and every backup it builds on,
+	 * under the lock. Needs a repository with `history`.
+	 */
+	unhide(id: string, options?: UnhideOptions): Promise<Unhidden>;
 }
 
 /**
@@ -75,5 +96,7 @@ export function bindBackup<Name extends string>(
 		prune: (pruneOptions) => pruneBackups(ctx, pruneOptions),
 		hold: (id, holdOptions) => holdBackup(ctx, id, holdOptions),
 		unhold: (id, holdOptions) => unholdBackup(ctx, id, holdOptions),
+		listHidden: (hiddenOptions) => listHidden(ctx, hiddenOptions),
+		unhide: (id, unhideOptions) => unhideBackup(ctx, id, unhideOptions),
 	};
 }

@@ -1,6 +1,8 @@
 import type { S3Client } from 'bun';
 import { MANIFEST_MAX_BYTES } from '../format/manifest';
 import { isKeyPath } from './keys';
+import { s3History } from './s3-history';
+import type { S3Target } from './s3-request';
 import type { Repository } from './types';
 
 export interface S3RepositoryOptions {
@@ -21,6 +23,21 @@ export interface S3RepositoryOptions {
 	 * by default; S3 takes 5 MiB at least, and 10 000 parts at most.
 	 */
 	partSize?: number | undefined;
+	/**
+	 * For a versioned bucket and credentials that must not destroy anything:
+	 * `delete` only hides an object (a delete marker), and a lock the
+	 * credentials may not remove is overwritten as expired, so `create` needs
+	 * no delete right at all. The bucket must be versioned: without that,
+	 * a delete destroys. `false` by default.
+	 */
+	appendOnly?: boolean | undefined;
+	/**
+	 * Where and as whom to read old versions, which `listHidden` and `unhide`
+	 * need: Bun's `S3Client` cannot ask for them. The same bucket as
+	 * `client`; the keys may be others, with the rights to list and read
+	 * versions.
+	 */
+	history?: S3Target | undefined;
 }
 
 const MIN_PART = 5 * 1024 * 1024;
@@ -129,6 +146,10 @@ export function s3Repository(options: S3RepositoryOptions): Repository {
 	};
 	return {
 		name: options.name ?? 's3',
+		appendOnly: options.appendOnly ?? false,
+		...(options.history
+			? { history: s3History(options.history, base, keyOf) }
+			: {}),
 		async put(key, file) {
 			const target = keyOf(key);
 			const size = Bun.file(file).size;

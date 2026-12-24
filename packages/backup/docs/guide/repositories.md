@@ -110,6 +110,8 @@ const created = await backups.create(directorySource({ path: '/srv/uploads' }));
 | `client` | `S3Client` (from `bun`) | required | the bucket, its endpoint and its credentials. Every key is written and read through it |
 | `prefix` | `string` | none | a folder in the bucket every key goes under: `nightly`, `backups/eu`. Plain segments of letters, digits, `.`, `_` and `-`, separated by `/` — no leading or trailing `/`, no empty, `.` or `..` segment |
 | `name` | `string` | `'s3'` | how it is named in `outcomes`, in errors, and in `from`. Two repositories bound together need different names. **Never a credential, nor an endpoint URL that holds one** — it is in every error message |
+| `appendOnly` | `boolean` | `false` | for a [versioned bucket whose credentials must not destroy anything](#append-only-a-bucket-that-keeps-what-is-removed): `delete` only hides, and a lock that cannot be removed is overwritten as expired |
+| `history` | `S3Target` | none | endpoint, bucket and keys to read old versions with, which `listHidden` and `unhide` need |
 | `partSize` | `number` | `16 * 1024 * 1024` (16 MiB) | the part size of a multipart upload, used for an object over 64 MiB. An integer of 5 MiB at least, as S3 requires. S3 takes at most 10 000 parts, so the default stores an object of up to about 156 GiB; raise it for a larger entry |
 
 ```ts
@@ -118,6 +120,17 @@ interface S3RepositoryOptions {
 	prefix?: string | undefined;
 	name?: string | undefined;
 	partSize?: number | undefined;
+	appendOnly?: boolean | undefined;
+	history?: S3Target | undefined;
+}
+
+interface S3Target {
+	endpoint: string;
+	bucket: string;
+	region?: string | undefined; // 'us-east-1' by default
+	accessKeyId: string;
+	secretAccessKey: string;
+	sessionToken?: string | undefined;
 }
 
 function s3Repository(options: S3RepositoryOptions): Repository;
@@ -254,8 +267,295 @@ takes no lock, and needs `s3:GetObject` and `s3:ListBucket`.
 }
 ```
 
-Credentials that can delete can also remove backups; append-only storage is
-on the [roadmap](../roadmap.md).
+Credentials that can delete can also remove backups. For a host that must not
+be able to, see the next section.
+
+### Append-only: a bucket that keeps what is removed
+
+On a **versioned** bucket, a delete that names no version destroys nothing: the
+store writes a *delete marker* over the key, and the versions under it stay.
+With `appendOnly`, credentials that cannot delete a version, a bucket that
+locks each one for a while (Object Lock) and a lifecycle rule that erases
+hidden versions later, someone holding the backup host's keys can hide backups
+and cannot destroy them before that rule does.
+
+```ts
+import { S3Client } from 'bun';
+import { bindBackup, defineBackup, s3Repository } from '@softistx/backup';
+
+const connection = {
+	endpoint: process.env.S3_ENDPOINT as string, // required here, AWS included
+	region: process.env.S3_REGION as string,
+	bucket: 'backups',
+	accessKeyId: process.env.S3_ACCESS_KEY_ID as string,
+	secretAccessKey: process.env.S3_SECRET_ACCESS_KEY as string,
+};
+
+const backups = bindBackup(defineBackup({ name: 'uploads' }), {
+	repositories: [
+		s3Repository({
+			client: new S3Client(connection),
+			prefix: 'nightly',
+			appendOnly: true,
+			history: connection, // or other keys, kept off the backup host
+		}),
+	],
+	recipients: [process.env.BACKUP_RECIPIENT as string],
+	tmpDir: '/var/tmp',
+});
+```
+
+What changes with `appendOnly`, and what does not:
+
+- `create` needs **no delete right**. A lock it may not delete is overwritten
+  as expired. Without `appendOnly`, such a host's own lock stays live and the
+  next `create` fails with `LOCKED`.
+- `delete` still calls S3's delete with no version id. `prune` and `unhold`
+  therefore still need `s3:DeleteObject`, and without it `prune` rejects with
+  the store's `AccessDenied` and removes nothing. Run them where that right
+  is, or give it to the host together with a deny of
+  `s3:DeleteObjectVersion`.
+- `list`, `verify` and `restore` see the current state only: a pruned backup
+  is not there.
+- **The bucket must be versioned, and nothing checks it.** On a bucket that
+  is not, a delete destroys.
+
+#### The bucket
+
+Object Lock is chosen when the bucket is created, and turns versioning on.
+With AWS's CLI:
+
+```sh
+aws s3api create-bucket --bucket backups --object-lock-enabled-for-bucket
+# outside us-east-1, add the region, or the call is refused:
+#   --region eu-west-3 \
+#   --create-bucket-configuration LocationConstraint=eu-west-3
+aws s3api put-object-lock-configuration --bucket backups \
+	--object-lock-configuration \
+	'{"ObjectLockEnabled":"Enabled","Rule":{"DefaultRetention":{"Mode":"COMPLIANCE","Days":30}}}'
+aws s3api put-bucket-lifecycle-configuration --bucket backups \
+	--lifecycle-configuration file://lifecycle.json
+```
+
+```json
+{
+	"Rules": [
+		{
+			"ID": "erase-hidden",
+			"Status": "Enabled",
+			"Filter": { "Prefix": "" },
+			"NoncurrentVersionExpiration": { "NoncurrentDays": 30 },
+			"Expiration": { "ExpiredObjectDeleteMarker": true },
+			"AbortIncompleteMultipartUpload": { "DaysAfterInitiation": 1 }
+		}
+	]
+}
+```
+
+The default retention locks each new version, with no header from this
+package: in `COMPLIANCE` mode nobody can delete it or shorten the lock until it
+ends, the account's owner included. `NoncurrentDays` is how long a hidden or
+overwritten version can still be brought back; a locked one is kept until its
+lock ends whatever the rule says. These are AWS's forms, **not exercised by
+this package**: set and check them in your store's own way.
+
+**Retention runs from each object's own write.** An incremental or
+differential points at objects written by the backups before it, so the full
+backup's objects are locked from the day of the full. Make `Days` longer than
+the longest chain (from its full to its last incremental) **plus** the age you
+want that last backup to stay protected. With a full every 7 days and 30 days
+kept, that is more than 36.
+
+#### Expired locks
+
+A host with no delete right cannot remove its own lock files: each run leaves
+one, overwritten as expired, and every later run reads them all (32 at a
+time, the lease renewed meanwhile). A `prune` run by a host that may delete
+removes them. Otherwise let the lifecycle do it, with one more rule per
+backup name:
+
+```json
+{
+	"ID": "drop-old-locks",
+	"Status": "Enabled",
+	"Filter": { "Prefix": "nightly/uploads/locks/" },
+	"Expiration": { "Days": 2 }
+}
+```
+
+On a versioned bucket this rule **hides** a lock file two days after it was
+last written (a live lock is rewritten at every renewal, so it is never that
+old): the file leaves the listing, so runs stop reading it. It does not erase
+it: the versions under the marker are erased by `NoncurrentVersionExpiration`,
+and a `COMPLIANCE` lock keeps each one until its retention ends. This rule's
+behaviour has not been observed by this package.
+
+#### The rights
+
+Give each host only its own line. None needs a right over the lifecycle, the
+retention, its bypass, or the bucket's configuration.
+
+| Host | Rights |
+| --- | --- |
+| runs `create` (and reads) | `s3:PutObject`, `s3:GetObject`, `s3:ListBucket`, `s3:AbortMultipartUpload` |
+| runs `prune`, `hold`, `unhold` | the same, plus `s3:DeleteObject`, with a **deny** of `s3:DeleteObjectVersion` |
+| runs `listHidden`, `unhide` | the first line, plus `s3:ListBucketVersions` and `s3:GetObjectVersion` |
+
+The explicit deny matters. On MinIO, `s3:DeleteObject` alone deleted an
+**unlocked** version by its id; the deny refused it, and a delete without an
+id still worked. The lock is what protects a version while it lasts, the deny
+what protects it afterwards.
+
+```json
+{
+	"Version": "2012-10-17",
+	"Statement": [
+		{
+			"Effect": "Allow",
+			"Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
+			"Resource": "arn:aws:s3:::backups/nightly/*"
+		},
+		{
+			"Effect": "Allow",
+			"Action": "s3:ListBucket",
+			"Resource": "arn:aws:s3:::backups",
+			"Condition": { "StringLike": { "s3:prefix": "nightly/*" } }
+		},
+		{
+			"Effect": "Deny",
+			"Action": "s3:DeleteObjectVersion",
+			"Resource": "arn:aws:s3:::backups/*"
+		}
+	]
+}
+```
+
+#### Bringing a backup back
+
+With `history`, the bound backup lists what was removed or written over, and
+writes it back. `history` is needed because Bun's `S3Client` cannot ask for
+versions: the package signs those requests itself, path-style, to an
+`endpoint` that is an origin (no path).
+
+```ts
+const { backups: hidden, altered, unreadable } = await backups.listHidden();
+// hidden:  [{ id, hiddenAt, createdAt, kind, parent, storedSize }]
+// altered: [{ id, alteredAt, createdAt, kind, parent, storedSize }]
+
+const { restored } = await backups.unhide(hidden[0].id);
+// restored: the ids written to, the ones it builds on first
+await backups.hold(hidden[0].id); // or the next prune removes it again
+```
+
+| Call | Takes | Gives |
+| --- | --- | --- |
+| `listHidden({ from? })` | the repository's name, the first by default | `{ repository, backups, altered, unreadable }`; no key to decrypt, no lock |
+| `unhide(id, { from?, manifests?, overrideLocks? })` | a backup id | `{ id, repository, restored, overriddenLocks, signaturesLeft }`; under the lock |
+
+- `backups` are those whose manifest is hidden. `altered` are still listed
+  but not as a whole version of the backup says they should be: an object or
+  the manifest written over, or a key hidden. An id with several manifests is
+  in `altered`, removed or not, and **stays there after `unhide`**, until the
+  lifecycle has erased all but one: the others are still kept. That does not
+  stop `verify`, `restore` or `prune`. Lock and hold files never count.
+  `listHidden` compares versions and reads contents only where a key held
+  several: `verify` is what checks every object. Without any key, a
+  `manifest.sig` written over while the signatures differ is not reported,
+  as nothing says which of them is right.
+- `unhide` takes no version on its age. It reads **every** version of the
+  manifest, and counts each distinct one that is this backup's: it reads, and
+  with `trusted` keys (or `signing`) one of them signed it. A version that
+  does not is passed over.
+- **One manifest** is written back, once every object it names is found among
+  all the versions kept, matching its size and SHA-256.
+- **Several** reject with `AMBIGUOUS`, keys or not, even when some miss
+  objects: `create` writes one manifest per id, so someone else wrote the
+  others. `error.versions` and the message list each version id and date, and
+  say which are incomplete. Choose one:
+
+  ```ts
+  await backups.unhide(id, { manifests: { [id]: versionId } });
+  ```
+
+- A version the store listed and then does not give stops the call
+  (`INTEGRITY`): passed over, another would be taken in its place.
+- Without a `trusted` key, `manifest.sig` versions that differ cannot be told
+  apart: the manifest and its objects are written back, the signature is left
+  as it is, and the backup's id is in `signaturesLeft`. Call `unhide` again
+  with the public key to bring the signature back.
+- It writes what differs, as new versions: it needs `s3:PutObject` and no
+  delete right. It does so for the backup and every one it builds on, the
+  manifest last. All of them are checked before anything is written, so one
+  the store has already erased part of is refused with `INTEGRITY`. Objects
+  are therefore downloaded twice. `restored` is empty when nothing was wrong.
+  A lifted or placed hold is not brought back.
+- When `overrideLocks` went past a lock and the call then fails, the error
+  thrown carries the lock keys in `overriddenLocks`.
+
+#### After a takeover
+
+Someone had the backup host's keys. **If the signing key was on that host, a
+signature proves nothing**: the thief could sign a manifest of their own, so
+judge the versions by their dates against when your backups ran. In this
+order:
+
+1. **Revoke those keys**, so nothing more is written over.
+2. **Clear the locks** they left, with the administrator's rights: list
+   `<prefix>/<backup>/locks/` and delete what no running `create` or `prune`
+   of yours wrote. A lock file that does not read, or whose `expiresAt` is far
+   ahead, holds every run off and never goes stale. Where you cannot delete,
+   `unhide(id, { overrideLocks: true })` goes past them for that one call and
+   reports their keys in `overriddenLocks`, on the result or on the error. Use
+   it only when nothing else writes to the repository: it is what the lock
+   protects against.
+3. **Find what changed**: `listHidden()`, with `history` keys that the thief
+   never had, and the public signing key in `trusted`.
+4. **Bring each one back** with `unhide(id)`, then `verify(id, { identities })`.
+5. **`hold` them**, so a `prune` does not remove them. `hold` never goes past
+   a lock: where step 2 only overrode them, have them cleared first, or `hold`
+   rejects with `LOCKED`.
+
+All of it must happen before `NoncurrentDays` and the retention let the store
+erase the versions.
+
+#### What this costs, and what it does not cover
+
+- Hidden versions are billed until the lifecycle erases them, and
+  `maxTotalSize` counts only what is current.
+- Every lock, and every renewal of one, is a version the retention keeps.
+- `PutObject` lets a holder overwrite. Your versions stay for as long as
+  `NoncurrentDays` and the lock keep them, not longer: notice within that
+  time.
+- Without signing, a thief who writes a whole consistent backup of their own
+  cannot be told from yours.
+- Closing the account, or its owner changing the lifecycle, is outside what
+  the bucket can protect.
+
+#### What has been tried
+
+Observed against MinIO with a default `COMPLIANCE` retention: a `PUT` and a
+multipart upload are locked with no lock or checksum header (Bun sends
+neither `Content-MD5` nor `x-amz-checksum-*`); a delete without an id is
+`403 AccessDenied` for keys with no delete right, and `204` with a delete
+marker for keys with it; a delete of a locked version by id is refused
+(`400 InvalidRequest`, or `403` without the right). The package's own specs run
+on SeaweedFS with versioning, without a lock.
+
+**Not confirmed on AWS S3 nor on Backblaze B2**: a multipart upload under a
+default retention, and whether the missing checksum headers are accepted; what
+the S3 delete does with a key that has no delete capability; whether a key
+allowed to delete files can delete an unlocked version; reading versions with
+`history`; the lifecycle behaviour. Try them on your store before you rely on
+them:
+
+```sh
+S3_ENDPOINT=… S3_REGION=… S3_BUCKET=… S3_ACCESS_KEY_ID=… S3_SECRET_ACCESS_KEY=… \
+	bun packages/backup/scripts/object-lock-probe.ts
+```
+
+The script is in [the repository](https://github.com/softistx/data/blob/develop/packages/backup/scripts/object-lock-probe.ts),
+not in the npm package. Run it with a test bucket with a short retention: what
+it writes stays locked.
 
 ### Why not `write(key, Bun.file(path))`
 
@@ -383,7 +683,7 @@ await backups.restore(id, target, { identities, from: 'nas' });
 
 ## Writing a repository
 
-A repository is four methods and a name. Keys are relative, `/`-separated
+A repository is four methods and a name, plus two optional members. Keys are relative, `/`-separated
 paths that this package builds — `uploads/20261003T221500123Z-9f3a61c0/0.age`
 — and a repository stores the bytes it is given under them, as they are.
 
@@ -403,6 +703,7 @@ interface Repository {
 | `put(key, file)` | stores the local file at `file` under `key`, **whole or not at all**: a key is never visible holding part of its bytes, and once it resolves the bytes are as durable as the store makes them. Overwrites. The file is removed once every repository has resolved, so read it **before** resolving |
 | `get(key)` | the bytes under `key`, or `undefined` when there are none. `undefined` for the manifest is `NOT_FOUND`; for `manifest.sig`, when `trusted` keys are set, `SIGNATURE`; for an object, `INTEGRITY`. The package reads no more than 65 bytes of `manifest.sig` and 64 MiB and one byte of a manifest, and stops reading an object as soon as it runs past the size its manifest gives — so a repository that sends more cannot fill `tmpDir`. It cancels the rest of the stream |
 | `list(prefix)` | every key that starts with `prefix`, in any order, keys of writes in progress left out — and **every key whose `put` has resolved**, from that moment on: the [lock](locking.md#how-it-works) is safe only on a store that does this, and a listing that lags behind writes would let two writers in. A local folder and AWS S3 do; SeaweedFS's S3 gateway is covered by the package's own spec. The package lists `<backup>/` and keeps the keys that end in `/manifest.json` — `prune` keeps every key under a backup id — `<backup>/locks/` for the lock, and `<backup>/holds/` for the holds |
+| `appendOnly`, `history` | optional. `appendOnly: true` says `delete` hides and may be refused: a lock that cannot be removed is then overwritten as expired. `history` (`list(prefix)` of `ObjectVersion`, newest first per key, and `get(key, versionId)`) is what `listHidden` and `unhide` read |
 | `delete(key)` | removes `key`; one that is not there is not an error. `create` calls it to remove its lock, and a stale one; one that throws there does not fail the run, since the lock goes stale on its own. From 0.5, `prune` calls it for every key of each backup it removes, the manifest first, and `unhold` for a hold: one that throws there rejects that call |
 
 Whole-or-nothing is the one rule that matters: the manifest is how a backup

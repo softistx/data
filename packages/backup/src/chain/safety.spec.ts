@@ -14,7 +14,7 @@ import { generateSigningKeys } from '../crypto/signing';
 import { defineBackup } from '../definition/define-backup';
 import type { RepositoryOutcome } from '../errors/backup-error';
 import { newBackupId } from '../format/ids';
-import { LOCK_FORMAT } from '../lock/lock';
+import { LOCK_FORMAT } from '../lock/record';
 import { localRepository } from '../repository/local';
 
 const app = defineBackup({ name: 'app' });

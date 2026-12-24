@@ -1,7 +1,7 @@
 # Locking
 
 This page covers the single-writer lock `create` takes in every repository
-it writes to, and `prune`, `hold` and `unhold` in the one they change: what
+it writes to, and `prune`, `hold`, `unhold` and `unhide` in the one they change: what
 it refuses, how long it lasts, what it leaves behind when a process dies, and
 how to clear it by hand.
 
@@ -83,7 +83,7 @@ repository at a time, and **reject** with the code itself —
 
 | Code | Message | Means | Do |
 | --- | --- | --- | --- |
-| `LOCKED` | `create on "uploads": another create, prune or hold has the lock (repository "nas")` | another writer's live lock was there when this one looked. None of the backup was written to that repository; its own lock file was put, then removed | skip, and try later |
+| `LOCKED` | `create on "uploads": another create, prune, hold or unhide has the lock (repository "nas")` | another writer's live lock was there when this one looked. None of the backup was written to that repository; its own lock file was put, then removed | skip, and try later |
 | `LEASE_LOST` | `create on "uploads": the lock's lease ran out before it was done (repository "local")` | this run held the lock, then could not renew it in time — the store out of reach for the lock's own writes, or the process paused longer than the lease. It started nothing more there; that repository has no manifest for this id, so it holds no backup | alert: retrying will not help until the store or the host is fixed |
 
 Each `outcome.error` is a `BackupError` with that `code`, `backup` and
@@ -139,7 +139,9 @@ For each repository, at the start of `create` — and of `prune`, `hold` or
    is deleted at the end. A `put` already under way when the lease runs out
    is not cut short, and may land after it.
 5. At the end, success or failure, lease held or lost, **delete** the lock.
-   A repository whose `delete` throws does not stop the run from ending.
+   A repository whose `delete` throws does not stop the run from ending. One
+   with `appendOnly` then has its lock overwritten as expired, so it holds
+   nobody off — [append-only](repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
 
 **Why two writers never write at once.** Each one looks for others only
 after its own lock is stored, and a repository's `list` shows a key as soon
@@ -219,7 +221,7 @@ at a time; lower it in specs, as the package's own do (`lock: { lease: 1000 }`).
 /mnt/backups/
   uploads/
     locks/
-      20261004T221500123Z-1a2b3c4d.json   ← one per running create, prune or hold
+      20261004T221500123Z-1a2b3c4d.json   ← one per running create, prune, hold or unhide
     20261003T221500123Z-9f3a61c0/
       …
 ```
@@ -267,6 +269,12 @@ aws s3 rm s3://backups/nightly/uploads/locks/20261004T221500123Z-1a2b3c4d.json
 ```
 
 The same goes for a lock file that does not parse, which never goes stale.
+Where the credentials cannot delete, or someone else wrote the locks,
+`unhide(id, { overrideLocks: true })` goes past them for that call —
+[after a takeover](repositories.md#after-a-takeover). No other call does.
+
+On a repository with `appendOnly`, expired lock files pile up where nothing
+may delete them: [expired locks](repositories.md#expired-locks).
 
 ## Scheduling
 

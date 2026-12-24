@@ -4,7 +4,7 @@ import { BackupError } from '../errors/backup-error';
 import { upTo } from '../files/streams';
 import { isBackupId, timeOfId } from '../format/ids';
 import { MANIFEST_MAX_BYTES } from '../format/manifest';
-import type { Lease } from '../lock/lock';
+import type { Lease } from '../lock/record';
 import { leaseLost, withLock } from '../lock/run-locks';
 import type { Repository } from '../repository/types';
 import { heldIds } from './holds';

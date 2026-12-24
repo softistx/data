@@ -17,9 +17,8 @@ item shipped in is the only number on this page.
   a throw-away target and report whether it came back whole.
 - **Anonymised restore** — restore into a staging environment with chosen
   fields masked or replaced on the way.
-- **S3 Object Lock and append-only credentials** — a repository the backed-up
-  host can add to and never delete from, so an intruder on that host cannot
-  remove the backups either.
+- **Append-only confirmed on AWS S3 and Backblaze B2** — the store's answers
+  checked there, as they were on MinIO.
 
 ## Not planned
 
@@ -35,6 +34,11 @@ item shipped in is the only number on this page.
 
 ## Shipped
 
+- **A bucket with Object Lock and credentials that cannot delete** — 0.8.0:
+  `s3Repository({ appendOnly })`, so the backed-up host can add backups and
+  never destroy one; `listHidden` and `unhide` bring a removed or overwritten
+  backup back —
+  [append-only](guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
 - **A MongoDB source and target, `@softistx/mongo-backup`** — `@softistx/mongo-backup`
   0.1.0, a separate package peering on `@softistx/backup`: a full backup of every
   collection at one cluster time, views and GridFS buckets included;

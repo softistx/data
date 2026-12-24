@@ -5,6 +5,23 @@ the next. Each minor is a `0.x` release, so each can ask for something; the
 [changelog](https://github.com/softistx/data/blob/develop/packages/backup/CHANGELOG.md)
 has every change, and this page has only what you have to do.
 
+## 0.7 → 0.8
+
+Nothing to change for code that calls `bindBackup`, unless it reads an error's
+message or implements `BoundBackup` itself.
+
+- The `LOCKED` message now reads `another create, prune, hold or unhide has the
+  lock`. Match on `error.code`, not on the text.
+- `BoundBackup` has two more methods, `listHidden` and `unhide`: a
+  hand-written implementation or test double has to add them.
+
+```sh
+bun add @softistx/backup@^0.8.0
+```
+
+For the new append-only mode, see
+[repositories](guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
+
 ## 0.5 → 0.6
 
 Code that makes full backups runs as before, and a full backup made by 0.6

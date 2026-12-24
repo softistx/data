@@ -2,7 +2,7 @@
 
 This package throws one error of its own, `BackupError`, with a `code` —
 `NOT_FOUND`, `INTEGRITY`, `DECRYPT`, `SIGNATURE`, `PARTIAL`, `NOT_STORED`,
-`LOCKED` or `LEASE_LOST` — the `backup` it is about, and its `id`,
+`LOCKED`, `LEASE_LOST` or `AMBIGUOUS` — the `backup` it is about, and its `id`,
 `repository` or `outcomes` ([errors](guide/errors.md)). A refusal of the way it was called — a name, a
 path, a key, an id — is a plain `TypeError`. Errors from your source, your
 target, a repository or the file system come back as they are.
@@ -48,7 +48,7 @@ or `hold on "app": …`.
 - **Creating**
   - [`create on "app": stored in 1 of 2 repositories`](#create-on-app-stored-in-1-of-2-repositories)
   - [`create on "app": stored in 0 of 1 repositories`](#create-on-app-stored-in-0-of-1-repositories)
-  - [`create on "app": another create, prune or hold has the lock (repository "local")`](#create-on-app-another-create-prune-or-hold-has-the-lock-repository-local)
+  - [`create on "app": another create, prune, hold or unhide has the lock (repository "local")`](#create-on-app-another-create-prune-hold-or-unhide-has-the-lock-repository-local)
   - [`create on "app": the lock's lease ran out before it was done (repository "local")`](#create-on-app-the-locks-lease-ran-out-before-it-was-done-repository-local)
   - [`create on "app": the manifest would be larger than 64 MiB; split the source into several backups`](#create-on-app-the-manifest-would-be-larger-than-64-mib-split-the-source-into-several-backups)
   - [`local repository: a key is not a relative path`](#local-repository-a-key-is-not-a-relative-path)
@@ -59,6 +59,18 @@ or `hold on "app": …`.
   - [`AccessDenied`](#accessdenied)
   - [`NoSuchBucket`](#nosuchbucket)
   - [`ConnectionRefused`](#connectionrefused)
+- **Append-only**
+  - [`listHidden on "app": the repository keeps no history (repository "s3")`](#listhidden-on-app-the-repository-keeps-no-history-repository-s3)
+  - [`s3 repository: a version listing was refused: 403 AccessDenied`](#s3-repository-a-version-listing-was-refused-403-accessdenied)
+  - [`s3 repository: a version listing did not read`](#s3-repository-a-version-listing-did-not-read)
+  - [`unhide on "app": an object is missing: no version the store keeps matches the manifest (repository "s3")`](#unhide-on-app-an-object-is-missing-no-version-the-store-keeps-matches-the-manifest-repository-s3)
+  - [`unhide on "app": several manifests differ; choose one with `manifests`: …`](#unhide-on-app-several-manifests-differ-choose-one-with-manifests-)
+  - [`unhide on "app": the chosen manifest version does not read, verify or match its objects (repository "s3")`](#unhide-on-app-the-chosen-manifest-version-does-not-read-verify-or-match-its-objects-repository-s3)
+  - [`listHidden on "app": a version the store listed could not be read (repository "s3")`](#listhidden-on-app-a-version-the-store-listed-could-not-be-read-repository-s3)
+  - [`s3 repository: a version listing repeated its page`](#s3-repository-a-version-listing-repeated-its-page)
+  - [`s3Repository: history.endpoint must be an origin, such as https://s3.example.com, with no path, query or credentials`](#s3repository-historyendpoint-must-be-an-origin-such-as-httpss3examplecom-with-no-path-query-or-credentials)
+  - [`unhide on "app": the id is not a backup id`](#unhide-on-app-the-id-is-not-a-backup-id)
+  - [`AccessDenied` from `prune` or `unhold` on an append-only repository](#accessdenied-from-prune-or-unhold-on-an-append-only-repository)
 - **Reading back**
   - [`verify on "app": no backup with that id (repository "local")`](#verify-on-app-no-backup-with-that-id-repository-local)
   - [`verify on "app": the manifest is larger than 64 MiB (repository "local")`](#verify-on-app-the-manifest-is-larger-than-64-mib-repository-local)
@@ -94,10 +106,12 @@ or `hold on "app": …`.
   - [`prune on "app": now must be a valid Date`](#prune-on-app-now-must-be-a-valid-date)
   - [`hold on "app": the id is not a backup id`](#hold-on-app-the-id-is-not-a-backup-id)
   - [`hold on "app": no repository holds that backup`](#hold-on-app-no-repository-holds-that-backup)
-  - [`prune on "app": another create, prune or hold has the lock (repository "local")`](#prune-on-app-another-create-prune-or-hold-has-the-lock-repository-local)
-  - [`hold on "app": another create, prune or hold has the lock (repository "local")`](#hold-on-app-another-create-prune-or-hold-has-the-lock-repository-local)
+  - [`prune on "app": another create, prune, hold or unhide has the lock (repository "local")`](#prune-on-app-another-create-prune-hold-or-unhide-has-the-lock-repository-local)
+  - [`hold on "app": another create, prune, hold or unhide has the lock (repository "local")`](#hold-on-app-another-create-prune-hold-or-unhide-has-the-lock-repository-local)
   - [`prune on "app": the lock's lease ran out before it was done (repository "local")`](#prune-on-app-the-locks-lease-ran-out-before-it-was-done-repository-local)
 - **Symptoms without a message**
+  - [Every `create` after the first is `LOCKED`, with credentials that cannot delete](#every-create-after-the-first-is-locked-with-credentials-that-cannot-delete)
+  - [A pruned backup is still billed, or still in the bucket](#a-pruned-backup-is-still-billed-or-still-in-the-bucket)
   - [A backup is missing from `list`](#a-backup-is-missing-from-list)
   - [`list` shows fewer backups than a moment ago](#list-shows-fewer-backups-than-a-moment-ago)
   - [An id is in `unreadable`](#an-id-is-in-unreadable)
@@ -605,7 +619,7 @@ for (const outcome of error.outcomes) {
 }
 ```
 
-### `create on "app": another create, prune or hold has the lock (repository "local")`
+### `create on "app": another create, prune, hold or unhide has the lock (repository "local")`
 
 **Code:** `LOCKED`, in that repository's outcome — so `create` rejects with
 `PARTIAL` if another repository took the backup, `NOT_STORED` if none did.
@@ -906,6 +920,99 @@ before the job starts.
 ```ts
 await client.list({ maxKeys: 1 }); // fails here, early, rather than inside an outcome
 ```
+
+### `listHidden on "app": the repository keeps no history (repository "s3")`
+
+**When:** `listHidden` or `unhide` on a repository without `history`, a local
+folder included. A bare `TypeError`.
+**Why:** old versions of an object are read with signed requests of the
+package's own, which need the endpoint and keys; Bun's `S3Client` cannot ask.
+**Fix:**
+
+```ts
+s3Repository({ client, appendOnly: true, history: { endpoint, region, bucket, accessKeyId, secretAccessKey } });
+```
+
+### `s3 repository: a version listing was refused: 403 AccessDenied`
+
+**When:** `listHidden` or `unhide`; also
+`s3 repository: reading a version was refused: …`. The error's `code` is the
+store's.
+**Why:** the `history` keys lack `s3:ListBucketVersions` or
+`s3:GetObjectVersion`, or `endpoint`, `region` or `bucket` are not the
+client's (`SignatureDoesNotMatch`, `NoSuchBucket`).
+**Fix:** give the recovery keys [those rights](guide/repositories.md#the-rights).
+
+### `s3 repository: a version listing did not read`
+
+**Why:** an entry of the store's `ListObjectVersions` answer had no key or
+version id: the endpoint does not speak that part of S3.
+**Fix:** use a store that does, or the store's own tools to restore versions.
+
+### `unhide on "app": an object is missing: no version the store keeps matches the manifest (repository "s3")`
+
+**When:** `unhide`; a `BackupError` with code `INTEGRITY`.
+**Why:** no version kept of one object matches what the manifest says: the
+lifecycle rule already erased part of that backup, or of one it builds on.
+Nothing was written.
+**Fix:** `listHidden` gives the other backups; pick one whose chain is whole,
+and lengthen the retention and `NoncurrentDays` for the next time.
+
+### `unhide on "app": several manifests differ; choose one with `manifests`: …`
+
+**When:** `unhide`; a `BackupError` with code `AMBIGUOUS`, with or without
+`trusted` keys.
+**Why:** the store keeps more than one manifest for the id. `create` writes
+one, so someone else wrote the others, and if the signing key was on the host a
+signature does not say which is yours. An entry marked
+`(not all its objects are there)` cannot be written back.
+**Fix:** choose a version id from `error.versions`, the one dated when your
+backup ran:
+
+```ts
+await backups.unhide(id, { manifests: { [id]: versionId } });
+```
+
+### `unhide on "app": the chosen manifest version does not read, verify or match its objects (repository "s3")`
+
+**When:** `unhide` with `manifests`; a `BackupError` with code `INTEGRITY`.
+**Why:** that version is not this backup's manifest, no `trusted` key signed
+it, or the store no longer keeps an object it names. Nothing was written.
+**Fix:** choose another of `error.versions` from the `AMBIGUOUS` refusal; for a
+signed backup, check that `trusted` holds the key that signed it.
+
+### `listHidden on "app": a version the store listed could not be read (repository "s3")`
+
+**When:** `listHidden` or `unhide`; a `BackupError` with code `INTEGRITY`.
+**Why:** the store listed a version and then answered that it is not there: a
+lifecycle rule erased it between the two, or the store is inconsistent. It is
+not passed over, since another version would be taken in its place.
+**Fix:** call again. If it lasts, restore that key with the store's own tools.
+
+### `s3 repository: a version listing repeated its page`
+
+**When:** `listHidden` or `unhide`.
+**Why:** the store's `ListObjectVersions` sent the same continuation markers
+twice, so the listing would never end.
+**Fix:** check that `history.endpoint` reaches the store itself and no cache in
+between, or use a store that pages versions correctly.
+
+### `s3Repository: history.endpoint must be an origin, such as https://s3.example.com, with no path, query or credentials`
+
+**When:** `s3Repository` with `history`; a bare `TypeError`.
+**Fix:** give the endpoint's scheme, host and port only.
+
+### `unhide on "app": the id is not a backup id`
+
+**Why:** the string passed is not an id as `create` and `list` give it. A bare
+`TypeError`.
+
+### `AccessDenied` from `prune` or `unhold` on an append-only repository
+
+**Why:** removing needs `s3:DeleteObject` even with `appendOnly`: only
+`create` works without it. Nothing was removed.
+**Fix:** run `prune` where that right is, with a deny of
+`s3:DeleteObjectVersion` — [the rights](guide/repositories.md#the-rights).
 
 ## Reading back
 
@@ -1497,7 +1604,7 @@ const { repositories } = await backups.hold(id); // where the hold landed
 `unhold` never rejects with this: lifting a hold that is not there, or on a
 backup that is gone, is not an error.
 
-### `prune on "app": another create, prune or hold has the lock (repository "local")`
+### `prune on "app": another create, prune, hold or unhide has the lock (repository "local")`
 
 **Code:** `LOCKED`, as `prune`'s own rejection.
 **When:** `prune` (but a dry run, which takes no lock), at the start.
@@ -1506,7 +1613,7 @@ Nothing was read nor removed.
 a `create` still running — a backup taking longer than usual —, another
 prune, a hold, or a lock left by a run that crashed and is not stale yet.
 The causes are those of
-[`create`'s `LOCKED`](#create-on-app-another-create-prune-or-hold-has-the-lock-repository-local).
+[`create`'s `LOCKED`](#create-on-app-another-create-prune-hold-or-unhide-has-the-lock-repository-local).
 **Fix:** treat it as "skipped": the next run prunes.
 
 ```ts
@@ -1520,7 +1627,7 @@ try {
 }
 ```
 
-### `hold on "app": another create, prune or hold has the lock (repository "local")`
+### `hold on "app": another create, prune, hold or unhide has the lock (repository "local")`
 
 **Code:** `LOCKED`, as `hold`'s own rejection — `unhold on "app": …` for
 `unhold`.
@@ -1567,6 +1674,20 @@ bindBackup(definition, { repositories, recipients, lock: { lease: 30 * 60 * 1000
 ```
 
 ## Symptoms without a message
+
+### Every `create` after the first is `LOCKED`, with credentials that cannot delete
+
+**Why:** the run could not remove its own lock, which stays live for two
+leases.
+**Fix:** `s3Repository({ client, appendOnly: true })` — the lock is then
+overwritten as expired, on a
+[versioned bucket](guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
+
+### A pruned backup is still billed, or still in the bucket
+
+**Why:** on a versioned bucket a delete only hides; the versions stay until the
+lifecycle rule erases them, and no sooner than their lock ends.
+**Fix:** check the rule, or bring the backup back with `unhide`.
 
 ### A backup is missing from `list`
 
