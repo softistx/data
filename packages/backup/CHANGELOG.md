@@ -1,5 +1,15 @@
 # @softistx/backup
 
+## 0.11.0
+
+### Minor Changes
+
+- [#542](https://github.com/softistx/data/pull/542) [`36b318d`](https://github.com/softistx/data/commit/36b318d9dbaed6a51fd8b183981ebafea570b306) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `checkS3Bucket(target, { prefix, signal })` asks a bucket whether it is set up
+  for append-only backups: write, read and list under the prefix, versioning,
+  default Object Lock retention, and whether deleting a version is refused. Each
+  point has a closed answer, and a wrong key, a missing bucket and an
+  unreachable endpoint are told apart.
+
 ## 0.10.0
 
 ### Minor Changes
