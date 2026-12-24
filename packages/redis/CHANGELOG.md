@@ -1,5 +1,12 @@
 # @softistx/redis
 
+## 0.24.4
+
+### Patch Changes
+
+- [#539](https://github.com/softistx/data/pull/539) [`5b15201`](https://github.com/softistx/data/commit/5b15201a5f710a170667dbb5d2b5c06df69c04b8) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Accept `redis-memory-server` 0.18 as the optional peer of `@softistx/redis/testing`
+  (`>=0.17.1 <0.19`).
+
 ## 0.24.3
 
 ### Patch Changes
