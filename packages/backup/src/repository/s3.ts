@@ -2,6 +2,7 @@ import type { S3Client } from 'bun';
 import { MANIFEST_MAX_BYTES } from '../format/manifest';
 import { isKeyPath } from './keys';
 import { s3History } from './s3-history';
+import { putWhole } from './s3-put';
 import type { S3Target } from './s3-request';
 import type { Repository } from './types';
 
@@ -85,7 +86,10 @@ async function present(
 }
 
 /**
- * Uploads `file` in parts, one part read from disk at a time. Measured on
+ * Uploads `file` in parts, one part read from disk at a time. Given less
+ * than one part, Bun's writer falls back to a single PUT with no
+ * `Content-MD5`, so a `partSize` the file does not reach is cut to half the
+ * file. Measured on
  * Bun 1.4.2 with 256 MiB: fed the chunks of `Bun.file().stream()`, the
  * writer held +680 MB whether or not it was flushed; fed one `slice` of
  * `partSize` at a time, each followed by `flush` — which waits for the parts
@@ -102,9 +106,10 @@ async function upload(
 	partSize: number,
 	signal: AbortSignal | undefined,
 ): Promise<void> {
+	const source = Bun.file(file);
+	if (partSize >= source.size) partSize = Math.ceil(source.size / 2);
 	const writer = client.file(key).writer({ partSize });
 	try {
-		const source = Bun.file(file);
 		for (let start = 0; start < source.size; start += partSize) {
 			signal?.throwIfAborted();
 			writer.write(await source.slice(start, start + partSize).bytes());
@@ -120,8 +125,9 @@ async function upload(
 
 /**
  * A repository in an S3 bucket — AWS, or any S3-compatible store — on
- * Bun's own `S3Client`. Up to 64 MiB an object goes in one PUT, which S3
- * makes visible whole or not at all; a larger one in parts — see `upload`
+ * Bun's own `S3Client`. Up to 64 MiB an object goes in one PUT with its
+ * `Content-MD5`, which S3 makes visible whole or not at all; a larger one
+ * in parts — see `upload`
  * for the one case that leaves part of it behind for a moment. Either way
  * the object's size is read back before `put` resolves: a write that
  * reports success without storing is caught there, not on the day of a
@@ -156,7 +162,7 @@ export function s3Repository(options: S3RepositoryOptions): Repository {
 			const target = keyOf(key);
 			const size = Bun.file(file).size;
 			if (size <= SINGLE_PUT_MAX_BYTES) {
-				await client.write(target, await Bun.file(file).bytes());
+				await putWhole(client, target, file, options?.signal);
 			} else {
 				await upload(client, target, file, partSize, options?.signal);
 			}

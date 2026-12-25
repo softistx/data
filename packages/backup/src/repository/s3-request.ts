@@ -25,6 +25,10 @@ const encode = (text: string): string =>
 		(c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
 	);
 
+/** The `Content-MD5` header of `body`. */
+export const contentMd5 = (body: Uint8Array): string =>
+	createHash('md5').update(body).digest('base64');
+
 /**
  * Refuses an endpoint this cannot sign for, rather than dropping part of it.
  * The message never repeats it: it could hold a credential.
@@ -58,7 +62,8 @@ export function checkEndpoint(
  * One path-style request, signed with SigV4 in its headers — for what Bun's
  * `S3Client` cannot ask: an object's versions. `key` is the object's, or
  * empty for the bucket itself. The body, if any, is not hashed into the
- * signature; TLS is what protects it.
+ * signature; TLS is what protects it. Its `Content-MD5` is sent and signed,
+ * which a bucket with a default Object Lock retention asks of a PUT.
  */
 export async function s3Request(
 	target: S3Target,
@@ -79,7 +84,9 @@ export async function s3Request(
 		.join('&');
 	const date = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
 	const scope = `${date.slice(0, 8)}/${region}/s3/aws4_request`;
+	const bytes = body ? await body.bytes() : undefined;
 	const headers: Record<string, string> = {
+		...(bytes ? { 'content-md5': contentMd5(bytes) } : {}),
 		host: url.host,
 		'x-amz-content-sha256': 'UNSIGNED-PAYLOAD',
 		'x-amz-date': date,
@@ -112,7 +119,7 @@ export async function s3Request(
 			...headers,
 			authorization: `AWS4-HMAC-SHA256 Credential=${target.accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`,
 		},
-		...(body ? { body } : {}),
+		...(bytes ? { body: bytes } : {}),
 		...(signal ? { signal } : {}),
 	});
 }

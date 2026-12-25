@@ -55,6 +55,8 @@ or `hold on "app": …`.
   - [`local repository: a key is not a relative path`](#local-repository-a-key-is-not-a-relative-path)
   - [`s3 repository: a key is not a relative path`](#s3-repository-a-key-is-not-a-relative-path)
   - [`s3 repository: an object was not stored whole`](#s3-repository-an-object-was-not-stored-whole)
+  - [`s3 repository: a put was refused: 400 InvalidRequest`](#s3-repository-a-put-was-refused-400-invalidrequest)
+  - [`s3 repository: a put got no answer from the store`](#s3-repository-a-put-got-no-answer-from-the-store)
   - [`s3 repository: a listing page was cut short with no way to go on`](#s3-repository-a-listing-page-was-cut-short-with-no-way-to-go-on)
   - [`NoSuchKey`, right after a put](#nosuchkey-right-after-a-put)
   - [`AccessDenied`](#accessdenied)
@@ -853,6 +855,36 @@ if (page.isTruncated && !page.nextContinuationToken) {
 }
 ```
 
+### `s3 repository: a put was refused: 400 InvalidRequest`
+
+**When:** `create`, inside an outcome, from an `s3Repository`; `BadDigest` in
+place of `InvalidRequest` is the same message with another code. The status
+and code are the store's, such as `403 AccessDenied` or `404 NoSuchBucket`.
+**Why:** the store refused a single `PUT`. On a bucket with a default Object
+Lock retention, versions up to 0.10.0 sent no `Content-MD5` and got
+`Content-MD5 OR x-amz-checksum- HTTP header is required for Put Object
+requests with Object Lock parameters`; `checkS3Bucket` answered
+`write: 'failed'`. `BadDigest` says something between you and the store
+changed the body.
+**Fix:** upgrade, and for any other code see the entry for it below. A proxy
+in front of the store must pass `Content-MD5` and the body as they are.
+
+```sh
+bun update @softistx/backup
+```
+
+### `s3 repository: a put got no answer from the store`
+
+**When:** `create`, inside an outcome, from an `s3Repository`; `code` is
+`ConnectionRefused`, `ConnectionClosed` or the network's own.
+**Why:** the request did not get to an answer: the store is down or
+unreachable, or the connection was cut. It is sent once, not retried.
+**Fix:** check the endpoint and the network, then run the backup again.
+
+```ts
+await client.list({ maxKeys: 1 }); // fails here, early, rather than inside an outcome
+```
+
 ### `NoSuchKey`, right after a put
 
 **When:** `create`, inside an outcome — `outcome.error.code` is `NoSuchKey` —
@@ -878,9 +910,11 @@ try {
 }
 ```
 
-These codes, and the three below, are Bun's: the error is an `S3Error`, with
-the store's code in `code`, passed on as it is. The message is the store's
-own, and varies with it.
+These codes, and the three below, are Bun's and the store's: the error is
+named `S3Error`, with the code in `code`. From a single `PUT` (64 MiB or
+less) the message is
+[`s3 repository: a put was refused: …`](#s3-repository-a-put-was-refused-400-invalidrequest);
+from anything else it is the store's own, and varies with it.
 
 ### `AccessDenied`
 

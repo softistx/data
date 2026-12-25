@@ -154,15 +154,26 @@ at the first call, as Bun's `S3Error`.
 
 Each `put` stores the object whole or not at all, then checks it:
 
-- **Up to 64 MiB, one `PUT`**, from the staged file's bytes. S3 makes such
-  an object visible whole or not at all. The bytes are read into memory for
-  it: measured on Bun 1.4.2, a 64 MiB object cost about 67 MB of RSS.
+- **Up to 64 MiB, one `PUT`**, from the staged file's bytes, with their
+  `Content-MD5`. S3 makes such an object visible whole or not at all. The
+  bytes are read into memory for it: measured on Bun 1.4.2, through Bun's
+  `write`, a 64 MiB object cost about 67 MB of RSS. Your client signs the URL
+  (`presign`), with the key's `Content-Type` sent as `write` sends it, and
+  `fetch` sends the request, once: Bun's `S3Client.write` has no way to send
+  a checksum. A refusal is an `Error` named `S3Error` with the store's code
+  in `code`, such as
+  `s3 repository: a put was refused: 403 AccessDenied`; neither it nor a
+  network failure holds the signed URL. Aborting `signal` cancels the
+  request and deletes the key, since the store may already have the bytes —
+  what was under that key before included.
 - **Above 64 MiB, a multipart upload** through Bun's
   `client.file(key).writer({ partSize })`, one part read from disk at a time
   and each one sent before the next is read — measured at +80 MB of RSS for
   a 256 MiB object with the default 16 MiB parts; memory grows with
   `partSize`, not with the object. S3 shows the object only once the upload
-  completes with every part.
+  completes with every part. A `partSize` the object does not reach is cut
+  to half the object: given less than one part, Bun's writer would send a
+  single `PUT` with no checksum.
 - **Then the stored size is read back** with `stat`, before `put` resolves.
   A size that differs rejects with
   `s3 repository: an object was not stored whole`; an object that is not
@@ -188,6 +199,18 @@ call: ending Bun's writer completes the upload with the parts it had, so the
 repository deletes that object straight after. For that moment the key holds
 part of an object — a key no manifest names, since the manifest goes last and
 only to a repository that took everything.
+
+### A bucket with a default retention
+
+Amazon S3 and Backblaze B2 refuse a `PUT` with no checksum on a bucket with
+Object Lock and a default retention. Every single `PUT` this package sends —
+`s3Repository`'s, and `checkS3Bucket`'s probe — carries `Content-MD5`, which
+they ask for. The parts of a large object go through Bun's writer, which
+sends no checksum: Backblaze B2 takes such an upload, Amazon S3 has not been
+tried. A full backup (one object of 84 MB, so in parts), an incremental one
+and a restore of each have been run on Backblaze B2 with a one-day
+`COMPLIANCE` default retention. Amazon S3 has not: run a backup and `verify`
+it there before you rely on it.
 
 ### Abandoned uploads: add a lifecycle rule
 
@@ -594,8 +617,8 @@ erase the versions.
 #### What has been tried
 
 Observed against MinIO with a default `COMPLIANCE` retention: a `PUT` and a
-multipart upload are locked with no lock or checksum header (Bun sends
-neither `Content-MD5` nor `x-amz-checksum-*`); a delete without an id is
+multipart upload are locked with no lock header, and MinIO asks for no
+checksum — [other stores do](#a-bucket-with-a-default-retention); a delete without an id is
 `403 AccessDenied` for keys with no delete right, and `204` with a delete
 marker for keys with it; a delete of a locked version by id is refused
 (`400 InvalidRequest`, or `403` without the right). The package's own specs run
@@ -603,12 +626,15 @@ on SeaweedFS with versioning, without a lock. `checkS3Bucket` is specified on
 SeaweedFS, and on MinIO by a spec that needs Docker
 (`BACKUP_MINIO_IMAGE=… bun test minio.spec`).
 
-**Not confirmed on AWS S3 nor on Backblaze B2**: a multipart upload under a
-default retention, and whether the missing checksum headers are accepted; what
-the S3 delete does with a key that has no delete capability; whether a key
-allowed to delete files can delete an unlocked version; reading versions with
-`history`; the lifecycle behaviour. Try them on your store before you rely on
-them:
+Observed on Backblaze B2 with a `COMPLIANCE` default retention and an
+application key with no `deleteFiles` capability: a `PUT` with `Content-MD5`
+and a multipart upload are accepted; a delete without an id hides the object;
+a delete of a version by id is refused.
+
+**Not confirmed on Backblaze B2**: whether a key allowed to delete files can
+delete an unlocked version; reading versions with `history`; the lifecycle
+behaviour. **Not confirmed on AWS S3**: those, and all of the above. Try them
+on your store before you rely on them:
 
 ```sh
 S3_ENDPOINT=… S3_REGION=… S3_BUCKET=… S3_ACCESS_KEY_ID=… S3_SECRET_ACCESS_KEY=… \
