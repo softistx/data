@@ -17,8 +17,10 @@ item shipped in is the only number on this page.
   a throw-away target and report whether it came back whole.
 - **Anonymised restore** — restore into a staging environment with chosen
   fields masked or replaced on the way.
-- **Append-only confirmed on AWS S3 and Backblaze B2** — the store's answers
-  checked there, as they were on MinIO.
+- **Append-only confirmed on AWS S3, and in full on Backblaze B2** — the
+  store's answers checked there, as they were on MinIO. Backblaze B2 takes the
+  writes, hides an object and keeps its version; `history` and the lifecycle
+  rules are left.
 
 ## Not planned
 

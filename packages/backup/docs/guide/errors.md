@@ -144,8 +144,9 @@ writer took the lock.
 
 What the package cannot stop:
 
-- a request already sent goes on in the store: Bun has no way to cancel a
-  single `PUT` (objects of 64 MiB or less). It is not waited for;
+- a request already sent may still be carried out by the store. It is not
+  waited for. An `s3Repository` cancels its single `PUT` (objects of 64 MiB
+  or less) and deletes the key;
 - a source or a target of your own is abandoned, not interrupted: close what
   it holds [when `signal` aborts](sources-and-targets.md#signal);
 - a lock whose removal does not answer expires with its lease.

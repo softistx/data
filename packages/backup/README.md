@@ -299,8 +299,9 @@ A host that must not be able to destroy its backups uses a versioned bucket
 with Object Lock and `appendOnly: true` —
 [append-only](docs/guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed).
 
-Up to 64 MiB an object goes in one `PUT`, which S3 shows whole or not at
-all; a larger one is streamed from disk in parts of `partSize` (16 MiB by
+Up to 64 MiB an object goes in one `PUT` with its `Content-MD5` (which a
+bucket with a default Object Lock retention requires), which S3 shows whole
+or not at all; a larger one is streamed from disk in parts of `partSize` (16 MiB by
 default, 5 MiB at least). Every write reads the stored size back before it
 counts, so a bucket that did not keep an object fails that repository's
 outcome at backup time. The writer needs `s3:PutObject`, `s3:GetObject`,
@@ -531,8 +532,8 @@ Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com
 
 ## Traps
 
-- **AWS S3 and Backblaze B2 are not confirmed yet.** Append-only mode was
-  tried on MinIO only — [what has been tried](docs/guide/repositories.md#what-has-been-tried).
+- **AWS S3 is not confirmed yet.** Append-only mode was tried on MinIO, and
+  in part on Backblaze B2 — [what has been tried](docs/guide/repositories.md#what-has-been-tried).
 - **`appendOnly` does not version the bucket.** On a bucket without
   versioning a delete destroys, and only
   [`checkS3Bucket`](docs/guide/repositories.md#checking-the-bucket) tells. And credentials with
