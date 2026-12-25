@@ -10,6 +10,15 @@
   point has a closed answer, and a wrong key, a missing bucket and an
   unreachable endpoint are told apart.
 
+### Patch Changes
+
+- [#547](https://github.com/softistx/data/pull/547) [`2838f63`](https://github.com/softistx/data/commit/2838f6330e06ff52754f72083e47edee8789051d) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `s3Repository` and `checkS3Bucket` now send `Content-MD5` with every single
+  `PUT`, which Amazon S3 and Backblaze B2 require on a bucket with a default
+  Object Lock retention. A file over 64 MiB goes in parts even when `partSize`
+  is larger than the file. A single `PUT` the store refuses now rejects with
+  `s3 repository: a put was refused: <status> <code>`, the error still named
+  `S3Error` with the store's code in `code`.
+
 ## 0.10.0
 
 ### Minor Changes

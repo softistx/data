@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- Updated dependencies [[`36b318d`](https://github.com/softistx/data/commit/36b318d9dbaed6a51fd8b183981ebafea570b306)]:
+- Updated dependencies [[`36b318d`](https://github.com/softistx/data/commit/36b318d9dbaed6a51fd8b183981ebafea570b306), [`2838f63`](https://github.com/softistx/data/commit/2838f6330e06ff52754f72083e47edee8789051d)]:
   - @softistx/backup@0.11.0
 
 ## 0.8.1
