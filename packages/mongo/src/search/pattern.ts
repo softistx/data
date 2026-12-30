@@ -1,6 +1,6 @@
 // The regular expression `raw` mode matches against text stored as typed.
 
-import { baseLetter, DIGRAPHS, LETTER_CLASS, otherClass } from './folding';
+import { DIGRAPHS, LETTER_CLASS, otherClass } from './folding';
 import { escapeRegex, searchKey } from './text';
 
 // The combining marks a decomposed (NFD) text may put after a base letter:
@@ -43,7 +43,7 @@ function lettersOf(word: string): Letter[] {
 			...(split.match(MARK) ?? []),
 		]);
 		const key = base === ' ' ? base : searchKey(base).normalize('NFC');
-		const chars = Array.from(key, baseLetter);
+		const chars = Array.from(key);
 		// A typed ligature stays one unit, so its letters pair with each other.
 		if (DIGRAPHS[chars.join('')]) return [{ key: chars.join(''), marks }];
 		return chars.map((char) => ({ key: char, marks }));
