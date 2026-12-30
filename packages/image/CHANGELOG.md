@@ -1,5 +1,12 @@
 # @softistx/image
 
+## 0.8.1
+
+### Patch Changes
+
+- Updated dependencies [[`5bf5344`](https://github.com/softistx/data/commit/5bf53445a472547f813e97fbb18d7887b3abd740)]:
+  - @softistx/s3@0.14.0
+
 ## 0.8.0
 
 ### Minor Changes

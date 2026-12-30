@@ -1,5 +1,14 @@
 # @softistx/mongo
 
+## 0.38.0
+
+### Minor Changes
+
+- [#552](https://github.com/softistx/data/pull/552) [`5bf5344`](https://github.com/softistx/data/commit/5bf53445a472547f813e97fbb18d7887b3abd740) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `count` takes a `limit`, on a collection and on a scoped one:
+  `count(filter, { limit: 100 })` stops at 100 matches, enough for a "99+"
+  badge. It is a whole number of at least 1, otherwise a `RangeError`; without
+  it every match is counted. New type: `CountOptions`.
+
 ## 0.37.0
 
 ### Minor Changes
