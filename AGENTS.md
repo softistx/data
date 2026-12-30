@@ -216,8 +216,8 @@ Every package is built by the root `build.ts`, as `bun run ../../build.ts`:
   per source file the entry points reach, type checked first against the
   package's `tsconfig.json`, their relative imports written with `.js`. No
   declaration maps. Specs and `test/` are reached by no entry point, so they
-  get none. The type check and the emit are Bun's embedded TypeScript (6.0.3
-  in Bun 1.5.0), whatever `typescript` is installed, the Newest peers job
+  get none. The type check and the emit are Bun's embedded TypeScript (7.1 in
+  Bun 1.5.0), whatever `typescript` is installed, the Newest peers job
   included.
 
 `dts: true` also writes experimental `.aot.ts` files, which `build.ts`
@@ -498,15 +498,20 @@ nothing here is JavaScript or uses a decorator. An application's own
 tsconfig may hold any of these, so the published declarations must compile
 under all of them; a package's `tsconfig.json` turns no check on or off.
 
-`tsc` stays the typechecker; Bun 1.4.3's `bun check` does not replace it. On
-`s3`, `redis`, `meilisearch` and `backup` (measured on 1.4.3) it reports the
-same clean result and the same error on a planted one, in about 0.05 to 0.1 s
-against 0.4 to 0.8 s for `tsc --noEmit`, so it is faster, but: Bun embeds
-TypeScript 6.0.3 while the Newest peers job checks TypeScript 7; and the root
-`check` script (Biome) shadows `bun check` at the repository root, where it
-runs Biome instead. On `packages/mongo` the two disagree (Bun 1.5.0):
-`bun check` refuses assignments in `test/types` that `tsc` accepts, and its
-`tsconfig.json` names the errors.
+`bun check` is the typechecker (Bun 1.5.0), for the packages, `scripts/` and
+the examples: on each of them it gives `tsc`'s clean result, and on each
+package and example the same planted error. `packages/mongo` alone keeps
+`tsc`: `bun check` refuses assignments in `test/types` that `tsc` accepts,
+and its `tsconfig.json` names the errors.
+
+- **Always `bun check --no-script`.** The root and the examples have a `check`
+  script (Biome), and a plain `bun check` runs that script instead: it exits
+  0 over a type error.
+- **It checks with Bun's own TypeScript (7.1), not the installed one.** The
+  Newest peers job therefore still checks our code against the newest
+  drizzle-orm, meilisearch, mongodb and zod types, but tries a newer
+  `typescript` only in `packages/mongo` and in `verify:artifacts`, which runs
+  the consumer's own `tsc` over the published declarations.
 
 - **A key off an index signature is read with brackets**: `env['PORT']`,
   `document['_id']`, `options['withDeleted']`. That is what
@@ -813,8 +818,8 @@ runs Biome instead. On `packages/mongo` the two disagree (Bun 1.5.0):
   worker with a gate (`gate()` in `test/fixtures.ts`, `deferred()` in `test/fake-worker.ts`), never a
   sleep.
 - **Type tests** are `test/types/*.ts`, checked by the package's
-  `typecheck` (`tsc --noEmit`) and never run. A call that must not compile
-  carries `// @ts-expect-error`; if it compiles, tsc fails on the unused
+  `typecheck` and never run. A call that must not compile
+  carries `// @ts-expect-error`; if it compiles, the check fails on the unused
   directive. A type alias that only asserts (`Assert<Equals<…>>`) is
   exported, so `noUnusedLocals` does not count it as dead.
 

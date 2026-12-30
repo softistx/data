@@ -1,4 +1,4 @@
-// What `process` and `defineImageSet` refuse. Checked by `tsc --noEmit`, never run.
+// What `process` and `defineImageSet` refuse. Checked by `bun check`, never run.
 import type { ImageInput, ImageSet, ImageSetOptions } from '../../src';
 import { ImageError, renderImage, stripImage } from '../../src';
 import { defineImageSet } from '../../src/set/define-image-set';

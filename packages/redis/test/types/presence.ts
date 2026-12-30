@@ -1,4 +1,4 @@
-// What presence promises and refuses. Checked by `tsc --noEmit`, never run.
+// What presence promises and refuses. Checked by `bun check`, never run.
 import { defineRedis, localPresence, openRedis } from '../../src';
 import * as presence from '../wiring/presence';
 

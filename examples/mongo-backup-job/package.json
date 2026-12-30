@@ -7,7 +7,7 @@
 	"scripts": {
 		"backup": "bun src/index.ts backup",
 		"drill": "bun src/index.ts drill",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "bun check --no-script",
 		"test": "bun test --timeout 60000 src",
 		"lint": "biome lint",
 		"check": "biome check --write",

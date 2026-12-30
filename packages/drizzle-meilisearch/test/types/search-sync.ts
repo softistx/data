@@ -1,4 +1,4 @@
-// What createSearchSync refuses. Checked by `tsc --noEmit`, never run: a
+// What createSearchSync refuses. Checked by `bun check`, never run: a
 // refusal that stops holding fails the typecheck on its unused directive.
 import {
 	createRepository,

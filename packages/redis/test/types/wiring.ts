@@ -1,5 +1,5 @@
 /**
- * What the types refuse. Checked by `tsc --noEmit`, never run.
+ * What the types refuse. Checked by `bun check`, never run.
  *
  * A `@ts-expect-error` that stops being an error fails the build, so each
  * case is a claim the compiler keeps honest. Type safety is what the compiler

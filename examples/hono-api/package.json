@@ -9,7 +9,7 @@
 		"check:api": "nxgt-openapi generate --check",
 		"dev": "bun --watch src/index.ts",
 		"sync": "bun src/sync.ts",
-		"typecheck": "bun run generate:api && tsc --noEmit",
+		"typecheck": "bun run generate:api && bun check --no-script",
 		"test": "bun ../../scripts/redis.ts && bun run generate:api && REDIS_BIN=$(bun ../../scripts/redis.ts) bun test src",
 		"lint": "biome lint",
 		"check": "biome check --write"

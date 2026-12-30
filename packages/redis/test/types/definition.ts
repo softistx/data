@@ -1,5 +1,5 @@
 /**
- * What `definition` on a bound object holds to. Checked by `tsc --noEmit`,
+ * What `definition` on a bound object holds to. Checked by `bun check`,
  * never run. Kept apart from `wiring.ts`, which is past the size limit.
  */
 import { RedisClient } from 'bun';
