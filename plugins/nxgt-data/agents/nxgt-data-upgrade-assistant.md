@@ -6,7 +6,7 @@ description: >-
   entries and upgrading pages in between, lists the migrations that apply to
   this app, applies them, and runs the app's typecheck and the specs it
   touched. Use when asked to upgrade or bump @softistx/mongo, drizzle, redis,
-  s3, meilisearch, backup, image or one of their bridges, when a Renovate or
+  s3, scan, meilisearch, backup, image or one of their bridges, when a Renovate or
   Dependabot PR bumps one, or when an app broke after a bump.
 tools: Read, Grep, Glob, Bash, Write, Edit
 skills:

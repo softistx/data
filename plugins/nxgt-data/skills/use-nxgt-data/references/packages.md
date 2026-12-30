@@ -213,3 +213,18 @@ S3 on Bun's own client: buckets described once, keys built by a typed function, 
   - `node_modules/@softistx/s3/docs/guide/writes.md`: Writing
   - `node_modules/@softistx/s3/docs/roadmap.md`: Roadmap
   - `node_modules/@softistx/s3/docs/troubleshooting.md`: Troubleshooting
+
+## @softistx/scan
+
+A ClamAV client on Bun that streams: scan a body while it goes elsewhere, get a verdict as data, and never read a scanner that cannot answer as clean
+
+- Entry points: `@softistx/scan`, `@softistx/scan/testing`
+- Peers: `typescript` `^6.0.3 || ^7.0.0`
+- Read first: `node_modules/@softistx/scan/README.md` (sections API and Traps)
+- Shipped docs:
+  - `node_modules/@softistx/scan/docs/README.md`: `@softistx/scan` documentation
+  - `node_modules/@softistx/scan/docs/guide/scanning.md`: Scanning
+  - `node_modules/@softistx/scan/docs/guide/server.md`: The server
+  - `node_modules/@softistx/scan/docs/guide/testing.md`: Testing
+  - `node_modules/@softistx/scan/docs/roadmap.md`: Roadmap
+  - `node_modules/@softistx/scan/docs/troubleshooting.md`: Troubleshooting

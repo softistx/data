@@ -14,6 +14,7 @@ Data access for TypeScript apps: the code written around every table, once.
 | [`@softistx/mongo-meilisearch`](packages/mongo-meilisearch) | keeps Meilisearch indexes in step with MongoDB collections, one or every collection a Mongo wires: a transform typed by both definitions, a full reindex, and a change stream that resumes where it stopped |
 | [`@softistx/redis`](packages/redis) | Redis on Bun's own client: one connection shared per URI, typed caches and channels, a lock that is safe to release, rate limits and idempotent operations checked by one atomic script each, timed by the Redis server's clock, and an application's whole Redis wiring in one object — `defineRedis` and `openRedis` give `redis.cache.users` with the deployment's prefix in front of every key, plus the lock, the health check and the subscriptions it closes |
 | [`@softistx/s3`](packages/s3) | S3 on Bun's own client: a bucket described once, keys built by a typed function, uploads refused before they are sent, and presigned URLs from the same definition |
+| [`@softistx/scan`](packages/scan) | A ClamAV client on Bun that streams: a verdict as data (clean, infected, unscannable), and a scanner that cannot answer is an error, never clean. A fake scanner and the EICAR test file in `/testing` |
 
 Each package's README, its package page, shows how to use it, then documents
 every function, class and type it exports in its **API** section.
