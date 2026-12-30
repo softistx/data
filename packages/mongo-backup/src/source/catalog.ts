@@ -7,6 +7,7 @@ import {
 } from 'mongodb';
 import { cleanUp, raced } from '../abort';
 import { MongoBackupError, serverCode } from '../errors';
+import { EXACT } from '../format/change';
 import type { Metadata } from '../format/metadata';
 import { type CollectionFilter, type Listed, listed } from './collections';
 
@@ -29,7 +30,7 @@ async function indexesOf(
 ): Promise<Document[]> {
 	if (collection.type === 'view') return [];
 	const indexes = await raced(signal, () =>
-		db.collection(collection.name).listIndexes().toArray(),
+		db.collection(collection.name).listIndexes(EXACT).toArray(),
 	);
 	return indexes
 		.filter((index) => index['name'] !== '_id_')

@@ -68,6 +68,11 @@ One JSON document, canonical Extended JSON — so a number keeps its kind:
 | `options` | what `listCollections` gave as the collection's options: validator, collation, `capped` and `size`, `changeStreamPreAndPostImages`; for a view, `viewOn` and `pipeline` |
 | `indexes` | what `listIndexes` gave, without the `_id` index, `v` and `ns` |
 
+A number in a validator, a view's pipeline or an index keeps the type the
+server holds, `$numberLong` and `$numberDouble` included. Backups written before
+0.8.3 hold such a number as `$numberInt` when it fits
+one: they restore as before, with an int32.
+
 The options and indexes are those read around the snapshot, not after
 it: an index built while the backup runs is not here, but in the next
 incremental's `changes/<n>` —

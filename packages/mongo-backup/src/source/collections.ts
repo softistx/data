@@ -1,6 +1,7 @@
 import { BSON, type Db, type Document } from 'mongodb';
 import { raced } from '../abort';
 import { MongoBackupError } from '../errors';
+import { EXACT } from '../format/change';
 
 /** Which collections a backup reads: their names, or a test on each name. */
 export type CollectionFilter = readonly string[] | ((name: string) => boolean);
@@ -60,7 +61,7 @@ export async function listed(
 	signal?: AbortSignal,
 ): Promise<Listed[]> {
 	const all = await raced(signal, () =>
-		db.listCollections({}, { nameOnly: false }).toArray(),
+		db.listCollections({}, { nameOnly: false, ...EXACT }).toArray(),
 	);
 	const found: Listed[] = [];
 	for (const info of all) {
