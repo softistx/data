@@ -1,5 +1,11 @@
 # @softistx/redis
 
+## 0.25.0
+
+### Minor Changes
+
+- [#550](https://github.com/softistx/data/pull/550) [`78155be`](https://github.com/softistx/data/commit/78155bee3fc786738c3edb34ebeff9876fe8b493) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `add` and `addMany` are bounded: after `enqueueTimeoutMs` (10 000 ms by default) with no answer from Redis they reject with a `QueueError` of code `ENQUEUE_TIMEOUT`, where they used to wait as long as the client did. Set it on the binding (`bindQueue(client, definition, { enqueueTimeoutMs })`, or `enqueueTimeoutMs` on a `defineRedis` instance, for its wired queues) or per call (`add(data, { enqueueTimeoutMs })`, `addMany(items, { enqueueTimeoutMs })`). The command was sent and may still run: retry with the same `id` or dedupe key.
+
 ## 0.24.4
 
 ### Patch Changes

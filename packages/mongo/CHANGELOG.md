@@ -1,5 +1,13 @@
 # @softistx/mongo
 
+## 0.37.0
+
+### Minor Changes
+
+- [#550](https://github.com/softistx/data/pull/550) [`78155be`](https://github.com/softistx/data/commit/78155bee3fc786738c3edb34ebeff9876fe8b493) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `searchKey` (and so `searchWords`, `searchText` and `searchFilter`) folds the letters Unicode does not decompose, as `raw` mode already did: `đ`/`ð` become `d`, `ø` `o`, `ł` `l`, `ħ` `h`, `ŧ` `t`, the dotless `ı` `i`, and `ƀ`, `ȼ`, `ǥ`, `ŀ`, `ŉ`, `ſ`, `ƶ` their base letter. `duc` now finds `Đức`.
+  
+  **Migration: stored keys change.** Recompute every stored `searchWords`, `searchText` or `searchKey` value whose source text holds one of these letters. Until you do, a typed `đ` is folded to `d` and no longer matches an old stored `đ`. A unique index on such a key can refuse the recompute when two texts differed only by one of these letters. See "Recompute stored fields" in `docs/guide/text-search.md`.
+
 ## 0.36.3
 
 ### Patch Changes
