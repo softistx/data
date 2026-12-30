@@ -1,5 +1,11 @@
 # @softistx/mongo-backup
 
+## 0.8.3
+
+### Patch Changes
+
+- [#550](https://github.com/softistx/data/pull/550) [`78155be`](https://github.com/softistx/data/commit/78155bee3fc786738c3edb34ebeff9876fe8b493) Thanks [@SteveGT96](https://github.com/SteveGT96)! - A backup now keeps the BSON types of view, validator and index definitions, as it does for documents: an `int64` or a `double` in a view's pipeline, a validator or a `partialFilterExpression` is restored as such, not as an `int32`. The format is unchanged and older backups still restore; the types they lost stay lost, so take a new backup.
+
 ## 0.8.2
 
 ### Patch Changes
