@@ -1,5 +1,14 @@
 # @softistx/mongo-meilisearch
 
+## 0.8.3
+
+### Patch Changes
+
+- [#561](https://github.com/softistx/data/pull/561) [`e751df2`](https://github.com/softistx/data/commit/e751df2e98885d4a49456ad0e35b5e1720ed821d) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Declaration files are now written by Bun, and declaration maps (`.d.ts.map`) no longer ship; the API does not change.
+- Updated dependencies [[`e751df2`](https://github.com/softistx/data/commit/e751df2e98885d4a49456ad0e35b5e1720ed821d)]:
+  - @softistx/meilisearch@0.7.3
+  - @softistx/mongo@0.38.1
+
 ## 0.8.2
 
 ### Patch Changes
