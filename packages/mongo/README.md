@@ -1621,6 +1621,10 @@ A collection that keeps its text unfolded can use
 text, without a derived field, but a raw query cannot use an index well, so it
 suits small or tenant-scoped collections.
 
+The derived fields fold those letters too (`duc` finds `Đức`). A value stored by
+an earlier version keeps them until you
+[recompute it](docs/guide/text-search.md#recompute-stored-fields).
+
 `searchFilter(typed, { field, maxWords = 4, mode })`, `searchWords`,
 `searchKey`, `searchText`, `foldedPattern` and `escapeRegex` are documented, with the index
 recipe and a migration from an anchored `^word` helper, in
@@ -1739,6 +1743,11 @@ operator, and getting it subtly wrong is worse than being honest about it.
 
 ## Traps
 
+- **A stored search key is only as new as the code that wrote it.** `searchKey`
+  now folds `đ`, `ð`, `ø`, `ł`, `ħ`, `ŧ` and the dotless `ı`; a stored
+  `searchWords` or `searchText` written before still holds them, so a typed
+  `đ` no longer matches it until you
+  [recompute the stored fields](docs/guide/text-search.md#recompute-stored-fields).
 - **An `autoSync` tenant database first touched inside a transaction fails
   its commit with 112.** When the transaction already wrote to another
   database, `autoSync` creates the tenant collection outside the session while

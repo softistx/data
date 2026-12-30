@@ -83,6 +83,7 @@ export type { JobHandle } from './queue/types/handle';
 export type {
 	AddOptions,
 	BoundQueue,
+	EnqueueOptions,
 	JobState,
 	JobView,
 	QueueCounts,

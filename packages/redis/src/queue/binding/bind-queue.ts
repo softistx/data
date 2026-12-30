@@ -1,6 +1,7 @@
 import type { RedisClient } from 'bun';
 import type { z } from 'zod';
 import { runScript } from '../../scripts/run-script';
+import { withinTimeout } from '../../scripts/timeout';
 import { checkQueue } from '../definition/define-queue';
 import { encodeData } from '../encode';
 import {
@@ -20,8 +21,18 @@ import { groupArgs } from '../scripts/claim/claim';
 import { parseAddReply } from '../scripts/claim/replies';
 import { guardMode } from '../scripts/groups/mode';
 import type { JobHandle } from '../types/handle';
-import type { AddOptions, BoundQueue, QueueDefinition } from '../types/queue';
+import type {
+	AddOptions,
+	BoundQueue,
+	EnqueueOptions,
+	QueueDefinition,
+} from '../types/queue';
 import { resolveWork, startWorker } from '../worker/worker';
+import {
+	checkEnqueueTimeout,
+	enqueueBound,
+	enqueueTimedOut,
+} from './enqueue-bound';
 import { jobHandle } from './handle';
 import { type QueueLife, refuseClosed, trackWorker } from './life';
 import { resolveAdd } from './resolve-add';
@@ -43,6 +54,7 @@ async function addChunks<S extends z.ZodType, R extends z.ZodType | undefined>(
 	jobs: readonly Encoded[],
 	life: QueueLife | undefined,
 	call: 'add' | 'addMany',
+	timeoutMs: number,
 ): Promise<JobHandle<R>[]> {
 	const handles: JobHandle<R>[] = [];
 	for (let from = 0; from < jobs.length; from += ADD_CHUNK) {
@@ -69,29 +81,40 @@ async function addChunks<S extends z.ZodType, R extends z.ZodType | undefined>(
 				options.group,
 			);
 		}
+		const sent = guardMode(
+			client,
+			keys,
+			definition.groups,
+			call,
+			definition.name,
+			() =>
+				runScript(
+					client,
+					ADD,
+					[
+						keys.delayed,
+						keys.ready,
+						keys.seq,
+						keys.wake,
+						keys.paused,
+						keys.groupsReady,
+						keys.groupsQueued,
+						keys.groupsMode,
+					],
+					argv,
+				),
+		);
+		// A debounce or a throttle may answer another job's id, so only a
+		// plain `add` knows which job the call was about.
+		const only = call === 'add' ? chunk[0]?.options : undefined;
 		const reply = parseAddReply(
-			await guardMode(
-				client,
-				keys,
-				definition.groups,
-				call,
-				definition.name,
-				() =>
-					runScript(
-						client,
-						ADD,
-						[
-							keys.delayed,
-							keys.ready,
-							keys.seq,
-							keys.wake,
-							keys.paused,
-							keys.groupsReady,
-							keys.groupsQueued,
-							keys.groupsMode,
-						],
-						argv,
-					),
+			await withinTimeout(sent, timeoutMs, (ms) =>
+				enqueueTimedOut(
+					call,
+					definition.name,
+					ms,
+					only?.dedupe.mode === '' ? only.id : undefined,
+				),
 			),
 			chunk.length,
 		);
@@ -126,6 +149,7 @@ async function addManyJobs<
 	keys: ReturnType<typeof queueKeys>,
 	items: readonly { data: z.input<S>; options?: AddOptions }[],
 	life: QueueLife | undefined,
+	timeoutMs: number,
 ): Promise<JobHandle<R>[]> {
 	refuseClosed(life, 'addMany', definition.name);
 	const call = 'addMany';
@@ -134,7 +158,7 @@ async function addManyJobs<
 		options: resolveAdd(item.options, call, definition.name, grouped),
 		data: encodeData(definition, item.data, call),
 	}));
-	return await addChunks(client, definition, keys, jobs, life, call);
+	return await addChunks(client, definition, keys, jobs, life, call, timeoutMs);
 }
 
 /**
@@ -148,6 +172,8 @@ export type QueueWiring = {
 	readonly life?: QueueLife | undefined;
 	/** Resolves once the client is connected, when `openRedis` connects it in the background. */
 	readonly ready?: Promise<void> | undefined;
+	/** The instance's bound on `add` and `addMany`. */
+	readonly enqueueTimeoutMs?: number | undefined;
 };
 
 /**
@@ -157,10 +183,15 @@ export type QueueWiring = {
 export function bindQueue<
 	S extends z.ZodType,
 	R extends z.ZodType | undefined = undefined,
->(client: RedisClient, definition: QueueDefinition<S, R>): BoundQueue<S, R> {
+>(
+	client: RedisClient,
+	definition: QueueDefinition<S, R>,
+	options: EnqueueOptions = {},
+): BoundQueue<S, R> {
 	return bindQueueWith(client, definition, {
 		prefix: undefined,
 		life: undefined,
+		enqueueTimeoutMs: options.enqueueTimeoutMs,
 	});
 }
 
@@ -179,6 +210,11 @@ export function bindQueueWith<
 ): BoundQueue<S, R> {
 	checkQueue<S, R>(definition, 'bindQueue');
 	const { prefix, life, ready } = wiring;
+	const bound = checkEnqueueTimeout(
+		'bindQueue',
+		definition.name,
+		wiring.enqueueTimeoutMs,
+	);
 	const keys = queueKeys(
 		prefix === undefined ? definition.name : `${prefix}:${definition.name}`,
 	);
@@ -192,6 +228,12 @@ export function bindQueueWith<
 			refuseClosed(life, 'add', definition.name);
 			const resolved = resolveAdd(options, 'add', definition.name, grouped);
 			const json = encodeData(definition, data, 'add');
+			const timeoutMs = enqueueBound(
+				'add',
+				definition.name,
+				options?.enqueueTimeoutMs,
+				bound,
+			);
 			const [handle] = await addChunks(
 				client,
 				definition,
@@ -199,6 +241,7 @@ export function bindQueueWith<
 				[{ options: resolved, data: json }],
 				life,
 				'add',
+				timeoutMs,
 			);
 			if (!handle)
 				throw new Error(
@@ -206,7 +249,20 @@ export function bindQueueWith<
 				);
 			return handle;
 		},
-		addMany: (items) => addManyJobs(client, definition, keys, items, life),
+		addMany: async (items, options) =>
+			addManyJobs(
+				client,
+				definition,
+				keys,
+				items,
+				life,
+				enqueueBound(
+					'addMany',
+					definition.name,
+					options?.enqueueTimeoutMs,
+					bound,
+				),
+			),
 		get: (id) => getJob(client, keys, definition, id),
 		list: (state, page) => listJobs(client, keys, definition, state, page),
 		counts: () => countJobs(client, keys),

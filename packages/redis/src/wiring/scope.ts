@@ -133,6 +133,7 @@ export function queueScopeOf(
 				prefix: instance.prefix,
 				life: ctx.life,
 				ready: instance.background?.connected,
+				enqueueTimeoutMs: instance.enqueueTimeoutMs,
 			}),
 		),
 	);

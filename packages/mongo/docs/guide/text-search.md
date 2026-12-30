@@ -64,7 +64,7 @@ code lists everything on an empty box.
 
 | Export | What it does |
 | --- | --- |
-| `searchKey(text)` | NFD, marks dropped, lower case, ligatures spelled out (`œ`→`oe`, `æ`→`ae`, `ß`→`ss`), spaces collapsed |
+| `searchKey(text)` | NFD, marks dropped, lower case, letters with no decomposition folded (`đ`/`ð`→`d`, `ø`→`o`, `ł`→`l`, `ħ`→`h`, `ŧ`→`t`, `ı`→`i`), ligatures spelled out (`œ`→`oe`, `æ`→`ae`, `ß`→`ss`), spaces collapsed |
 | `searchWords(text)` | the unique folded words, split on anything that is not a letter or a digit (`jean-pierre` is two words) |
 | `escapeRegex(text)` | a literal text for a `RegExp` |
 | `searchFilter(typed, { field = 'searchWords', maxWords = 4, mode = 'words' })` | one `$all` of unanchored patterns, one per typed word; the first `maxWords` words are kept; `mode: 'raw'` also takes an array of fields |
@@ -127,16 +127,61 @@ can not exceed the server's pattern limit.
 Other marks are not skipped unless typed: a word typed without Arabic harakat
 or Hebrew points does not find the pointed text in raw mode.
 
-Raw mode also folds the letters with no decomposition (`đ`, `ð`, `ø`, `ł`,
-`ħ`, `ŧ`, the dotless `ı`): `duc` finds `Đức`. `words` and `text` modes fold
-with `searchKey`, which drops combining marks only, so there those letters stay
-as they are (`duc` does not find `Đức`).
+The letters with no decomposition fold in every mode (`đ`, `ð`, `ø`, `ł`,
+`ħ`, `ŧ`, the dotless `ı`, and a few rarer ones: `ƀ`, `ȼ`, `ǥ`, `ŀ`, `ŉ`,
+`ſ`, `ƶ`): `duc` finds `Đức`. `words` and `text` modes fold them with
+`searchKey`, so a field stored by an earlier version needs
+[a recompute](#recompute-stored-fields).
 
 A raw query cannot use an index well (the patterns are unanchored and
 case-insensitive, so MongoDB scans the documents or the whole index). It suits
 small or tenant-scoped collections, with an indexed equality filter beside it
 (a tenant, a status). Prefer the derived `searchWords` field when the
 collection is large.
+
+## Recompute stored fields
+
+`searchKey` used to keep `đ`, `ð`, `ø`, `ł`, `ħ`, `ŧ`, the dotless `ı` and the
+rarer letters above. It now folds them, so `searchWords`, `searchText` and
+`searchKey` give another result for a text that holds one. A field computed
+with an earlier version still holds the old letter until you write it again.
+
+Until then, for those documents only:
+
+- a typed `đ` is folded to `d`, so it **no longer matches** an old stored `đ`:
+  `Đức` stored as `đuc` is not found by `Đức`, though it was before;
+- `duc` does not find it either, as before;
+- the parts of the word without such a letter (`uc`) still match.
+
+Documents whose text holds none of these letters, and `raw` mode, are not
+affected. Deploy the new version, then recompute from the source fields. Writes
+made by the new version are already right, and running this twice changes
+nothing:
+
+```ts
+import { searchWords } from '@softistx/mongo/search';
+
+const contacts = db.collection('contacts');
+let batch = [];
+for await (const doc of contacts.find({}, { projection: { name: 1, email: 1 } })) {
+	batch.push({
+		updateOne: {
+			filter: { _id: doc._id },
+			update: { $set: { searchWords: searchWords(`${doc.name} ${doc.email ?? ''}`) } },
+		},
+	});
+	if (batch.length === 500) {
+		await contacts.bulkWrite(batch, { ordered: false });
+		batch = [];
+	}
+}
+if (batch.length > 0) await contacts.bulkWrite(batch, { ordered: false });
+```
+
+For a `searchText` field, set `searchText(doc.name, doc.email)` instead. Do the
+same for any other value you stored through `searchKey` (a sort or uniqueness
+key). A unique index on such a key can now refuse the recompute: two texts that
+differed only by one of these letters now fold to the same key.
 
 ## Cost
 
@@ -157,7 +202,7 @@ patterns, so a fragment inside a word finds nothing.
    [migration](migrations.md) that sets `searchWords: searchWords(...)`.
 2. Replace the helper's call by `searchFilter(typed)`.
 3. Delete the helper and its normalisation: `searchKey` is the same fold,
-   plus ligatures.
+   plus ligatures and the letters with no decomposition.
 
 Matching now also finds `Martin` for `artin`, so a list may return more rows
 than before: that is the point.

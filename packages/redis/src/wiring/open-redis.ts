@@ -59,6 +59,7 @@ async function open(
 		idempotency: wiredOf<AnyIdempotency>(instance.idempotency, isIdempotency),
 		queues: wiredOf<AnyQueue>(instance.queues, isQueue),
 		presence: wiredOf<AnyPresence>(instance.presence, isPresence),
+		enqueueTimeoutMs: instance.enqueueTimeoutMs,
 		connection,
 		background,
 	};

@@ -54,6 +54,15 @@ export function checkInstance(
 			`${where} has an empty prefix. Leave it out, or give it a name.`,
 		);
 	}
+	const bound: unknown = instance.enqueueTimeoutMs;
+	if (
+		bound !== undefined &&
+		(typeof bound !== 'number' || !Number.isSafeInteger(bound) || bound < 1)
+	) {
+		throw new TypeError(
+			`${where} has an enqueueTimeoutMs that is not a whole number of milliseconds, 1 or more.`,
+		);
+	}
 	checkNothingWired(where, instance);
 	checkPrefixBraces(where, instance);
 	checkNoClash(where, instance);

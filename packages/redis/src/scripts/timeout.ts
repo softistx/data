@@ -53,7 +53,7 @@ export function timedOut(
 export async function withinTimeout<T>(
 	pending: Promise<T>,
 	timeoutMs: number | undefined,
-	onTimeout: (timeoutMs: number) => GuardError,
+	onTimeout: (timeoutMs: number) => Error,
 ): Promise<T> {
 	if (timeoutMs === undefined) return await pending;
 	let timer: ReturnType<typeof setTimeout> | undefined;

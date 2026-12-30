@@ -1,6 +1,11 @@
 /** What a queue refused. */
 export type QueueErrorCode =
 	/**
+	 * Redis did not answer `add` or `addMany` within `enqueueTimeoutMs`. The
+	 * script was sent and may still run, so the job may have been added.
+	 */
+	| 'ENQUEUE_TIMEOUT'
+	/**
 	 * A payload the queue refuses: one its schema rejects (or throws on), or
 	 * that does not survive JSON; also, from `finished`, a stored result the
 	 * result schema refuses. A malformed *option* is a `TypeError`, not this.

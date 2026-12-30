@@ -108,6 +108,7 @@ refusal is a `QueueError` with `code: 'INVALID'`, and nothing is written.
 | `debounce` | `{ key, wait }` | none | collapses adds under one key into one job; see [Debounce and throttle](#debounce-and-throttle) |
 | `throttle` | `{ key, window }` | none | the first add under a key wins for `window`; see [Debounce and throttle](#debounce-and-throttle) |
 | `group` | `string` | the default group | the job's group, on a queue defined with `groups`; 1 to 256 characters, no braces, no `:`; see [Groups](#groups) |
+| `enqueueTimeoutMs` | `number` | the binding's, else `10000` | how long this call waits for Redis to confirm the add; see [When Redis does not answer](#when-redis-does-not-answer). Not `timeout`, which is the job's |
 
 ```ts
 // Run in ten minutes, ahead of the ordinary jobs.
@@ -142,6 +143,37 @@ inside the batch keeps its first item.
 
 `add` returns a `JobHandle`, which can wait for the job and cancel it; see
 [Waiting for a job](#waiting-for-a-job).
+
+### When Redis does not answer
+
+A connection that is open but silent would leave `add` pending for as long as
+it stays open, so `add` and `addMany` are bounded: 10 seconds by default.
+Set `enqueueTimeoutMs` on the binding, or on one call, which wins:
+
+```ts
+const mails = bindQueue(client, mailQueue, { enqueueTimeoutMs: 2_000 });
+await mails.add({ to: 'ada@example.com' }, { enqueueTimeoutMs: 500 });
+await mails.addMany(items, { enqueueTimeoutMs: 5_000 });
+```
+
+For the queues of `openRedis`, set it on the instance:
+
+```ts
+defineRedis({ client, queues: { mail: mailQueue }, enqueueTimeoutMs: 2_000 });
+```
+
+Past the bound the call rejects with a `QueueError` of code
+`ENQUEUE_TIMEOUT`. It does **not** mean nothing was added: the script was sent
+and may still run. Give the job an `id` when a retry
+must not add a second one:
+
+```ts
+await mails.add(data, { id: `receipt:${orderId}` });
+```
+
+`addMany` sends one script per 500 jobs and bounds each one; the earlier ones
+stay added. A queue of `localQueues` checks the option and has no wait to
+bound. `retry`, `schedules` and the inspection calls take no bound.
 
 ## Results
 

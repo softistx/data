@@ -1,6 +1,8 @@
 // The regex classes `foldedPattern` uses: for each base letter, every letter
 // that folds to it, read from Unicode data rather than listed by hand.
 
+import { baseLetter } from './letters';
+
 const MARKS = /\p{M}+/gu;
 
 // Latin-1 and Latin Extended-A/B, then Latin Extended Additional (stacked
@@ -22,30 +24,6 @@ const OTHER_RANGES = [
 	[0x1e900, 0x1e95f],
 	[0x2f800, 0x2fa1f],
 ] as const;
-
-// Letters with no canonical decomposition to their base letter (a stroke, a
-// bar, no dot, or a compatibility decomposition only), lower case.
-const UNDECOMPOSED: Readonly<Record<string, string>> = {
-	ƀ: 'b',
-	ȼ: 'c',
-	đ: 'd',
-	ð: 'd',
-	ǥ: 'g',
-	ħ: 'h',
-	ı: 'i',
-	ł: 'l',
-	ŀ: 'l',
-	ŉ: 'n',
-	ø: 'o',
-	ſ: 's',
-	ŧ: 't',
-	ƶ: 'z',
-};
-
-/** The letter a lower-case, mark-free character counts as. */
-export function baseLetter(char: string): string {
-	return UNDECOMPOSED[char] ?? char;
-}
 
 function foldOf(char: string): string {
 	return baseLetter(

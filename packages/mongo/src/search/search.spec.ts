@@ -56,6 +56,27 @@ describe('searchKey', () => {
 		expect(searchKey('Lœtitia')).toBe(searchKey('Loetitia'));
 		expect(searchKey('Æon Straße')).toBe('aeon strasse');
 	});
+
+	test('folds the letters Unicode does not decompose, as raw mode does', () => {
+		expect(searchKey('đ Đ ð Ð ø Ø ł Ł ħ Ħ ŧ Ŧ ı')).toBe(
+			'd d d d o o l l h h t t i',
+		);
+		expect(searchKey('ƀ ȼ ǥ ŀ ŉ ſ ƶ ǿ')).toBe('b c g l n s z o');
+		expect(searchWords('Đức Søren Łódź')).toEqual(['duc', 'soren', 'lodz']);
+	});
+
+	test('a typed word and a stored one meet with or without the stroke', () => {
+		const stored = [person('Søren Đức')];
+		for (const typed of ['soren duc', 'Søren Đức']) {
+			for (const [field, mode] of [
+				['searchWords', 'words'],
+				['text', 'text'],
+			] as const)
+				expect(run(searchFilter(typed, { field, mode }), stored)).toEqual(
+					stored,
+				);
+		}
+	});
 });
 
 describe('searchWords', () => {

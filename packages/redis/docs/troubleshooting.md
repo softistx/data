@@ -902,12 +902,31 @@ export const runEvent = defineChannel({
 ## Queues
 
 A queue throws a `QueueError` and a bare `TypeError`. `QueueError` has a `code`
-of `INVALID`, `NOT_FOUND`, `ACTIVE`, `CANCELED`, `FAILED`, `WAIT_TIMEOUT`, `TIMEOUT`, `LEASE_LOST`, `CLOSED` or `GROUPS_MISMATCH`, the `queue` it happened on and the `job`
+of `INVALID`, `NOT_FOUND`, `ACTIVE`, `CANCELED`, `FAILED`, `WAIT_TIMEOUT`, `TIMEOUT`, `ENQUEUE_TIMEOUT`, `LEASE_LOST`, `CLOSED` or `GROUPS_MISMATCH`, the `queue` it happened on and the `job`
 id when the call was about one — never the payload. Everything the code got
 wrong (a definition, an option, a page) is a `TypeError`, thrown before
 anything is written. A **handler's** error — a `JobError`, or anything it
 throws — is not thrown to the caller: it is kept on the job, which you read with
 `get` or `list`. See the [guide](guide/queues.md).
+
+### `add on "mails": Redis did not answer within 10000ms; the script was sent and may still run, so the job may have been added`
+
+**When:** `add` or `addMany` (then `… so jobs may have been added`) passed its `enqueueTimeoutMs`; `code` is `ENQUEUE_TIMEOUT`.
+**Why:** the connection is open but Redis, or something in between, does not reply. The command cannot be withdrawn.
+**Fix:** check the server and the network, and retry with the same job `id` so the job is not added twice:
+
+```ts
+await mails.add(data, { id: `receipt:${orderId}`, enqueueTimeoutMs: 5_000 });
+```
+
+### `bindQueue on "mails": enqueueTimeoutMs is a whole number of milliseconds, 1 or more`
+
+**When:** at `bindQueue`, `add` or `addMany` (the message names the call), with `0`, a fraction or a non-number. A `TypeError`; nothing is sent.
+**Fix:**
+
+```ts
+bindQueue(client, mailQueue, { enqueueTimeoutMs: 2_000 });
+```
 
 ### `defineQueue: a queue needs a name, for its keys`
 

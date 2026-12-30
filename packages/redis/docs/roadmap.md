@@ -5,6 +5,9 @@ item shipped in is the only number on this page.
 
 ## Now
 
+- **Bounded enqueue** — `add` and `addMany` reject with `ENQUEUE_TIMEOUT` when
+  Redis stays silent, after `enqueueTimeoutMs` (10 seconds by default), in the
+  next minor.
 - **Streams** — `defineStream` and `bindStream`: a typed append-only log on a
   Redis Stream, with `append` under a `MAXLEN` cap, `range` between ids,
   a blocking `read`, `follow` (replay then tail live), `trim` and `expire`.

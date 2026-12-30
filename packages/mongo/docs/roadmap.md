@@ -5,6 +5,11 @@ item shipped in is the only number on this page.
 
 ## Now
 
+- **Stroked letters in text search** — `searchKey`, `searchWords` and
+  `searchText` fold `đ`, `ø`, `ł` and the other letters Unicode does not
+  decompose, so `duc` finds `Đức` in every mode, in the next minor. Stored
+  values need a
+  [recompute](guide/text-search.md#recompute-stored-fields).
 - **Silent updates** — `update` and `updateMany` take `{ audit: false }`: the
   version, `updatedAt` and `updatedBy` stay as they were and no `after` hook
   runs (the `before` hooks still do), in the transaction and with the same

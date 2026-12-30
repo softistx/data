@@ -1,3 +1,8 @@
+// `tsc` stays this package's typechecker: `bun check` (Bun 1.5.0) refuses what
+// tsc accepts in test/types. In covariance.ts it reports TS2322 (line 32) and
+// TS2352 (line 35) on the assignability of one `Mongo<C>` to another; in
+// stamp-writes.ts it reports a wrong key of a call split over lines on the
+// key's line, so two `@ts-expect-error` read as unused (TS2578, TS2769).
 {
 	"extends": "../../tsconfig.base.json",
 	"compilerOptions": {
