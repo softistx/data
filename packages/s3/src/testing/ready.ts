@@ -119,6 +119,8 @@ export async function createBucketOn(
 		dead = true;
 	});
 	for (;;) {
+		// A write still waiting at the deadline is a write that did not land:
+		// the check below says so, with the server's log.
 		const ok = await within(
 			own === undefined ? undefined : Math.max(1, deadline - Date.now()),
 			bucket,
@@ -128,9 +130,9 @@ export async function createBucketOn(
 					.write('.nxgt-ready', 'ok')
 					.then(() => true)
 					.catch(() => false),
-		);
+		).catch(() => false);
 		if (ok) break;
-		if (own !== undefined && !dead && Date.now() > deadline) {
+		if (own !== undefined && !dead && Date.now() >= deadline) {
 			throw new S3Error(
 				'TIMEOUT',
 				bucket,
