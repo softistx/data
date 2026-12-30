@@ -886,6 +886,11 @@ the one workflow that publishes every package, to npmjs.
   again (once more after the last attempt), so a publish that landed counts as
   published. A 401, 403, 404 or 409 is never retried, whatever digits a
   version or a file count adds.
+- **A version another run sent first is a skip.** Several tag runs of one
+  commit can publish a version before npm lists it. The E409 "previously
+  staged version" answer and the 403 "You cannot publish over the previously
+  published versions" one count as up to date (`publishVerdict`, no tag). The
+  wording is required: a 403 for a missing right still fails.
 - **One registry: public npmjs** (owner, 2026-11-19). Every package installs
   with a plain `bun add`: no `bunfig.toml`, no `.npmrc`, no token, and this
   repository has no `bunfig.toml` any more. `publish.yml` publishes with the org
@@ -899,8 +904,8 @@ the one workflow that publishes every package, to npmjs.
   which broke lockfiles while a version lived on two registries. After a
   publish the script compares the tarball's sha512 with npmjs's
   `dist.integrity`: a difference is a warning, never a failure. A version
-  already on npmjs is not packed, and an E409 "staged" skip is not compared
-  (another run's pack differs by mtime). `isPublished` reads the package
+  already on npmjs is not packed, and a version another run sent first is not
+  compared (its pack differs by mtime). `isPublished` reads the package
   document and skips the version: a 404 means not published, a 401 or 403
   throws. The throwaway bunfig reads `NPM_TOKEN` from the environment, nothing
   on disk. No npm environment; `release.yml` holds no publish token.

@@ -26,19 +26,25 @@ export type Pkg = {
 	deps: Set<string>;
 };
 
+/** The wording of the answers that say the version is already there or staged. */
+export const ALREADY_THERE =
+	/previously staged version|cannot publish over|previously published/i;
+
 /**
- * npm answers E409 "Cannot publish over previously staged version" when the
- * version was just published and is not yet visible (several tag runs of one
- * commit): the version is on its way, not a failure.
+ * Several tag runs of one commit can send a version that another run has just
+ * published and npm does not list yet. npm answers E409 "Cannot publish over
+ * previously staged version", or 403 "You cannot publish over the previously
+ * published versions": the version is there or on its way, not a failure. The
+ * wording is required, so a 403 for a missing right still fails.
  */
 export function isAlreadyPublishedError(output: string): boolean {
 	return (
-		/E409|409 Conflict/i.test(output) &&
-		/previously staged version|cannot publish over/i.test(output)
+		/E409|409 Conflict|E403|403 Forbidden/i.test(output) &&
+		ALREADY_THERE.test(output)
 	);
 }
 
-/** What a `bun publish` run counts as: the E409 "staged" answer is a skip, never a failure. */
+/** What a `bun publish` run counts as: an "already there" answer is a skip, never a failure. */
 export function publishVerdict(
 	ok: boolean,
 	output: string,

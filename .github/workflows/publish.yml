@@ -9,7 +9,7 @@ name: Publish
 # `<pkg>@<x.y.z>` publishes every package whose version is not on npmjs yet.
 # CI never tags. Several tags of one commit share the sha concurrency group.
 # scripts/publish.ts skips a version already on npmjs, so a rerun does nothing
-# (E409 "previously staged" counts as published).
+# (E409 "previously staged" and 403 "previously published" count as published).
 on:
   push:
     tags: ["v*", "**@*"]
