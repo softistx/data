@@ -496,7 +496,7 @@ runs Biome instead. On `packages/mongo` the two disagree (Bun 1.5.0):
 - **An option a caller is likely to hold as a maybe-missing value, and whose
   `undefined` the package treats as left out, is typed `?: T | undefined`**,
   so a caller under `exactOptionalPropertyTypes` can pass it as it is. So far:
-  `page`, `pageSize`, `withDeleted`, `@softistx/mongo`'s `cursorScope`, a collection's and a bucket's `session`,
+  `page`, `pageSize`, `withDeleted`, `count`'s `limit`, `@softistx/mongo`'s `cursorScope`, a collection's and a bucket's `session`,
   `startAfter`, a file listing's `after`, a bucket's `contentType`, a
   presigned URL's `expiresIn`, `@softistx/s3`'s `timeoutMs`, `@softistx/redis`'s wiring `prefix` and raw cache `ttlMs`, `@softistx/meilisearch`'s
   `settings`, `dryRun` and `wait`, a patch's fields in `@softistx/mongo`, and the

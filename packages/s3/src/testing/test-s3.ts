@@ -2,6 +2,9 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Subprocess } from 'bun';
+import { isWholeMs } from '../bucket/operations/deadline';
+import { shapeOf } from '../bucket/shape';
+import { S3Error } from '../errors/s3-error';
 import { freePorts, releasePorts } from './ports';
 import {
 	createBucketOn,
@@ -19,7 +22,20 @@ import {
 	spawnWeed,
 } from './weed';
 
-export type TestS3Options = SeaweedfsOptions;
+export interface TestS3Options extends SeaweedfsOptions {
+	/**
+	 * How long a server has to take its first write, in whole milliseconds, 1
+	 * or more. Default 90 000. Past it the attempt fails with `S3Error`
+	 * `TIMEOUT`.
+	 */
+	startTimeoutMs?: number | undefined;
+	/**
+	 * How many servers to try, a whole number, 1 or more. Default 1. A server
+	 * that does not start is stopped, and the next one is new, on newly picked
+	 * ports; the last one's failure is thrown.
+	 */
+	attempts?: number | undefined;
+}
 
 export interface TestS3 {
 	endpoint: string;
@@ -51,11 +67,52 @@ export interface TestS3 {
  *
  * A server nobody stops does not keep the process alive, and is killed when
  * the process exits or receives SIGINT or SIGTERM.
+ *
+ * A server can stay stuck while a new one starts at once: `attempts` with a
+ * shorter `startTimeoutMs` gets past it. A missing binary is not retried.
  */
 export async function startTestS3(
 	options: TestS3Options = {},
 ): Promise<TestS3> {
+	const startTimeoutMs = atLeastOne(
+		options.startTimeoutMs,
+		90_000,
+		'startTimeoutMs is a whole number of milliseconds',
+	);
+	const attempts = atLeastOne(
+		options.attempts,
+		1,
+		'attempts is a whole number',
+	);
 	const binary = await seaweedfsBinary(options);
+	for (let attempt = 1; ; attempt++) {
+		try {
+			return await startServer(binary, startTimeoutMs);
+		} catch (error) {
+			if (attempt >= attempts) throw error;
+		}
+	}
+}
+
+/** A numeric option of `startTestS3`, or its default; `WRONG_OPTION` else. */
+function atLeastOne(value: unknown, fallback: number, rule: string): number {
+	if (value === undefined) return fallback;
+	// The same check as a `timeoutMs`: a safe integer, 1 or more.
+	if (!isWholeMs(value)) {
+		throw new S3Error(
+			'WRONG_OPTION',
+			'health',
+			`${rule}, 1 or more; got ${shapeOf(value)} (startTestS3)`,
+		);
+	}
+	return value;
+}
+
+/** One server, ready to write to, or nothing left of it and the failure. */
+async function startServer(
+	binary: string,
+	startTimeoutMs: number,
+): Promise<TestS3> {
 	const dir = await mkdtemp(join(tmpdir(), 'nxgt-s3-'));
 	const ports = await freePorts();
 
@@ -91,7 +148,9 @@ export async function startTestS3(
 	const server = { logPath, exited: child.exited };
 
 	try {
-		await createBucketOn(address, 'health', server);
+		await createBucketOn(address, 'health', server, {
+			timeoutMs: startTimeoutMs,
+		});
 	} catch (error) {
 		await stop();
 		throw error;

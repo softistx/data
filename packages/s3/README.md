@@ -94,7 +94,11 @@ test('stores an avatar', async () => {
   `await seaweedfsBinary()` from a script your `test` runs first.
 - **`$WEED_BIN`** names a `weed` binary you already have, and nothing is
   downloaded.
-- `startTestS3(options?: TestS3Options)` — `{ binary?, cacheDir? }`: `binary`
+- `startTestS3(options?: TestS3Options)` — `{ binary?, cacheDir?,
+  startTimeoutMs?, attempts? }`. `startTimeoutMs` (default 90 000) is how long
+  a server has to take its first write, `S3Error` `TIMEOUT` past it;
+  `attempts` (default 1) tries that many servers, each new and on newly picked
+  ports, the failed one stopped first. `binary`
   wins over `$WEED_BIN`, which wins over the cache. `cacheDir` defaults to
   `$XDG_CACHE_HOME/nxgt/seaweedfs`, else `~/.cache/nxgt/seaweedfs`, outside
   `node_modules`; the binary lives in `<cacheDir>/<version>/weed`

@@ -82,6 +82,16 @@ await collection.findMany({ filter: { email: 'a', age: { $gt: 3 } } });
 // @ts-expect-error email is a string
 await collection.count({ email: 1 });
 await collection.exists({ deletedAt: null });
+// `limit` is `count`'s alone among these reads.
+await collection.count({}, { limit: 100, withDeleted: true });
+// @ts-expect-error limit is a number
+await collection.count({}, { limit: '100' });
+// @ts-expect-error `exists` takes no limit
+await collection.exists({}, { limit: 1 });
+// @ts-expect-error `findById` takes no limit
+await collection.findById('a', { limit: 1 });
+// @ts-expect-error `distinct` takes no limit
+await collection.distinct('email', {}, { limit: 1 });
 
 // The cursor pages along a field of the schema.
 const cursorPage = await collection.paginateByCursor({ orderBy: 'createdAt' });

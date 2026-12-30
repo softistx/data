@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { rejection } from '../../test/rejection';
 import { S3Error } from '../errors/s3-error';
 import { createBucketOn, emptyBucket, type ServerAddress } from './ready';
@@ -51,6 +54,27 @@ describe('reset and createBucket against a server that never answers', () => {
 		expect(error).toBeInstanceOf(S3Error);
 		expect((error as S3Error).code).toBe('TIMEOUT');
 		expect(Date.now() - started).toBeLessThan(3000);
+	});
+
+	test('a write still unanswered at the deadline is reported with the whole deadline and the log', async () => {
+		const logPath = join(tmpdir(), `nxgt-ready-${process.pid}.log`);
+		await Bun.write(logPath, 'F0000 the filer is not there: error\n');
+		try {
+			const error = await rejection(
+				createBucketOn(
+					address,
+					'avatars',
+					{ logPath, exited: new Promise(() => undefined) },
+					{ timeoutMs: 200 },
+				),
+			);
+			expect((error as S3Error).message).toContain(
+				'did not take a write in 200ms',
+			);
+			expect((error as S3Error).message).toContain('the filer is not there');
+		} finally {
+			await rm(logPath, { force: true });
+		}
 	});
 
 	test('a timeoutMs that is not whole milliseconds is refused as WRONG_OPTION', async () => {

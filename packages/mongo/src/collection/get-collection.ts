@@ -39,6 +39,7 @@ import {
 } from './operations/reads';
 import type {
 	CollectionOptions,
+	CountOptions,
 	ReadOptions,
 	TypedCollection,
 	UpdateOptions,
@@ -146,7 +147,7 @@ function apiOf(ctx: CollectionContext, rebuild: Rebuild, self: Self) {
 			hookedDeleteMany(ctx, self, filter, true),
 		restore: (id: unknown) => hookedRestore(ctx, self, id),
 
-		count: (filter?: unknown, opts?: { withDeleted?: boolean }) =>
+		count: (filter?: unknown, opts?: CountOptions) =>
 			countDocuments(ctx, filter, opts),
 		exists: (filter: unknown, opts?: { withDeleted?: boolean }) =>
 			exists(ctx, filter, opts),

@@ -1,6 +1,7 @@
 import type { ObjectId } from 'mongodb';
 import type {
 	BookkeepingPatch,
+	CountOptions,
 	CursorPaginateOptions,
 	FilterOf,
 	FindFirstOptions,
@@ -67,7 +68,7 @@ export interface Scoped<Def, Field extends string = 'tenantId'> {
 		options?: FindFirstOptions<Def>,
 	): Promise<ReadDocumentOf<Def> | undefined>;
 	findMany(options?: FindManyOptions<Def>): Promise<ReadDocumentOf<Def>[]>;
-	count(filter?: FilterOf<Def>, options?: ReadOptions): Promise<number>;
+	count(filter?: FilterOf<Def>, options?: CountOptions): Promise<number>;
 	exists(filter: FilterOf<Def>, options?: ReadOptions): Promise<boolean>;
 	/** The cursor is bound to the tenant: another tenant's is an `InvalidCursorError`. */
 	paginateByCursor(

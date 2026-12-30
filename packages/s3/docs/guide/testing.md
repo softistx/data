@@ -91,6 +91,30 @@ On `reset` the deadline applies to each list and each round of deletes; on
 `createBucket` it replaces the 90 s readiness wait, as a total. Keep it under
 your hook timeout. A value that is not whole milliseconds throws `WRONG_OPTION`.
 
+## A server that does not start
+
+`startTestS3` waits until its server takes a write, 90 s unless
+`startTimeoutMs` says otherwise. On a loaded machine a server can stay stuck
+for good while a new one starts at once, so waiting longer does not help:
+`attempts` tries several.
+
+```ts
+beforeAll(async () => {
+	s3 = await startTestS3({ startTimeoutMs: 30_000, attempts: 3 });
+	await s3.createBucket('avatars');
+}, 120_000);
+```
+
+| option | default | what it does |
+| --- | --- | --- |
+| `startTimeoutMs` | `90_000` | how long each server has to take its first write; past it, `S3Error` `TIMEOUT` with the server's log |
+| `attempts` | `1` | how many servers to try; a failed one is stopped and its files removed before the next starts, on newly picked ports. The last failure is thrown |
+
+Both are whole numbers, 1 or more; anything else throws `WRONG_OPTION` before
+a server starts. A binary that is missing or cannot be downloaded is not
+retried. Give the hook more than `attempts` × `startTimeoutMs`. Neither option
+changes `createBucket`, which takes its own `timeoutMs`.
+
 ## Where the binary comes from
 
 In this order:

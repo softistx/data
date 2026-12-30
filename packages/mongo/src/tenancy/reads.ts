@@ -1,4 +1,5 @@
 import type {
+	CountOptions,
 	CursorPaginateOptions,
 	FilterOf,
 	FindFirstOptions,
@@ -70,7 +71,7 @@ export const findMany = <Def>(
 export const count = <Def>(
 	ctx: TenantContext<Def>,
 	filter?: FilterOf<Def>,
-	options?: ReadOptions,
+	options?: CountOptions,
 ) => ctx.c.count(within(ctx, filter), options);
 
 export const exists = <Def>(

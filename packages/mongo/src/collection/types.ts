@@ -283,6 +283,15 @@ export interface ReadOptions {
 	withDeleted?: boolean | undefined;
 }
 
+export interface CountOptions extends ReadOptions {
+	/**
+	 * Stops counting at this many matches, so the answer is at most `limit`.
+	 * A whole number of at least 1, else a `RangeError`; without it every
+	 * match is counted.
+	 */
+	limit?: number | undefined;
+}
+
 export interface FindFirstOptions<Def> extends ReadOptions {
 	sort?: SortOf<Def>;
 	/**
@@ -595,9 +604,10 @@ export interface CollectionApi<Def> {
 	/**
 	 * How many documents match, soft-deleted ones left out. The driver's
 	 * `count` is `raw.count`, and `estimatedDocumentCount` is on this
-	 * collection directly.
+	 * collection directly. `{ limit }` stops the count there: ask for
+	 * `limit: 100` to know whether a badge should read "99+".
 	 */
-	count(filter?: FilterOf<Def>, options?: ReadOptions): Promise<number>;
+	count(filter?: FilterOf<Def>, options?: CountOptions): Promise<number>;
 	/** Whether any document matches. */
 	exists(filter: FilterOf<Def>, options?: ReadOptions): Promise<boolean>;
 	/** One page of the documents that match, and how many there are. */

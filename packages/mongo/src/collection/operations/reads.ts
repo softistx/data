@@ -1,4 +1,5 @@
 import type { CollationOptions } from 'mongodb';
+import { pageNumber } from '../../pagination/page';
 import { coerceId } from '../coerce';
 import { type CollectionContext, notFound, run } from '../context';
 import { withId } from '../documents';
@@ -81,12 +82,19 @@ export async function countDocuments(
 	opts: {
 		withDeleted?: boolean | undefined;
 		collation?: CollationOptions | undefined;
+		limit?: number | undefined;
 	} = {},
 ): Promise<number> {
+	// Outside `run`: a bad value is the caller's `RangeError`, not a `DataError`.
+	const limit =
+		opts.limit === undefined
+			? undefined
+			: pageNumber('limit', opts.limit, `count on "${ctx.name}"`);
 	return run(ctx, async () =>
 		ctx.collection.countDocuments(scoped(ctx, filter, opts.withDeleted), {
 			...ctx.sessionOption,
 			...(opts.collation ? { collation: opts.collation } : {}),
+			...(limit === undefined ? {} : { limit }),
 		}),
 	);
 }

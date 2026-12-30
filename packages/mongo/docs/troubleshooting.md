@@ -59,6 +59,7 @@ The classes are exported from `@softistx/mongo`, and the same classes again from
   - [`paginateByCursor: "users" has no field "quantity.nope" in its schema`](#paginatebycursor-users-has-no-field-quantitynope-in-its-schema)
   - [`paginateByCursor: "scope" of "users" must be a string, not number`](#paginatebycursor-scope-of-users-must-be-a-string-not-number)
   - [`paginate on "users": page must be an integer of at least 1, not 0`](#paginate-on-users-page-must-be-an-integer-of-at-least-1-not-0)
+  - [`count on "users": limit must be an integer of at least 1, not 0`](#count-on-users-limit-must-be-an-integer-of-at-least-1-not-0)
   - [`Invalid cursor in paginateByCursor on "users": unexpected shape`](#invalid-cursor-in-paginatebycursor-on-users-unexpected-shape)
   - [`Invalid cursor in paginateByCursor on "users": it holds 2 value(s) where the ordering _id:asc needs 1 (_id)`](#invalid-cursor-in-paginatebycursor-on-users-it-holds-2-values-where-the-ordering-_idasc-needs-1-_id)
   - [`getById on "notes": no document 6721… in this tenant`](#getbyid-on-notes-no-document-6721-in-this-tenant)
@@ -1045,6 +1046,15 @@ const asked = Number(query.page);
 const page = Number.isInteger(asked) && asked > 0 ? asked : 1;
 await users.paginate({ page, pageSize: 20 });
 ```
+
+### `count on "users": limit must be an integer of at least 1, not 0`
+
+**When:** `count(filter, { limit })`, on a collection or a scoped one, with
+`0`, a negative, a fraction or `NaN`.
+**Why:** a `RangeError`, not a `DataError`, as for a page's `limit`. The
+driver would read `0` as no limit and count every match.
+**Fix:** pass a whole number of at least 1, or leave `limit` out to count
+everything.
 
 ### `Invalid cursor in paginateByCursor on "users": unexpected shape`
 
