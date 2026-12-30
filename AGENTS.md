@@ -485,7 +485,9 @@ against 0.4 to 0.8 s for `tsc --noEmit`, so it is faster, but: Bun embeds
 TypeScript 6.0.3 while the Newest peers job checks TypeScript 7; `bun check`
 only reports, it emits no `.d.ts`, which `build` needs `tsc` for; and the root
 `check` script (Biome) shadows `bun check` at the repository root, where it
-runs Biome instead.
+runs Biome instead. On `packages/mongo` the two disagree (Bun 1.5.0):
+`bun check` refuses assignments in `test/types` that `tsc` accepts, and its
+`tsconfig.json` names the errors.
 
 - **A key off an index signature is read with brackets**: `env['PORT']`,
   `document['_id']`, `options['withDeleted']`. That is what
