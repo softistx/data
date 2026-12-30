@@ -52,6 +52,14 @@ export async function writes() {
 	await mine.update({} as ObjectId, { $set: { tenantId: other } });
 }
 
+export async function counts() {
+	await mine.count({}, { limit: 100 });
+	// @ts-expect-error `exists` takes no limit
+	await mine.exists({}, { limit: 1 });
+	// @ts-expect-error `getById` takes no limit
+	await mine.getById('a', { limit: 1 });
+}
+
 // `restore` exists with a soft delete only, as on the collection.
 void mine.restore;
 const hard = scopeToTenant(

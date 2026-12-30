@@ -346,6 +346,7 @@ await collection.getById(ada._id);             // or NotFoundError
 await collection.findFirst({ email: 'ada@example.com' });
 await collection.findMany({ filter: { name: null }, sort: { createdAt: -1 }, limit: 10 });
 await collection.count({ name: null });
+await collection.count({ name: null }, { limit: 100 }); // at most 100: enough for a "99+" badge
 await collection.exists({ email: 'ada@example.com' });
 
 await collection.update(ada._id, { name: 'Ada' });             // checked field by field

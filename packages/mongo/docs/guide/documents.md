@@ -45,7 +45,7 @@ await collection.distinct('email');
 | `filter` | `FilterOf<Def>` | `{}` | the driver's filter, with a string allowed wherever the collection reads one |
 | `sort` | `SortOf<Def>` | — | `1`, `-1`, `'asc'`, `'desc'`; a field the schema does not have is a compile error |
 | `projection` | `ProjectionOf<Def>` | — | `0`, `1` or an operator, keyed on the schema's fields |
-| `limit`, `skip` | `number` | — | `findMany` only |
+| `limit`, `skip` | `number` | — | `findMany`; `count` takes a `limit` too, [below](#counting-up-to-a-limit) |
 | `collation` | `CollationOptions` | the collection's | `findMany` and `findFirst`: the sort and filter comparisons for this query, see [Ordering with a collation](pagination.md#ordering-with-a-collation) |
 | `withDeleted` | `boolean` | `false` | include soft-deleted documents |
 
@@ -56,6 +56,23 @@ of them, `findById` and `count` included.
 await collection.findById(ada._id, { withDeleted: true });
 await collection.count({ name: null }, { withDeleted: true });
 ```
+
+### Counting up to a limit
+
+`count` takes `limit`, on a collection and on a scoped one: the server stops
+at that many matches, so the answer is at most `limit`. A badge that reads
+"99+" asks for one more than it shows, without counting every match:
+
+```ts
+const unread = await collection.count({ name: null }, { limit: 100 });
+const badge = unread > 99 ? '99+' : String(unread);
+```
+
+Without `limit` every match is counted. It is a whole number of at least 1:
+`0`, a negative, a fraction or `NaN` rejects with a `RangeError`, `count on
+"users": limit must be an integer of at least 1, not 0` (`findMany`'s `limit`
+goes to the driver as it is, where `0` means none). `maxPageSize` does not
+apply, and `exists` and the other reads take no `limit` from this option.
 
 Paging is its own page: [Pagination](pagination.md).
 
@@ -490,7 +507,7 @@ interface CollectionApi<Def> {
 	hardDeleteMany(filter: FilterOf<Def>): Promise<number>;
 	restore(id: IdOf<Def> | string): Promise<ReadDocumentOf<Def>>;
 
-	count(filter?: FilterOf<Def>, options?: ReadOptions): Promise<number>;
+	count(filter?: FilterOf<Def>, options?: CountOptions): Promise<number>; // ReadOptions and `limit`
 	exists(filter: FilterOf<Def>, options?: ReadOptions): Promise<boolean>;
 }
 ```

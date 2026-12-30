@@ -59,6 +59,7 @@ export type {
 	BookkeepingPatch,
 	CollectionApi,
 	CollectionOptions,
+	CountOptions,
 	CursorPaginateOptions,
 	ExpectedVersion,
 	FieldPath,
