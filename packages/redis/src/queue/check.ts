@@ -3,8 +3,7 @@ import { codesOf } from '../errors/issue-codes';
 
 /** A schema's verdict on a value, with the refusal as zod issue codes only. */
 export type Checked =
-	| { success: true; data: unknown }
-	| { success: false; codes: string };
+	{ success: true; data: unknown } | { success: false; codes: string };
 
 /**
  * `schema.safeParse(value)`, made to never throw. zod re-raises a throw from

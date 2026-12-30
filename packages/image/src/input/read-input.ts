@@ -1,10 +1,7 @@
 import { ImageError } from '../errors/image-error';
 
 export type ImageInput =
-	| Uint8Array
-	| ArrayBuffer
-	| Blob
-	| ReadableStream<Uint8Array>;
+	Uint8Array | ArrayBuffer | Blob | ReadableStream<Uint8Array>;
 
 function tooLarge(maxBytes: number): ImageError {
 	return new ImageError(

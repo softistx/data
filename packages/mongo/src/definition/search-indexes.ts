@@ -5,8 +5,7 @@ import type { Document } from 'mongodb';
  * editor completes, or a path into one (`'address.city'`).
  */
 export type SearchPath<Doc> =
-	| (keyof Doc & string)
-	| `${keyof Doc & string}.${string}`;
+	(keyof Doc & string) | `${keyof Doc & string}.${string}`;
 
 /** A vector field: the embeddings are stored in the documents. */
 export interface VectorField<Doc = Document> {
