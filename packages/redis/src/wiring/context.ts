@@ -34,6 +34,8 @@ export interface InstanceContext {
 	readonly limits: readonly Wired<AnyRateLimit>[];
 	readonly idempotency: readonly Wired<AnyIdempotency>[];
 	readonly queues: readonly Wired<AnyQueue>[];
+	/** The bound on the queues' `add` and `addMany`, when the instance set one. */
+	readonly enqueueTimeoutMs: number | undefined;
 	readonly presence: readonly Wired<AnyPresence>[];
 	/**
 	 * The connection the Redis opened, or `undefined` when the configuration

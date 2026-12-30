@@ -96,6 +96,18 @@ export type QueueDefinition<
 };
 
 /**
+ * How long `add` and `addMany` wait for Redis. Given to `bindQueue` for every
+ * call, or to one call, which wins. It is not the job's `timeout`.
+ */
+export type EnqueueOptions = {
+	/**
+	 * Whole number of milliseconds, 1 or more. Default 10000. Past it the call
+	 * rejects with `ENQUEUE_TIMEOUT`; the script was sent and may still run.
+	 */
+	enqueueTimeoutMs?: number;
+};
+
+/**
  * What `add` takes beside the payload. `delay` and `at` are two ways to say
  * the same thing. `debounce` and `throttle` name the job by a key, so they
  * take no `id`, and exclude each other; `debounce` also sets the run time, so
@@ -112,11 +124,7 @@ export type AddOptions = {
 
 /** Where a job is. */
 export type JobState =
-	| 'waiting'
-	| 'delayed'
-	| 'active'
-	| 'completed'
-	| 'failed';
+	'waiting' | 'delayed' | 'active' | 'completed' | 'failed';
 
 /** A job as `get` and `list` show it. */
 export type JobView<
@@ -170,7 +178,10 @@ export type BoundQueue<
 	 * An add in flight when the connection closes fails with the connection's
 	 * error, not `CLOSED`.
 	 */
-	add(data: z.input<S>, options?: AddOptions): Promise<JobHandle<R>>;
+	add(
+		data: z.input<S>,
+		options?: AddOptions & EnqueueOptions,
+	): Promise<JobHandle<R>>;
 	/**
 	 * Adds many jobs, one script per 500, handles in the order given. One bad
 	 * item refuses the whole call before anything is written. On a wired queue
@@ -180,6 +191,7 @@ export type BoundQueue<
 	 */
 	addMany(
 		items: readonly { data: z.input<S>; options?: AddOptions }[],
+		options?: EnqueueOptions,
 	): Promise<JobHandle<R>[]>;
 	/**
 	 * Starts a worker: it runs the queue's jobs with `handler`, at most

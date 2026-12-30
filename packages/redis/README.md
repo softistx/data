@@ -490,6 +490,10 @@ const handle = await resizing.add({ imageId: 'img-1' });
 const { url } = await handle.finished({ timeout: '30s' }); // or QueueError FAILED, CANCELED, WAIT_TIMEOUT…
 ```
 
+`add` and `addMany` wait 10 seconds for Redis, then reject with
+`ENQUEUE_TIMEOUT`: the script was sent, so the job may still be added. Set
+`enqueueTimeoutMs` on `bindQueue`, on a `defineRedis` instance or on the call.
+
 A job runs **at least once**: after a crash it runs again, so the handler must
 be safe to repeat. Throw `new JobError(message, { retry: false })` to give up,
 or `{ retryIn: '5m' }` to choose the wait. `redis.queues.mails` is the queue
@@ -1010,6 +1014,7 @@ class, not a `RedisError`.
 | `FAILED` | `finished` waited on a job that failed for good; `lastError` is `{ name, message }` |
 | `WAIT_TIMEOUT` | `finished` waited as long as its `timeout` allowed; the job is untouched |
 | `TIMEOUT` | a run passed its `timeout`: a handler's `signal.reason` |
+| `ENQUEUE_TIMEOUT` | Redis did not answer `add` or `addMany` within `enqueueTimeoutMs`; the script was sent and may still run |
 | `LEASE_LOST` | a run lost its lease, or was canceled while the worker missed the event: a handler's `signal.reason` |
 | `CLOSED` | `add`, `addMany`, `finished` or `work` on a wiring whose `redis.close()` has run, or a `finished` still pending when it closed; also a handler's `signal.reason` once the worker closed and its grace passed |
 | `GROUPS_MISMATCH` | a call on a queue whose stored `groups` mode (`queue:{<name>}:groups:mode`) differs from this process's `groups` or `concurrency`; nothing was written. Every process must share `groups`; to change it, drain the queue and delete the marker |
@@ -1041,6 +1046,9 @@ Each is a `@ts-expect-error` case in `test/types/redis.ts`.
 
 ## Traps
 
+- **`ENQUEUE_TIMEOUT` does not mean the job was not added.** The script was
+  sent; Redis runs it when it can. Retry with the same job `id`, or the retry
+  may add a second job — [more](docs/guide/queues.md#when-redis-does-not-answer).
 - **A raw subscriber is at most once, and `openRedis` does not close it.**
   `createRawSubscriber` subscribes again after a drop, but a message published
   while its connection is down is lost, and a handler that is slow or async is

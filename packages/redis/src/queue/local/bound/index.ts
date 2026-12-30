@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { enqueueBound } from '../../binding/enqueue-bound';
 import { resolveAdd } from '../../binding/resolve-add';
 import { encodeData } from '../../encode';
 import type { AddOptions, BoundQueue } from '../../types/queue';
@@ -33,10 +34,13 @@ export function boundOf<S extends z.ZodType, R extends z.ZodType | undefined>(
 		prefix: undefined,
 		async add(data, options) {
 			refuseClosed(q, 'add');
+			// Checked as on Redis; memory has no wait to bound.
+			enqueueBound('add', name, options?.enqueueTimeoutMs, undefined);
 			return handle(addOne(q, encode(data, options, 'add')));
 		},
-		async addMany(items) {
+		async addMany(items, options) {
 			refuseClosed(q, 'addMany');
+			enqueueBound('addMany', name, options?.enqueueTimeoutMs, undefined);
 			const encoded = items.map((item) =>
 				encode(item.data, item.options, 'addMany'),
 			);

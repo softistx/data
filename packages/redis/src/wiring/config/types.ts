@@ -123,6 +123,11 @@ export interface InstanceConfig<
 	 */
 	queues?: Qu;
 	/**
+	 * How long `add` and `addMany` of this instance's queues wait for Redis,
+	 * in milliseconds. Default 10000; a call's own option wins.
+	 */
+	enqueueTimeoutMs?: number | undefined;
+	/**
 	 * `import * as presence from './presence'`, passed as it is. The members
 	 * of a key live under `{<prefix>:<name>:<key>}:z` and `:h`.
 	 */
@@ -212,6 +217,7 @@ type CheckedInstance<C> = NoExtraKeys<
 	| 'idempotency'
 	| 'queues'
 	| 'presence'
+	| 'enqueueTimeoutMs'
 >;
 
 /**
