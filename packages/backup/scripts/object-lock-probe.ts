@@ -89,10 +89,10 @@ await step('multipart upload (Bun writer, 5 MiB parts)', async () => {
 	const writer = client.file(big).writer({ partSize: 5 * 1024 * 1024 });
 	const part = new Uint8Array(5 * 1024 * 1024);
 	for (let i = 0; i < 2; i++) {
-		writer.write(part);
+		void writer.write(part);
 		await writer.flush();
 	}
-	writer.write(new Uint8Array(1024));
+	void writer.write(new Uint8Array(1024));
 	await writer.end();
 	const stat = await client.file(big).stat();
 	return `stored ${stat.size} bytes, etag ${stat.etag}`;

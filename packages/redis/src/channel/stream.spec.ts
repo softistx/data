@@ -356,7 +356,7 @@ describe('keyed streams', () => {
 			hanging.settle(false);
 			await Bun.sleep(5);
 			expect(hanging.broker.state.subscribes).toBe(1);
-			hanging.broker.source.publish(room('a', 4));
+			await hanging.broker.source.publish(room('a', 4));
 			expect(await pending).toEqual({ value: room('a', 4), done: false });
 			await streams.close();
 			expect(hanging.broker.state.closes).toBe(1);

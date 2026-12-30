@@ -97,7 +97,7 @@ describe('packPackage and publishTo against local mock registries', () => {
 			}
 			expect(received).toEqual([tarball.integrity, tarball.integrity]);
 		} finally {
-			for (const s of servers) s.stop(true);
+			for (const s of servers) await s.stop(true);
 			await rm(root, { recursive: true, force: true });
 		}
 	}, 60_000);

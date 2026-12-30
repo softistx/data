@@ -212,8 +212,18 @@ Every package is built by the root `build.ts`, as `bun run ../../build.ts`:
   import: without it, `@softistx/drizzle/pg` would throw its own copy of
   `NotFoundError`, which an `instanceof` against the one from
   `@softistx/drizzle` rejects.
-- **Declarations**, from `tsc --emitDeclarationOnly` against
-  `tsconfig.build.json`, which excludes `*.spec.ts` and `test/`.
+- **Declarations**, from the same `Bun.build` with `dts: true`: one `.d.ts`
+  per source file the entry points reach, type checked first against the
+  package's `tsconfig.json`, their relative imports written with `.js`. No
+  declaration maps. Specs and `test/` are reached by no entry point, so they
+  get none. The type check and the emit are Bun's embedded TypeScript (6.0.3
+  in Bun 1.5.0), whatever `typescript` is installed, the Newest peers job
+  included.
+
+`dts: true` also writes experimental `.aot.ts` files, which `build.ts`
+removes; `verify:artifacts` refuses a tarball holding one. Bun copies a
+hand-written `.d.ts` only when the types import it, so `build.ts` copies every
+one, and refuses one beside a `.ts` of the same name.
 
 Entry points are declared under `nxgt.entrypoints`, and each one needs a
 matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
@@ -245,10 +255,10 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   and `docs`. It also fails a tarball that ships test code — a `*.spec.*`,
   a `*.test.*`, a snapshot, or a `<subject>.fixtures.*`, with
   `<package>: the tarball ships test code: <path>`. A plain `fixtures.*`
-  passes: the dotted prefix is what marks the fixtures specs share. Each
-  `tsconfig.build.json` excludes only `test/` and `**/*.spec.ts`, and no
-  package holds any of the other kinds today, so the build emits none of
-  it; this check is what holds that. It refuses a package whose `publishConfig` is not exactly
+  passes: the dotted prefix is what marks the fixtures specs share. The build
+  emits only what the entry points reach and no package holds any of those
+  kinds today; this check is what holds that. A shipped `.aot.ts` fails the
+  same way. It refuses a package whose `publishConfig` is not exactly
   `{ registry: "https://registry.npmjs.org", access: "public" }`, and one that
   is `private: true` (`accessProblems`): `scripts/publish.ts` runs `bun publish`,
   which never reads the changeset config's `access`, and a package left on
@@ -311,8 +321,8 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   own folder through a symlink, so tsc names the type by a relative path,
   even with the declaration build on. Each fixture is emitted twice, under
   `bundler` and under `nodenext` (beside a `{ "type": "module" }`
-  `package.json`): without the `.js` `build.ts` adds, `mongo`'s fails the
-  second with TS2305. `image`'s fixture (`test/declarations/image.ts`) defines an image set and
+  `package.json`): without the `.js` on each relative import of the built
+  declarations, `mongo`'s fails the second with TS2305. `image`'s fixture (`test/declarations/image.ts`) defines an image set and
   binds it to a bucket through `@softistx/image/s3`. `mongo`'s fixture (`test/declarations/mongo.ts`)
   covers the collections, a bucket, the config, a `Mongo` of one database and of two,
   `as`, `transaction` and `sync`; `redis`'s the rate limit,
@@ -394,6 +404,13 @@ matching key in `exports` — except a `bin` target (`@softistx/mongo-backup`'s
   range. The job is informational, as alxia's is: an upstream release can
   turn it red with no change here, so read it, and do not make it a
   required check.
+- **Floating promises are linted by Bun**, the one rule Biome has no
+  equivalent of: `bun run lint:promises` (`bun lint` with every rule off but
+  `@typescript-eslint/no-floating-promises`, which reads types), run by CI
+  after the build, since a sibling's types come from its `dist/`, and by
+  `bun run lint` beside `biome lint`. A deliberate fire-and-forget takes
+  `void`. `**/test/types/**` is left out: those files are compiled and never
+  run, and they call async methods only to assert on their types.
 - **CI lints with the Biome `bun.lock` resolved**: `bunx biome ci`, the
   version `bun run check` runs locally, and the one `biome.json`'s `$schema`
   names. Not `biomejs/setup-biome` with `latest`, which linted
@@ -485,8 +502,7 @@ under all of them; a package's `tsconfig.json` turns no check on or off.
 `s3`, `redis`, `meilisearch` and `backup` (measured on 1.4.3) it reports the
 same clean result and the same error on a planted one, in about 0.05 to 0.1 s
 against 0.4 to 0.8 s for `tsc --noEmit`, so it is faster, but: Bun embeds
-TypeScript 6.0.3 while the Newest peers job checks TypeScript 7; `bun check`
-only reports, it emits no `.d.ts`, which `build` needs `tsc` for; and the root
+TypeScript 6.0.3 while the Newest peers job checks TypeScript 7; and the root
 `check` script (Biome) shadows `bun check` at the repository root, where it
 runs Biome instead. On `packages/mongo` the two disagree (Bun 1.5.0):
 `bun check` refuses assignments in `test/types` that `tsc` accepts, and its
@@ -853,7 +869,7 @@ the one workflow that publishes every package, to npmjs.
 - **A change under `packages/` needs a changeset.** CI runs
   `changeset:status`, except on `changeset-release/develop`. A change that
   reaches a consumer takes one naming the package; a change that cannot —
-  a spec, a comment, anything `tsconfig.build.json` excludes and `files`
+  a spec, a comment, anything the build does not emit and `files`
   does not ship — takes `bun changeset --empty`, which says in words why
   nothing is published. Measured on changesets 3.0.3: the gate is that *some*
   changeset was added on the branch, not that one names the changed package.
@@ -942,7 +958,7 @@ the one workflow that publishes every package, to npmjs.
 | Kept twice | Why |
 | --- | --- |
 | `LICENSE`, at the root and in each `packages/*/` | npm ships only the `LICENSE` in the package's own directory. `verify:artifacts` fails a tarball without one. Change them all together |
-| `build.ts`, `scripts/`, `.github/`, `biome.json` | copied from nxgt-http, not shared: each repository releases on its own. Change every copy the reason applies to. `publish.yml` and `scripts/publish/` (targets, registry, retry, tarball, per-package, run) are this copy's own: every package to npmjs only, `publish.ts` takes no flag, and `publish.yml` is the only workflow that publishes. `verify-artifacts.ts` is split into `scripts/artifacts/`, module for module, in all six copies — nxgt-janus first, then here (#135), in nxgt-http (softistx/nxgt-http#53), in nxgt-core (softistx/nxgt-core#152, with a `browser.ts` of its own), in nxgt-telemetry and in nxgt-di — to keep each file under 250 lines. A check added to one copy belongs in the others. All six hold the same three: the test-code check, the guard in `newestMtime` (an unbuilt package reports `no dist/` rather than crashing on `ENOENT`), and `missingFiles`, whose spec holds that a `files` entry `dis` is not covered by `dist/`. This copy, alxia's and bumail's hold two more, which alxia took from bumail (softistx/alxia#32) and this copy from alxia: `imports.ts` with `declarations.ts`, the undeclared-import check, and `accessProblems` in `manifest.ts`. nxgt-janus (softistx/nxgt-janus#191), nxgt-core (softistx/nxgt-core#189) and nxgt-telemetry (softistx/nxgt-telemetry#22) hold `imports.ts`, `declarations.ts` and their specs as byte copies of this copy's; nxgt-http (softistx/nxgt-http#97, then #113) and nxgt-di hold them too; this copy has nxgt-http's `scanFailure` (a file Bun's scanner cannot read is reported by name, not thrown) and its `#!` strip `/^#![^\n]*/`. `types.ts`, `resolve-types.ts` and their specs, the check that each `.d.ts` import's types reach a consumer, are byte copies in nxgt-janus (#194), nxgt-core (#204), nxgt-http (#115), nxgt-telemetry (#25) and nxgt-di (#11), with this copy's `imports.ts`, which exports `RUNTIME_FIELDS` and `isRuntime` for it, and a `typesReachConsumer` stage after `importsDeclared` in `verify-artifacts.ts`; in a scratch copy of nxgt-core it fails `@nxgt/shared` once `@types/nodemailer` is a devDependency again. `emit.ts`, the declaration-emit check over `test/declarations/`, and the bin's `#!` skip in `imports.ts` come from alxia (softistx/alxia#87 and #79); This copy's `emit.ts` takes the tsc run as a parameter and has `emit.spec.ts`, and compiles with Bun's types where alxia's #87 had `types: []`; alxia's copy takes all of it back in softistx/alxia#94, and nxgt-http (softistx/nxgt-http#98), nxgt-janus (softistx/nxgt-janus#186) and nxgt-core (softistx/nxgt-core#173) carry the same `emit.ts`; `emit.spec.ts` differs in nxgt-janus, nxgt-core and nxgt-http. `scripts/workspace.ts` and `scripts/newest-peers.ts`, with their specs and the "Newest peers" job in `ci.yml`, are alxia's (and bumail has them too). This copy of `newest-peers.ts` differs in three ways: a single range counts as its own newest end, and an `a || b` range (`typescript`) counts as its last alternative; it also rewrites the examples' manifests and every `dependencies`/`devDependencies` entry that installs a peer, so the kits' and the example's `zod` and `mongodb` follow the peers; and the job deletes `bun.lock` before installing. `workspace.ts` is unchanged except for its comment, and it runs `packages/*` only. Measured with `shasum` on origin/develop, 2026-10-06: 13 of the 26 files are identical in all six repositories (`declarations`, `imports`, `resolve-types`, `siblings`, `types` and their specs, plus `emit.ts`, `load.ts`, `registry.ts`); nxgt-telemetry and nxgt-di are identical to this copy in every file but `install.ts` (nxgt-di's own); `packages.ts` is identical in nxgt-janus too. Where they still differ: `classes`, `manifest`, `stale`, `tarball` and `packages.spec` (and `emit.spec.ts`, `install.ts`) in nxgt-janus, nxgt-core and nxgt-http each, `packages.ts` in nxgt-core and nxgt-http; only nxgt-core has `browser.ts`; this copy and nxgt-janus read a sibling's version from the workspace, nxgt-http and nxgt-core from the packed manifests; `siblings.ts` (an exact range per `workspace:` spec, read from each source `package.json`) and its spec are byte copies in all six repositories (nxgt-janus, nxgt-core, nxgt-http, nxgt-telemetry and nxgt-di took them after #193), written with bracket access (`m['name']`) so that nxgt-core's and nxgt-janus's `noPropertyAccessFromIndexSignature` accepts them; each copy's `manifest.ts` calls it and refuses a `workspace:` left in a packed field, adapted to how that copy reads its manifests; and, outside `scripts/artifacts/`, `check-changesets.ts` is nxgt-janus's alone, as `meilisearch.ts`, `redis.ts` and `seaweedfs.ts` are this copy's. `check-nxgt-versions.ts`, its spec and `.github/workflows/nxgt-versions.yml` are copied from nxgt-janus; this copy reads every workspace the root `package.json` names, `examples/*` included, where nxgt-janus's reads `packages/*` alone, so it names a directory from the root (`examples/hono-api`), not from `packages/`, and it counts a private workspace's `dependencies` as devDependencies (`folderOf` and `manifestOf`, which nxgt-janus's has not). `emit.ts` and `emit.spec.ts` are byte copies of nxgt-graphql's (softistx/nxgt-graphql#53) and nxgt-zod's (softistx/nxgt-zod#6), which added the `.js` rewrite of emitted declarations and the `nodenext` fixture pass; `build.ts`, `dts-imports.ts` and its spec come from there too, and this copy adds comment blanking in `dts-imports.ts` (redis's JSDoc examples) and, in `build.ts`, the `declarationSpecifiers` check that the rewrite missed nothing, both owed back to those two. nxgt-http, nxgt-janus, nxgt-core, nxgt-telemetry, nxgt-di and alxia still emit extensionless relative imports, so each ships the same TS2305 under `nodenext` until it takes these five files |
+| `build.ts`, `scripts/`, `.github/`, `biome.json` | copied from nxgt-http, not shared: each repository releases on its own. Change every copy the reason applies to. `publish.yml` and `scripts/publish/` (targets, registry, retry, tarball, per-package, run) are this copy's own: every package to npmjs only, `publish.ts` takes no flag, and `publish.yml` is the only workflow that publishes. `verify-artifacts.ts` is split into `scripts/artifacts/`, module for module, in all six copies — nxgt-janus first, then here (#135), in nxgt-http (softistx/nxgt-http#53), in nxgt-core (softistx/nxgt-core#152, with a `browser.ts` of its own), in nxgt-telemetry and in nxgt-di — to keep each file under 250 lines. A check added to one copy belongs in the others. All six hold the same three: the test-code check, the guard in `newestMtime` (an unbuilt package reports `no dist/` rather than crashing on `ENOENT`), and `missingFiles`, whose spec holds that a `files` entry `dis` is not covered by `dist/`. This copy, alxia's and bumail's hold two more, which alxia took from bumail (softistx/alxia#32) and this copy from alxia: `imports.ts` with `declarations.ts`, the undeclared-import check, and `accessProblems` in `manifest.ts`. nxgt-janus (softistx/nxgt-janus#191), nxgt-core (softistx/nxgt-core#189) and nxgt-telemetry (softistx/nxgt-telemetry#22) hold `imports.ts`, `declarations.ts` and their specs as byte copies of this copy's; nxgt-http (softistx/nxgt-http#97, then #113) and nxgt-di hold them too; this copy has nxgt-http's `scanFailure` (a file Bun's scanner cannot read is reported by name, not thrown) and its `#!` strip `/^#![^\n]*/`. `types.ts`, `resolve-types.ts` and their specs, the check that each `.d.ts` import's types reach a consumer, are byte copies in nxgt-janus (#194), nxgt-core (#204), nxgt-http (#115), nxgt-telemetry (#25) and nxgt-di (#11), with this copy's `imports.ts`, which exports `RUNTIME_FIELDS` and `isRuntime` for it, and a `typesReachConsumer` stage after `importsDeclared` in `verify-artifacts.ts`; in a scratch copy of nxgt-core it fails `@nxgt/shared` once `@types/nodemailer` is a devDependency again. `emit.ts`, the declaration-emit check over `test/declarations/`, and the bin's `#!` skip in `imports.ts` come from alxia (softistx/alxia#87 and #79); This copy's `emit.ts` takes the tsc run as a parameter and has `emit.spec.ts`, and compiles with Bun's types where alxia's #87 had `types: []`; alxia's copy takes all of it back in softistx/alxia#94, and nxgt-http (softistx/nxgt-http#98), nxgt-janus (softistx/nxgt-janus#186) and nxgt-core (softistx/nxgt-core#173) carry the same `emit.ts`; `emit.spec.ts` differs in nxgt-janus, nxgt-core and nxgt-http. `scripts/workspace.ts` and `scripts/newest-peers.ts`, with their specs and the "Newest peers" job in `ci.yml`, are alxia's (and bumail has them too). This copy of `newest-peers.ts` differs in three ways: a single range counts as its own newest end, and an `a || b` range (`typescript`) counts as its last alternative; it also rewrites the examples' manifests and every `dependencies`/`devDependencies` entry that installs a peer, so the kits' and the example's `zod` and `mongodb` follow the peers; and the job deletes `bun.lock` before installing. `workspace.ts` is unchanged except for its comment, and it runs `packages/*` only. Measured with `shasum` on origin/develop, 2026-10-06: 13 of the 26 files are identical in all six repositories (`declarations`, `imports`, `resolve-types`, `siblings`, `types` and their specs, plus `emit.ts`, `load.ts`, `registry.ts`); nxgt-telemetry and nxgt-di are identical to this copy in every file but `install.ts` (nxgt-di's own); `packages.ts` is identical in nxgt-janus too. Where they still differ: `classes`, `manifest`, `stale`, `tarball` and `packages.spec` (and `emit.spec.ts`, `install.ts`) in nxgt-janus, nxgt-core and nxgt-http each, `packages.ts` in nxgt-core and nxgt-http; only nxgt-core has `browser.ts`; this copy and nxgt-janus read a sibling's version from the workspace, nxgt-http and nxgt-core from the packed manifests; `siblings.ts` (an exact range per `workspace:` spec, read from each source `package.json`) and its spec are byte copies in all six repositories (nxgt-janus, nxgt-core, nxgt-http, nxgt-telemetry and nxgt-di took them after #193), written with bracket access (`m['name']`) so that nxgt-core's and nxgt-janus's `noPropertyAccessFromIndexSignature` accepts them; each copy's `manifest.ts` calls it and refuses a `workspace:` left in a packed field, adapted to how that copy reads its manifests; and, outside `scripts/artifacts/`, `check-changesets.ts` is nxgt-janus's alone, as `meilisearch.ts`, `redis.ts` and `seaweedfs.ts` are this copy's. `check-nxgt-versions.ts`, its spec and `.github/workflows/nxgt-versions.yml` are copied from nxgt-janus; this copy reads every workspace the root `package.json` names, `examples/*` included, where nxgt-janus's reads `packages/*` alone, so it names a directory from the root (`examples/hono-api`), not from `packages/`, and it counts a private workspace's `dependencies` as devDependencies (`folderOf` and `manifestOf`, which nxgt-janus's has not). `emit.ts` and `emit.spec.ts` are byte copies of nxgt-graphql's (softistx/nxgt-graphql#53) and nxgt-zod's (softistx/nxgt-zod#6), which added the `.js` rewrite of emitted declarations and the `nodenext` fixture pass; this copy's `build.ts` writes its declarations with `Bun.build`'s `dts: true` (Bun 1.5), so it holds no rewrite of them, only the `declarationSpecifiers` check that no relative import lacks its extension, and its `tarball.ts` also refuses a shipped `.aot.ts` |
 | `scripts/publish.ts`, `scripts/artifacts/manifest.ts`, the workflows and `.github/actions/setup` | public on npmjs under `@softistx`, one registry; nxgt-janus still differs | the move of 2026-11-04, the registry switch of 2026-11-14 and the public npmjs switch of 2026-11-19; the sibling repositories not yet moved still publish `@nxgt/*` to npm |
 | `pagination/page.ts` and `pagination/cursor.ts`, in `@softistx/drizzle` and `@softistx/mongo` | every package is standalone, and a shared `@nxgt/pagination` would make one depend on a sibling for four exported shapes. `page.ts` is the closest of the two — 104 and 109 lines, fifteen of them different — so **a fix in one is a fix to make in the other**. `errors/data-error.ts` looks like a third copy and is not: the classes differ. `@softistx/s3`'s `ObjectPage` is **not** a copy either — four lines agreeing with `CursorPage`'s shape so a caller pages the same way, with no logic to keep in step. Mongo's `cursor.ts` also carries `cursorKey` and `splitKey` (the optional scope hash suffix on the key, mongo#233); drizzle's has no scope — a deliberate difference, not drift |
 | `checkKeep` in `@softistx/mongo-backup`'s `src/backups/options.ts`, and `checkPolicy` in `@softistx/backup`'s `src/rotation/policy.ts` | the rule list and its "a whole number, 1 or more", copied so `mongoBackups()` refuses a bad `keep` when it is called rather than in `prune` after every backup is stored; exporting `checkPolicy` would be a minor of `@softistx/backup` and a peer range moved for one check. `RULES` is `satisfies readonly (keyof KeepPolicy)[]`, and `RULES_COVER_KEEP` fails the typecheck when `KeepPolicy` gains a rule the copy lacks. What differs: the copy's one message names no rule (`mongoBackups: keep must be false, or name rules each a whole number, 1 or more`) and accepts `false`; `prune` still runs `checkPolicy`, so the original stays the authority |
@@ -1088,11 +1104,9 @@ the file.
 - **Imports carry no extension**: `from './repository'`, not
   `'./repository.js'`. Every tsconfig here resolves as a bundler does, and
   Bun runs the specs the same way. The READMEs' examples carry none.
-  `build.ts` gives every relative import of an emitted `.d.ts` its `.js` (or
-  `/index.js`), through `scripts/artifacts/dts-imports.ts`, skipping those in
-  comments: tsc keeps the sources' `./repository`, which a consumer under
-  `nodenext` cannot resolve, so every name re-exported through it vanished
-  (TS2305) while `bundler` saw nothing wrong.
+  Bun writes each relative import of an emitted `.d.ts` with its `.js`, which
+  a consumer under `nodenext` needs (without it every name re-exported
+  through it vanishes, TS2305), and `build.ts` fails on one that lacks it.
 - **A package's `README.md` is its package page.** It is read by someone who
   has never seen this repository: organize it by section, with a copy-paste
   example each, an **API** section and a **Traps** section, and never name a

@@ -355,12 +355,12 @@ describe('building on', () => {
 
 	test('options that could never work are refused before anything is read', async () => {
 		const backups = bound();
-		expect(() =>
+		await expect(() =>
 			backups.create(memorySource({}), { kind: 'snapshot' } as never),
 		).toThrow(
 			'create on "app": kind must be full, incremental or differential',
 		);
-		expect(() =>
+		await expect(() =>
 			backups.create(memorySource({}), {
 				kind: 'incremental',
 				identities: [],

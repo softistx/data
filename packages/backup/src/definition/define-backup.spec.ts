@@ -59,13 +59,13 @@ describe('bindBackup', () => {
 		).toThrow('did not come from defineBackup');
 	});
 
-	test('a read from a repository it does not have is refused', () => {
+	test('a read from a repository it does not have is refused', async () => {
 		const backups = bindBackup(defineBackup({ name: 'app' }), {
 			repositories: [repository],
 			recipients: [recipient],
 		});
 		expect(backups.repositories).toEqual(['local']);
-		expect(() => backups.list({ from: 'nope' })).toThrow(
+		await expect(() => backups.list({ from: 'nope' })).toThrow(
 			'no repository has that name',
 		);
 	});

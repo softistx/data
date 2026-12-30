@@ -60,7 +60,7 @@ async function commit(run: Run, manifestFile: string): Promise<void> {
 				if (lease.held()) await lease.repository.delete(key);
 			};
 			// Again once the put answers: it may land after the first removal.
-			lease.awaiting(put.then(remove, remove));
+			void lease.awaiting(put.then(remove, remove));
 			return gate.bounded(lease.awaiting(remove()));
 		}),
 	);

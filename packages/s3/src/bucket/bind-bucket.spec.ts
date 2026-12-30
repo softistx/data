@@ -34,7 +34,7 @@ describe('a bound bucket', () => {
 			...servers.s3.options,
 			secretAccessKey: 'wrong-secret',
 		});
-		expect(bucket.bytes({ userId: 'u1' })).rejects.toThrow();
+		await expect(bucket.bytes({ userId: 'u1' })).rejects.toThrow();
 	});
 
 	test('gives undefined for an object that is not there, rather than throwing', async () => {
@@ -347,7 +347,9 @@ describe('the type a source carries by itself', () => {
 		const bucket = csv();
 		// `text/plain;charset=utf-8` against a bucket that accepts `text/csv`:
 		// refused before anything is sent, on a type nobody typed out.
-		expect(bucket.put('q1', Bun.file(path))).rejects.toBeInstanceOf(S3Error);
+		await expect(bucket.put('q1', Bun.file(path))).rejects.toBeInstanceOf(
+			S3Error,
+		);
 		expect(await bucket.text('q1')).toBeUndefined();
 		await rm(dir, { recursive: true, force: true });
 	});
@@ -467,7 +469,7 @@ describe('what a single write may say about the object', () => {
 
 	test('still guards the type when other options are given', async () => {
 		const bucket = store();
-		expect(
+		await expect(
 			bucket.put({ userId: 'u1' }, bytes(8), {
 				type: 'application/pdf',
 				storageClass: 'STANDARD_IA',

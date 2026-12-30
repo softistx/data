@@ -109,7 +109,7 @@ export function trackWait(
 	signal.addEventListener('abort', onClosed, { once: true });
 	return (unlistened) => {
 		signal.removeEventListener('abort', onClosed);
-		unlistened.then(() => {
+		void unlistened.then(() => {
 			life.waits.delete(wait);
 			settle();
 		});

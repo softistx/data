@@ -89,7 +89,9 @@ describe('localRepository', () => {
 	test('a key that would leave the folder is refused', async () => {
 		const repository = localRepository({ path: join(tmp.path, 'repo') });
 		for (const key of ['../x', 'a/../../x', '/etc/x', 'a//b', 'a/./b']) {
-			expect(() => repository.get(key)).toThrow('a key is not a relative path');
+			await expect(() => repository.get(key)).toThrow(
+				'a key is not a relative path',
+			);
 		}
 	});
 
