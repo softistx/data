@@ -3,6 +3,7 @@
  * data, janus, core, http, di, telemetry and nxgt-ory (nxgt-data #461 is the
  * origin); a change to one is a change to port to the others.
  */
+import { ALREADY_THERE } from './targets';
 
 /**
  * A status code as npm prints it: `E503`, `HTTP/1.1 503`, `status 503` (not
@@ -27,9 +28,6 @@ const TRANSIENT_STATUS = statusCode(
 );
 const TRANSIENT_WORDS =
 	/too many requests|bad gateway|service unavailable|gateway time-?out|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|ConnectionClosed|ConnectionRefused|FailedToOpenSocket/i;
-/** The answers that say the version is already there or staged. */
-const ALREADY_THERE =
-	/previously staged version|cannot publish over|previously published/i;
 
 /**
  * An npmjs answer that a later attempt can change: "Failed to save packument"
