@@ -1,4 +1,4 @@
-// Type tests, checked by `tsc --noEmit` and never run. Each `@ts-expect-error`
+// Type tests, checked by `bun check` and never run. Each `@ts-expect-error`
 // is a line that must not compile: if it compiles, tsc reports the unused
 // directive.
 

@@ -59,11 +59,7 @@ export type Measures<Def> = Record<string, Measure<Def>>;
  * an operator, or a path.
  */
 type ReservedName =
-	| 'key'
-	| 'count'
-	| '_id'
-	| `$${string}`
-	| `${string}.${string}`;
+	'key' | 'count' | '_id' | `$${string}` | `${string}.${string}`;
 
 /** The measures as given, a reserved name refused. */
 export type NamedMeasures<M> = {

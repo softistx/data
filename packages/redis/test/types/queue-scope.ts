@@ -1,5 +1,5 @@
 /**
- * What the queue scope keeps and refuses. Checked by `tsc --noEmit`, never
+ * What the queue scope keeps and refuses. Checked by `bun check`, never
  * run: a `@ts-expect-error` that stops being an error fails the build.
  */
 

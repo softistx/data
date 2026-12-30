@@ -13,9 +13,7 @@ export type WhereObject<TTable extends PgTable> = {
 
 /** A Drizzle condition (`eq`, `and`, `sql`…) or a `WhereObject`. */
 export type Where<TTable extends PgTable> =
-	| SQL
-	| WhereObject<TTable>
-	| undefined;
+	SQL | WhereObject<TTable> | undefined;
 
 export type OrderDirection = 'asc' | 'desc';
 

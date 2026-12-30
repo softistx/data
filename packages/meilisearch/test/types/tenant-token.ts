@@ -1,4 +1,4 @@
-// Type tests for `tenantToken`, checked by `tsc --noEmit` and never run.
+// Type tests for `tenantToken`, checked by `bun check` and never run.
 
 import type { Meilisearch } from 'meilisearch';
 import { bindIndex, defineIndex, tenantToken } from '../../src';

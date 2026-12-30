@@ -1,4 +1,4 @@
-// Type tests for `multiSearch`, checked by `tsc --noEmit` and never run.
+// Type tests for `multiSearch`, checked by `bun check` and never run.
 
 import type { Meilisearch } from 'meilisearch';
 import { bindIndex, defineIndex, multiSearch } from '../../src';

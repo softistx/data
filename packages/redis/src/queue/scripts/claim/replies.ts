@@ -146,9 +146,7 @@ export function parseReleased(raw: unknown): string[] {
 
 /** What `stepBegin` answers. */
 export type StepBegin =
-	| { stored: true; json: string }
-	| { stored: false }
-	| { lost: true };
+	{ stored: true; json: string } | { stored: false } | { lost: true };
 
 /** `STEP_BEGIN`'s reply: `{1, json}` stored, `{0}` run it, `{-1}` lost. */
 export function parseStepBegin(raw: unknown): StepBegin {

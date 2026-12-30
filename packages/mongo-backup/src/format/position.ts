@@ -8,8 +8,7 @@ const POSITION_FORMAT = 'nxgt-mongo-backup-position/1';
  * snapshot read at, or after the last change an incremental one read.
  */
 export type Resume =
-	| { startAtOperationTime: Timestamp }
-	| { startAfter: Document };
+	{ startAtOperationTime: Timestamp } | { startAfter: Document };
 
 /**
  * Where the next incremental backup starts, and how the collections and

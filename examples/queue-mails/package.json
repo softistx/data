@@ -7,7 +7,7 @@
 	"scripts": {
 		"producer": "bun src/producer.ts",
 		"worker": "bun src/worker.ts",
-		"typecheck": "tsc --noEmit",
+		"typecheck": "bun check --no-script",
 		"test": "bun ../../scripts/redis.ts && REDIS_BIN=$(bun ../../scripts/redis.ts) bun test --timeout 60000 src",
 		"lint": "biome lint",
 		"check": "biome check --write"

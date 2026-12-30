@@ -1,4 +1,4 @@
-// What a search syncs config refuses. Checked by `tsc --noEmit`, never run: a
+// What a search syncs config refuses. Checked by `bun check`, never run: a
 // refusal that stops holding fails the typecheck on its unused directive.
 //
 // `SearchSyncsConfig` is three nested conditionals over an inferred `I`, the shape

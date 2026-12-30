@@ -1,4 +1,4 @@
-// What this package refuses. Checked by `tsc --noEmit`, never run: a refusal
+// What this package refuses. Checked by `bun check`, never run: a refusal
 // that stops holding fails the typecheck on its unused directive.
 import { bindBucket, defineBucket } from '../../src';
 import { avatars, uploads } from '../fixtures';

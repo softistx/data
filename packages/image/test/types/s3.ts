@@ -1,4 +1,4 @@
-// What `bindImageStore` refuses. Checked by `tsc --noEmit`, never run.
+// What `bindImageStore` refuses. Checked by `bun check`, never run.
 import { bindBucket, defineBucket } from '@softistx/s3';
 import { bindImageStore, uploadImage } from '../../src/s3';
 import { defineImageSet } from '../../src/set/define-image-set';

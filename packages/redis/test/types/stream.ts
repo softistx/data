@@ -1,7 +1,7 @@
 /**
  * A stream is not a cache: both have a `name`, a `key` and a `schema`, but a
  * cache's `ttl` is in seconds and a stream's in milliseconds. Checked by
- * `tsc --noEmit`, never run.
+ * `bun check`, never run.
  */
 import { RedisClient } from 'bun';
 import { z } from 'zod';

@@ -113,8 +113,7 @@ export type WritableFieldOf<Def> = Exclude<FieldOf<Def>, FixedOnUpdate<Def>>;
 
 /** A writable field, or a path into one. */
 export type WritablePath<Def> =
-	| WritableFieldOf<Def>
-	| `${WritableFieldOf<Def>}.${string}`;
+	WritableFieldOf<Def> | `${WritableFieldOf<Def>}.${string}`;
 
 /**
  * A field an update may take away, with `$unset` or `$rename`: a writable

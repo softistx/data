@@ -1,5 +1,5 @@
 // Type tests for the optimistic lock, the actor stamps and upsert, checked by
-// `tsc --noEmit` and never run. Each `@ts-expect-error` is a call that must
+// `bun check` and never run. Each `@ts-expect-error` is a call that must
 // not compile: if it compiles, tsc reports the unused directive.
 
 import { sql } from 'drizzle-orm';

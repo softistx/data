@@ -1,4 +1,4 @@
-// What idempotency refuses. Checked by `tsc --noEmit`, never run: a refusal
+// What idempotency refuses. Checked by `bun check`, never run: a refusal
 // that stops holding fails the typecheck on its unused directive.
 import { RedisClient } from 'bun';
 import { z } from 'zod';

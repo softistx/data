@@ -1,6 +1,6 @@
 /**
  * A raw channel carries strings under a runtime name: no schema, no JSON.
- * Checked by `tsc --noEmit`, never run.
+ * Checked by `bun check`, never run.
  */
 import { RedisClient } from 'bun';
 import { createRawSubscriber, publishRaw, subscribe } from '../../src';

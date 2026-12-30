@@ -9,7 +9,7 @@ import type { AppRedis } from '../../src/redis';
 /**
  * What the module boundary refuses, measured rather than claimed: a registry
  * bounded to one tag offers only that module's paths. Nothing imports this
- * file — `tsc --noEmit` reading it is the whole test.
+ * file — `bun check` reading it is the whole test.
  */
 const routes = api.routes(router, { tag: 'users' });
 
