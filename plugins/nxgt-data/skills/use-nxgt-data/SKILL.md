@@ -7,7 +7,7 @@ description: >-
   and the bridges that keep them in step, encrypted backups, avatar and photo
   uploads), install the right peers, and respect the contracts the packages
   state. This is the index: the packages ship the detail. Use when an app
-  depends on @softistx/mongo, drizzle, redis, s3, meilisearch, backup, image or
+  depends on @softistx/mongo, drizzle, redis, s3, scan, meilisearch, backup, image or
   a bridge between them; when it adds a collection, a repository, a cache, a
   lock, a rate limit, an upload, a search index or a backup job; or when an
   error comes from one of these packages.
@@ -41,6 +41,7 @@ job.
 | PostgreSQL: typed repositories over Drizzle tables, pagination, transactions, database errors, common columns (`/pg`) | `@softistx/drizzle` |
 | Redis: shared connection, typed caches and channels (their `subscribe` shares one reconnecting subscriber per client), locks, rate limits, idempotency, streams, queue, runtime-named raw channels on one reconnecting subscriber (`createRawSubscriber`, `publishRaw`), the app's whole wiring (`defineRedis`, `openRedis`); `/testing` for specs | `@softistx/redis` |
 | Files in S3: buckets described once, typed keys, guarded uploads, presigned URLs; `/testing` for specs | `@softistx/s3` |
+| Antivirus scan of uploads with ClamAV, streamed, verdicts as data; `/testing` for a fake scanner and the EICAR file | `@softistx/scan` |
 | Avatar and photo uploads: checked, cropped, resized to WebP; one picture of any ratio, capped with `maxSide` (`renderImage`), or just stripped of its metadata (`stripImage`) (`/s3` stores them, `/pdf` draws the pages of a PDF and reads its text) | `@softistx/image` |
 | A typed Meilisearch index: definition, synced settings, typed documents and searches | `@softistx/meilisearch` |
 | Keep a Meilisearch index in step with a PostgreSQL table | `@softistx/drizzle-meilisearch` |
@@ -127,6 +128,7 @@ pointer per package; the README is the only copy.
 - [mongo-meilisearch](https://github.com/softistx/data/blob/develop/packages/mongo-meilisearch/README.md#traps)
 - [redis](https://github.com/softistx/data/blob/develop/packages/redis/README.md#traps)
 - [s3](https://github.com/softistx/data/blob/develop/packages/s3/README.md#traps)
+- [scan](https://github.com/softistx/data/blob/develop/packages/scan/README.md#traps)
 
 The links name the source repository (public); in the
 app, the same text is `node_modules/@softistx/<pkg>/README.md`, section Traps.
