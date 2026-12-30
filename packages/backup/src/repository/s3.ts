@@ -112,7 +112,7 @@ async function upload(
 	try {
 		for (let start = 0; start < source.size; start += partSize) {
 			signal?.throwIfAborted();
-			writer.write(await source.slice(start, start + partSize).bytes());
+			void writer.write(await source.slice(start, start + partSize).bytes());
 			await writer.flush();
 		}
 	} catch (error) {

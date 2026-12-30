@@ -5,32 +5,35 @@
  * one script rather than one per package because the packages differ only in
  * their entry points, which they declare themselves under `nxgt.entrypoints`.
  *
- * Two outputs, from two tools:
+ * Both outputs come from `Bun.build`:
  *
- *   - JavaScript, from `Bun.build` with `packages: 'external'`. A library must
- *     not bundle its dependencies: a package bundling its own copy of
- *     `drizzle-orm` would give an app two `SQL` classes, and an `is()` that
- *     fails for one of them. With `splitting`, what two entry points of one
- *     package share goes to a chunk both import: without it,
- *     `@softistx/drizzle/pg` would throw its own copy of `NotFoundError`, which
- *     an `instanceof` against the one from `@softistx/drizzle` rejects.
- *   - Declarations, from `tsc --emitDeclarationOnly` against
- *     `tsconfig.build.json`, which excludes the `*.spec.ts` files that
- *     `tsconfig.json` still typechecks. Their relative imports are then
- *     given the `.js` (or `/index.js`) Node needs: tsc keeps the sources'
- *     extensionless `./scalars`, which a consumer under `nodenext` cannot
- *     resolve, so every name re-exported through it vanishes (TS2305).
+ *   - JavaScript, with `packages: 'external'`. A library must not bundle its
+ *     dependencies: a package bundling its own copy of `drizzle-orm` would
+ *     give an app two `SQL` classes, and an `is()` that fails for one of
+ *     them. With `splitting`, what two entry points of one package share goes
+ *     to a chunk both import: without it, `@softistx/drizzle/pg` would throw
+ *     its own copy of `NotFoundError`, which an `instanceof` against the one
+ *     from `@softistx/drizzle` rejects.
+ *   - Declarations, with `dts: true`: one `.d.ts` per source file the entry
+ *     points reach, type checked first against the package's `tsconfig.json`,
+ *     their relative imports given the `.js` Node needs. Bun writes no
+ *     declaration maps.
  *
- * Hand-written `.d.ts` files are copied, not emitted: tsc passes them through
- * untouched, so an ambient module augmentation would otherwise never reach
- * `dist/`, and what it declares would vanish for every consumer.
+ * `dts: true` also writes `.aot.ts` files (experimental, for `bun compile`).
+ * None ships: they are removed here, and verify:artifacts refuses a tarball
+ * that holds one.
+ *
+ * Bun copies a hand-written `.d.ts` only when the types import it, so every
+ * one is copied here too: an ambient module augmentation nothing imports
+ * would otherwise never reach `dist/`, and what it declares would vanish for
+ * every consumer.
  */
 
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { readdir, rm } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { $ } from 'bun';
 import { declarationSpecifiers } from './scripts/artifacts/declarations';
-import { withExtensions } from './scripts/artifacts/dts-imports';
 
 const pkg = await Bun.file('package.json').json();
 const name: string = pkg.name;
@@ -42,24 +45,12 @@ const entrypoints: string[] = pkg.nxgt?.entrypoints ?? ['src/index.ts'];
 // What this build did not write is removed at the end.
 const written = new Set<string>();
 
-// The moment this build starts, read from the file system's own clock: a file
-// in dist/ modified at or after it was written by this build. Linux stamps a
-// file with a coarse clock that can lag `Date.now()` by a tick, so the mark is
-// a file's mtime rather than the process's time.
-await mkdir('dist', { recursive: true });
-const startMark = 'dist/.build-start';
-await Bun.write(startMark, '');
-const buildStart = (await stat(startMark)).mtimeMs;
-await rm(startMark);
 async function* walk(dir: string): AsyncGenerator<string> {
 	for (const entry of await readdir(dir, { withFileTypes: true })) {
 		const full = join(dir, entry.name);
 		if (entry.isDirectory()) yield* walk(full);
 		else yield full;
 	}
-}
-async function writtenByThisBuild(file: string): Promise<boolean> {
-	return (await stat(file)).mtimeMs >= buildStart;
 }
 
 const result = await Bun.build({
@@ -71,6 +62,7 @@ const result = await Bun.build({
 	packages: 'external',
 	splitting: true,
 	sourcemap: 'linked',
+	dts: true,
 	naming: { entry: '[dir]/[name].[ext]', chunk: 'chunks/[name]-[hash].[ext]' },
 });
 
@@ -81,58 +73,11 @@ if (!result.success) {
 }
 
 for (const output of result.outputs) {
+	if (output.kind === 'aot-source') {
+		await rm(output.path, { force: true });
+		continue;
+	}
 	written.add(resolve(output.path));
-	written.add(resolve(`${output.path}.map`));
-}
-
-const tsc =
-	await $`tsc -p tsconfig.build.json --emitDeclarationOnly --listEmittedFiles`
-		.quiet()
-		.nothrow();
-const listed = tsc.stdout.toString();
-if (tsc.exitCode !== 0) {
-	console.error(`${name}: declarations failed`);
-	console.error(listed.replace(/^TSFILE: .*\n/gm, ''), tsc.stderr.toString());
-	process.exit(1);
-}
-// What tsc emitted, read from dist/ as well as from its
-// `--listEmittedFiles` output: that output is not always the whole list. Where
-// no Node is installed (the oven/bun image) tsc runs on Bun's `node`, and its
-// stdout into a pipe can lose its last lines under load, which pruned
-// declarations as stale and failed a dependent package with TS7016
-// (softistx/data#342).
-for (const line of listed.split('\n')) {
-	if (line.startsWith('TSFILE: ')) written.add(resolve(line.slice(8).trim()));
-}
-for await (const file of walk('dist')) {
-	if (await writtenByThisBuild(file)) written.add(resolve(file));
-}
-const emitted = new Set(written);
-
-// Node needs the extension tsc leaves off (`withExtensions`).
-for (const file of emitted) {
-	if (!file.endsWith('.d.ts')) continue;
-	const text = await Bun.file(file).text();
-	const fixed = withExtensions(text, file, emitted);
-	if (fixed.unmatched.length > 0) {
-		console.error(
-			`${name}: ${file} imports ${fixed.unmatched.join(', ')}, which no emitted declaration matches`,
-		);
-		process.exit(1);
-	}
-	if (fixed.text !== text) await Bun.write(file, fixed.text);
-	// The scanner verify:artifacts reads imports with, strings and template
-	// types handled, is the judge: a relative import it finds without `.js`
-	// is one the rewrite missed, and would fail under `nodenext`.
-	const missed = declarationSpecifiers(fixed.text).filter(
-		(path) => path.startsWith('.') && !/\.[cm]?js$/.test(path),
-	);
-	if (missed.length > 0) {
-		console.error(
-			`${name}: ${file} still imports ${missed.join(', ')} without an extension`,
-		);
-		process.exit(1);
-	}
 }
 
 // Copy hand-written declarations, preserving their path under src/.
@@ -140,13 +85,14 @@ let copied = 0;
 for await (const file of walk('src')) {
 	if (!file.endsWith('.d.ts')) continue;
 	const target = join('dist', relative('src', file));
-	// tsc got here first, which means a `.ts` next door has the same basename
-	// and this copy would replace that module's real declarations with an
-	// ambient file. Refuse rather than silently truncate the public API.
-	if (emitted.has(resolve(target))) {
+	// A `.ts` next door has the same basename, so this copy would replace
+	// that module's real declarations with an ambient file. Refuse rather
+	// than silently truncate the public API.
+	const base = file.slice(0, -'.d.ts'.length);
+	if (existsSync(`${base}.ts`) || existsSync(`${base}.tsx`)) {
 		console.error(
-			`${name}: ${file} collides with the declarations tsc emitted for ` +
-				`${target}. Rename it, or move it under src/types/.`,
+			`${name}: ${file} collides with the declarations of ${base}. ` +
+				'Rename it, or move it under src/types/.',
 		);
 		process.exit(1);
 	}
@@ -156,14 +102,27 @@ for await (const file of walk('src')) {
 	copied++;
 }
 
+// A relative import without an extension fails under `nodenext`, where every
+// name re-exported through it vanishes (TS2305). Read with the scanner
+// verify:artifacts uses, strings and template types handled.
+for (const file of written) {
+	if (!file.endsWith('.d.ts')) continue;
+	const extensionless = declarationSpecifiers(
+		await Bun.file(file).text(),
+	).filter((path) => path.startsWith('.') && !/\.[cm]?js$/.test(path));
+	if (extensionless.length > 0) {
+		console.error(
+			`${name}: ${file} imports ${extensionless.join(', ')} without an extension`,
+		);
+		process.exit(1);
+	}
+}
+
 // What the last build wrote and this one did not: a module since moved or
 // deleted, which would otherwise ship.
 let pruned = 0;
 for await (const file of walk('dist')) {
 	if (written.has(resolve(file))) continue;
-	// Belt and braces: whatever the lists above missed, a file this build
-	// wrote is never stale.
-	if (await writtenByThisBuild(file)) continue;
 	await rm(file);
 	pruned++;
 }
@@ -223,7 +182,7 @@ for (const [command, target] of Object.entries(bins)) {
 }
 
 console.log(
-	`${name}: ${result.outputs.length} artifact(s)` +
+	`${name}: ${result.outputs.filter((o) => o.kind !== 'aot-source').length} artifact(s)` +
 		(copied ? `, ${copied} hand-written declaration(s) copied` : '') +
 		(pruned ? `, ${pruned} stale file(s) removed` : ''),
 );

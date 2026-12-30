@@ -65,6 +65,11 @@ jobs:
       # builds each package after the siblings it depends on.
       - name: Build packages
         run: bun run build
+      # The one rule Biome has no equivalent of: a promise nobody awaits, read
+      # from the types. After Build, since a sibling's types come from its
+      # `dist/`. The compile-only files of `test/types/` are left out.
+      - name: Lint for floating promises
+        run: bun run lint:promises
       # The members holding a changed file, plus every member that needs one of
       # them. A change outside packages/ and examples/ that can alter any
       # result (the lockfile, root manifests, tsconfigs, Biome, build.ts,

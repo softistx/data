@@ -61,7 +61,7 @@ describe('the Meilisearch binary', () => {
 
 	test('says so when MEILISEARCH_BIN points at nothing', async () => {
 		await withBin('/nowhere/meilisearch', async () => {
-			expect(ensureMeilisearch()).rejects.toThrow(
+			await expect(ensureMeilisearch()).rejects.toThrow(
 				'MEILISEARCH_BIN is /nowhere/meilisearch, which does not exist',
 			);
 		});

@@ -260,7 +260,7 @@ describe('s3Repository', () => {
 		);
 	});
 
-	test('what could never work is refused, quoting nothing', () => {
+	test('what could never work is refused, quoting nothing', async () => {
 		expect(() => s3Repository({ client, prefix: '../x' })).toThrow(
 			's3Repository: prefix must be a relative path of plain segments',
 		);
@@ -270,7 +270,7 @@ describe('s3Repository', () => {
 		);
 		const repository = s3Repository({ client });
 		for (const key of ['../x', 'a//b', 'a/./b', '/x']) {
-			expect(() => repository.get(key)).toThrow(
+			await expect(() => repository.get(key)).toThrow(
 				's3 repository: a key is not a relative path',
 			);
 		}

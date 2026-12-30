@@ -118,7 +118,7 @@ describe('prune', () => {
 	test('a hold needs the backup to be there', async () => {
 		const error = await rejection(bound().hold(newBackupId(new Date())));
 		expect(error).toHaveProperty('code', 'NOT_FOUND');
-		expect(() => bound().hold('nope')).toThrow(
+		await expect(() => bound().hold('nope')).toThrow(
 			'hold on "app": the id is not a backup id',
 		);
 	});
@@ -212,8 +212,8 @@ describe('prune', () => {
 		);
 	});
 
-	test('options that could never work are refused before anything is read', () => {
-		expect(() => bound().prune({ keep: {} })).toThrow(
+	test('options that could never work are refused before anything is read', async () => {
+		await expect(() => bound().prune({ keep: {} })).toThrow(
 			'prune on "app": keep must name at least one rule',
 		);
 		for (const now of [
@@ -221,11 +221,11 @@ describe('prune', () => {
 			'2026-10-04' as unknown as Date,
 			Date.now() as unknown as Date,
 		]) {
-			expect(() => bound().prune({ keep: { within: 1 }, now })).toThrow(
+			await expect(() => bound().prune({ keep: { within: 1 }, now })).toThrow(
 				'prune on "app": now must be a valid Date',
 			);
 		}
-		expect(() =>
+		await expect(() =>
 			bound().prune({ keep: { last: 1 }, incompleteAfter: 1000 }),
 		).toThrow(
 			'prune on "app": incompleteAfter must be a whole number of milliseconds, two lock leases at least',
