@@ -56,7 +56,7 @@ describe('tenantToken expiresAt', () => {
 		});
 
 		test('a fraction of a second, which the server cannot decode', async () => {
-			expect(await refused(Date.now() / 1000 + 60.5)).toBe(
+			expect(await refused(Math.floor(Date.now() / 1000) + 60.5)).toBe(
 				'tenantToken for "movies", "people": expiresAt is not a whole number of seconds',
 			);
 		});
