@@ -197,7 +197,7 @@
     },
     "packages/postgres-backup": {
       "name": "@softistx/postgres-backup",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "bin": {
         "nxgt-postgres-backup": "./dist/cli.js",
       },
