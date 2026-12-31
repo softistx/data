@@ -1,5 +1,6 @@
 import { type Session, withSession } from '../connection/client';
 import type { PostgresConnection } from '../connection/options';
+import { quoteName } from '../connection/quote';
 import { PostgresBackupError } from '../errors';
 import type { PostgresBackupManifest } from '../format/manifest';
 import { readLargeObjects, readTables } from '../inspect/catalog';
@@ -58,13 +59,20 @@ async function compare(
 	return { tables: manifest.tables.length, rows, largeObjects: total };
 }
 
+/**
+ * With a `role`, the count is made as that role: it owns the tables, so it
+ * may lift a forced row-level security, whatever the account may do.
+ */
 export function compareRestored(
 	connection: PostgresConnection,
 	manifest: PostgresBackupManifest,
-	signal?: AbortSignal,
+	{ role, signal }: { role?: string | undefined; signal?: AbortSignal | undefined },
 ): Promise<PostgresRestoreCheck> {
 	const work = async (session: Session) => {
 		await session.query('BEGIN');
+		if (role !== undefined) {
+			await session.query(`SET LOCAL ROLE ${quoteName(role)}`);
+		}
 		await session.query('SET LOCAL row_security = off');
 		await session.query('SET LOCAL statement_timeout = 0');
 		try {

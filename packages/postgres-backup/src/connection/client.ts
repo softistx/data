@@ -23,9 +23,13 @@ async function tlsOf(connection: PostgresConnection) {
 	const tls = connection.tls ?? 'verify-full';
 	if (tls === false) return false;
 	const path = tls === 'verify-full' ? systemCa() : tls.ca;
-	const ca = await readFile(path, 'utf8').catch(() => undefined);
+	let unread: unknown;
+	const ca = await readFile(path, 'utf8').catch((error: unknown) => {
+		unread = error;
+		return undefined;
+	});
 	if (ca === undefined && tls !== 'verify-full') {
-		throw new TypeError('connection.tls.ca cannot be read');
+		throw new TypeError('connection.tls.ca cannot be read', { cause: unread });
 	}
 	return {
 		rejectUnauthorized: true,
@@ -39,6 +43,7 @@ const TLS_FAILURE = /certificate|CERT_|SELF_SIGNED|ALTNAME|SSL|TLS/i;
 function codeOf(sqlState: string | undefined, error: unknown) {
 	if (sqlState === '28P01' || sqlState === '28000') return 'AUTH';
 	if (sqlState === '42501') return 'DENIED';
+	if (sqlState === '3D000') return 'NO_DATABASE';
 	if (sqlState !== undefined) return 'QUERY';
 	const { code, message } = error as { code?: unknown; message?: unknown };
 	return TLS_FAILURE.test(`${code} ${message}`) ? 'TLS' : 'CONNECTION';
@@ -46,6 +51,8 @@ function codeOf(sqlState: string | undefined, error: unknown) {
 
 /**
  * `error` as this package's, keeping the SQLSTATE and nothing the server said.
+ * Only a failure with no SQLSTATE is kept as `cause`: what the server sends
+ * can quote data.
  * Once the signal is aborted, the closed connection is what failed: `ABORTED`.
  */
 function typed(
@@ -54,6 +61,7 @@ function typed(
 	signal: AbortSignal | undefined,
 ): PostgresBackupError {
 	if (signal?.aborted) return aborted(where);
+	if (error instanceof PostgresBackupError) return error;
 	const errno = (error as { errno?: unknown } | null)?.errno;
 	const sqlState =
 		typeof errno === 'string' && /^[0-9A-Z]{5}$/.test(errno)
@@ -63,6 +71,7 @@ function typed(
 	const what = {
 		AUTH: 'the server refused the login',
 		DENIED: 'the account lacks a right',
+		NO_DATABASE: 'the database is not there',
 		QUERY: 'a query failed',
 		TLS: 'the TLS connection could not be verified',
 		CONNECTION: 'the server cannot be reached',
@@ -70,6 +79,7 @@ function typed(
 	const state = sqlState === undefined ? '' : ` (SQLSTATE ${sqlState})`;
 	return new PostgresBackupError(`${where}: ${what}${state}`, code, {
 		sqlState,
+		cause: sqlState === undefined ? error : undefined,
 	});
 }
 

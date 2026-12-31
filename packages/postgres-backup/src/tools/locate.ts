@@ -31,10 +31,11 @@ export async function toolPath(
 	const path = join(directory(major), tool);
 	try {
 		await access(path, constants.X_OK);
-	} catch {
+	} catch (cause) {
 		throw new PostgresBackupError(
 			`${where}: ${tool} of PostgreSQL ${major} is not at ${path}`,
 			'TOOL_MISSING',
+			{ cause },
 		);
 	}
 	return path;

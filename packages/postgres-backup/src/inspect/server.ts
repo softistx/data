@@ -1,4 +1,4 @@
-import { openSession, type Session } from '../connection/client';
+import { type Session, withSession } from '../connection/client';
 import {
 	checkConnection,
 	type PostgresConnection,
@@ -35,12 +35,11 @@ export async function readServer(session: Session): Promise<PostgresServer> {
  */
 export async function inspectServer(
 	connection: PostgresConnection,
+	options: {
+		/** Ends the inspection with `ABORTED` and closes its connection. */
+		signal?: AbortSignal | undefined;
+	} = {},
 ): Promise<PostgresServer> {
 	checkConnection(connection, 'inspectServer');
-	const session = await openSession(connection, 'inspectServer');
-	try {
-		return await readServer(session);
-	} finally {
-		await session.close();
-	}
+	return withSession(connection, 'inspectServer', readServer, options.signal);
 }

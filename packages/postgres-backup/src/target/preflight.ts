@@ -69,20 +69,23 @@ export async function checkExtensions(
  * `pg_dump` writes the rows of an extension's configuration tables, such as
  * PostGIS's `spatial_ref_sys`, and they belong to whoever created the
  * extension: an account restoring into a template needs the right to write
- * them there.
+ * them there. `role` is who writes them, when it is not the account.
  */
 export async function checkExtensionData(
 	session: Session,
 	manifest: PostgresBackupManifest,
+	role?: string,
 ): Promise<void> {
 	const rows = await session.query<{ extension: string; relation: string }>(
 		`SELECT e.extname AS extension, c.oid::regclass::text AS relation
 		FROM pg_catalog.pg_extension e
 		CROSS JOIN LATERAL pg_catalog.unnest(e.extconfig) AS config(oid)
 		JOIN pg_catalog.pg_class c ON c.oid = config.oid
-		WHERE NOT pg_catalog.has_table_privilege(c.oid,
+		WHERE NOT pg_catalog.has_table_privilege(
+			COALESCE($1::text, current_user::text)::name, c.oid,
 			CASE c.relkind WHEN 'S' THEN 'UPDATE' ELSE 'INSERT' END)
 		ORDER BY 2`,
+		[role ?? null],
 	);
 	const wanted = new Set(manifest.extensions.map((e) => e.name));
 	const closed = rows
