@@ -195,6 +195,19 @@
         "typescript": "^6.0.3 || ^7.0.0",
       },
     },
+    "packages/postgres-backup": {
+      "name": "@softistx/postgres-backup",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@softistx/backup": "workspace:^",
+        "@types/bun": "^1.5.0",
+        "age-encryption": "~0.4.0",
+      },
+      "peerDependencies": {
+        "@softistx/backup": "workspace:^",
+        "typescript": "^6.0.3 || ^7.0.0",
+      },
+    },
     "packages/redis": {
       "name": "@softistx/redis",
       "version": "0.25.1",
@@ -370,6 +383,8 @@
     "@softistx/openapi-codegen": ["@softistx/openapi-codegen@0.13.1", "", { "peerDependencies": { "@redocly/openapi-core": "^2.52.1", "@softistx/zod": "^0.3.0", "typescript": "^6.0.3 || ^7.0.0", "zod": "^4.5.4" }, "optionalPeers": ["@redocly/openapi-core", "@softistx/zod"], "bin": { "nxgt-openapi": "dist/cli.js" } }, "sha512-7MJpjXYkhN2xGcrhjy6dnigMtXSYdkyFE/G/CQodnuZkx4cDEopA2p9klwDYqH1s9w+5+kiRnQXOwuaHjteEKA=="],
 
     "@softistx/openapi-hono": ["@softistx/openapi-hono@0.4.2", "", { "peerDependencies": { "hono": "^4.13.4", "typescript": "^6.0.3 || ^7.0.0" } }, "sha512-CO1wYHS+iyB0/VeRdtA0TjZAOrwYWoZ0OD10d0V+MeyxzbeJ/QZTkHZIVQwxxN9kyPK6nT7If/vcfqMXif5EDQ=="],
+
+    "@softistx/postgres-backup": ["@softistx/postgres-backup@workspace:packages/postgres-backup"],
 
     "@softistx/redis": ["@softistx/redis@workspace:packages/redis"],
 

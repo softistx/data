@@ -200,6 +200,10 @@ export function pgDumpSource(): BackupSource {
 }
 ```
 
+For a whole database, [`@softistx/postgres-backup`](https://www.npmjs.com/package/@softistx/postgres-backup)
+does this: one snapshot, a restore checked before it writes, and rows counted
+back.
+
 A logical dump is a backup of one moment; point-in-time recovery for
 Postgres is not something this package will do — [roadmap](../roadmap.md#not-planned).
 

@@ -1,0 +1,102 @@
+# Troubleshooting
+
+This package throws `PostgresBackupError`, told apart by its `code`, with
+`sqlState` or `exitCode` when there is one. A wrong option is a plain
+`TypeError`. No message holds a row, a password or what a tool printed; to
+learn why a tool or a query failed, read the server's log at that time.
+
+A failure in the repository, the keys or the altered bytes of a backup is
+[`@softistx/backup`'s](https://github.com/softistx/data/blob/develop/packages/backup/docs/troubleshooting.md).
+
+## `AUTH`: the server refused the login
+
+SQLSTATE `28P01` or `28000`: user, password, or `pg_hba.conf`.
+
+## `TLS`: the TLS connection could not be verified
+
+The certificate is not signed by the store in use, or does not name the host
+you connect to. Connect by a name the certificate holds, or give your CA:
+`tls: { ca: '/etc/ssl/own-ca.crt' }`.
+
+## `CONNECTION`: the server cannot be reached
+
+Host, port, firewall, or no such database.
+
+## `UNSUPPORTED_VERSION`: PostgreSQL 14 is not supported; 15 to 19 are
+
+Also: `the target is PostgreSQL 16, older than the backed-up 18`. Restore into
+the same major or a newer one.
+
+## `TOOL_MISSING`: pg_dump of PostgreSQL 18 is not at …
+
+Install the client of that major, or say where it is:
+
+```ts
+postgresSource({ connection, toolsDirectory: (major) => `/opt/postgresql/${major}/bin` });
+```
+
+## `DENIED`: the account cannot read the whole database
+
+See [the account it needs](guide/backup-and-restore.md#the-account-that-backs-up);
+`inspectDatabase` lists what it cannot read. On a restore: the account may not
+create the database, or the backup holds event triggers, which only a
+superuser creates.
+
+`the account may not write extension tables: spatial_ref_sys`: in the template,
+`GRANT INSERT ON spatial_ref_sys TO` the restoring account
+([templates](guide/backup-and-restore.md#extensions-and-templates)).
+
+## `EXTENSION`: extensions the restore cannot have: …
+
+The server lacks the extension (install its package), or the account may not
+create it: [prepare a template](guide/backup-and-restore.md#extensions-and-templates).
+The error's `extensions` lists their names.
+
+## `MISSING_ROLE`: roles the row-level security policies name are not on the target
+
+Roles are not backed up: create them first.
+
+## `ENCODING`
+
+The server cannot make a database with the backed-up encoding or locale, or
+the existing one differs. Install the locale, or restore into a database
+created with it. With `template`, a template of another encoding is refused
+before the database is made: `the template "…" is LATIN1, the backed-up one UTF8`.
+
+## `NOT_EMPTY`: the database to restore into is not empty
+
+Give a new database name, or drop and recreate it.
+
+`the template "…" is not empty`: a template holds extensions and grants, no
+objects of its own. It is refused before the database is made.
+
+## `MALFORMED`: an entry came out of order, twice, or after one that failed
+
+A target takes one restore: make a new one. Also for a `database` entry this
+version did not write.
+
+## `DUMP_FAILED` / `RESTORE_FAILED`
+
+`pg_dump` or `pg_restore` exited with `exitCode`. Its output is kept out of the
+error because it can quote rows; the server's log has it. A restore that
+failed leaves a partial database: drop it.
+
+## `INCOMPLETE`: the restore is not complete: 2 of 4 entries
+
+`verify()` was called after a restore that failed or was stopped.
+
+## `MISMATCH`
+
+A table or the large objects of the restored database do not count as the
+backup's: something wrote to it, or the restore is not whole. Drop it and
+restore again.
+
+## `ABORTED`: the call was aborted
+
+The `signal` was aborted: the tool was stopped, or the connection closed. The
+server may finish the statement it was running before it notices.
+
+## The backup blocks a migration
+
+A backup holds `ACCESS SHARE` locks until it ends. Run schema changes outside
+the backup window.

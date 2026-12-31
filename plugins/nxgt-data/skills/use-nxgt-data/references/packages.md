@@ -166,6 +166,19 @@ Keeps Meilisearch indexes in step with MongoDB collections, one or every collect
   - `node_modules/@softistx/mongo-meilisearch/docs/roadmap.md`: Roadmap
   - `node_modules/@softistx/mongo-meilisearch/docs/troubleshooting.md`: Troubleshooting
 
+## @softistx/postgres-backup
+
+PostgreSQL for @softistx/backup: a whole database read from one snapshot with pg_dump, and a restore with pg_restore into an empty database, checked before anything is written and verified after
+
+- Entry points: `@softistx/postgres-backup`
+- Peers: `@softistx/backup` `^`, `typescript` `^6.0.3 || ^7.0.0`
+- Read first: `node_modules/@softistx/postgres-backup/README.md` (sections API and Traps)
+- Shipped docs:
+  - `node_modules/@softistx/postgres-backup/docs/README.md`: `@softistx/postgres-backup`
+  - `node_modules/@softistx/postgres-backup/docs/guide/backup-and-restore.md`: Backing up and restoring
+  - `node_modules/@softistx/postgres-backup/docs/roadmap.md`: Roadmap
+  - `node_modules/@softistx/postgres-backup/docs/troubleshooting.md`: Troubleshooting
+
 ## @softistx/redis
 
 Redis on Bun's own client: one connection shared per URI, typed caches, locks, typed pub/sub, rate limits, idempotency, streams and a queue

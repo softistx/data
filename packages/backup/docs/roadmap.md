@@ -31,8 +31,8 @@ item shipped in is the only number on this page.
   most of the saving and keep the format readable by hand.
 - **Postgres point-in-time recovery** — continuous WAL archiving is a
   database server's job, done well by pgBackRest and WAL-G. A logical dump
-  as an entry works today —
-  [a `pg_dump` source](guide/sources-and-targets.md#writing-a-source).
+  as a backup works today, with
+  [`@softistx/postgres-backup`](https://www.npmjs.com/package/@softistx/postgres-backup).
 
 ## Shipped
 

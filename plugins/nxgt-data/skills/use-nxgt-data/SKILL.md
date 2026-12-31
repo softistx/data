@@ -48,6 +48,7 @@ job.
 | Keep Meilisearch indexes in step with MongoDB collections | `@softistx/mongo-meilisearch` |
 | Encrypted, verifiable backups of any repository (zstd, age, a manifest written last); append-only on a versioned bucket with Object Lock (`appendOnly`, `listHidden`, `unhide`) | `@softistx/backup` |
 | MongoDB as a source and target of `@softistx/backup` (full, incremental, restore) | `@softistx/mongo-backup` |
+| PostgreSQL as a source and target of `@softistx/backup` (one database, `pg_dump`/`pg_restore`, verified restore) | `@softistx/postgres-backup` |
 
 The peers each package adds, with their versions, are in
 `references/packages.md` and in each README's Install section. Every package
@@ -126,6 +127,7 @@ pointer per package; the README is the only copy.
 - [mongo](https://github.com/softistx/data/blob/develop/packages/mongo/README.md#traps)
 - [mongo-backup](https://github.com/softistx/data/blob/develop/packages/mongo-backup/README.md#traps)
 - [mongo-meilisearch](https://github.com/softistx/data/blob/develop/packages/mongo-meilisearch/README.md#traps)
+- [postgres-backup](https://github.com/softistx/data/blob/develop/packages/postgres-backup/README.md#traps)
 - [redis](https://github.com/softistx/data/blob/develop/packages/redis/README.md#traps)
 - [s3](https://github.com/softistx/data/blob/develop/packages/s3/README.md#traps)
 - [scan](https://github.com/softistx/data/blob/develop/packages/scan/README.md#traps)
