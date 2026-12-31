@@ -30,6 +30,11 @@ export interface PostgresTargetOptions {
 	connection: PostgresConnection;
 	/** Create it from this database, one an administrator prepared with its extensions. */
 	template?: string | undefined;
+	/**
+	 * Require that this restore creates the database: one that is already
+	 * there, even empty, is `EXISTS`. `false` by default.
+	 */
+	mustCreate?: boolean | undefined;
 	/** The database connected to in order to create the other. `postgres` by default. */
 	maintenanceDatabase?: string | undefined;
 	/** Where `pg_restore` of a major is. Debian's `/usr/lib/postgresql/<major>/bin` by default. */
@@ -39,6 +44,11 @@ export interface PostgresTargetOptions {
 }
 
 export interface PostgresTarget extends RestoreTarget {
+	/**
+	 * `true` once the server has confirmed that this target created the
+	 * database: only then is it the caller's to drop.
+	 */
+	readonly created: boolean;
 	/**
 	 * After the restore: every entry arrived, and each table holds the rows
 	 * the backup counted. Throws `INCOMPLETE` or `MISMATCH`. It reads every
@@ -77,6 +87,7 @@ interface State {
 	done: number;
 	/** An entry is being written, or one failed: nothing more is taken. */
 	busy: boolean;
+	created: boolean;
 	manifest?: PostgresBackupManifest;
 	ready?: { pgRestore: string; present: Present };
 }
@@ -94,6 +105,10 @@ async function restoreEntry(
 			connection: options.connection,
 			maintenanceDatabase: options.maintenanceDatabase ?? 'postgres',
 			template: options.template,
+			mustCreate: options.mustCreate,
+			created: () => {
+				state.created = true;
+			},
 			signal,
 		};
 		const directory = options.toolsDirectory ?? debianToolsDirectory;
@@ -126,8 +141,11 @@ export function postgresTarget(options: PostgresTargetOptions): PostgresTarget {
 	if (options.tmpDir !== undefined && !isAbsolute(options.tmpDir)) {
 		throw new TypeError(`${WHERE}: tmpDir must be an absolute path`);
 	}
-	const state: State = { done: 0, busy: false };
+	const state: State = { done: 0, busy: false, created: false };
 	return {
+		get created() {
+			return state.created;
+		},
 		async write(name, stream, { signal } = {}) {
 			if (state.busy || name !== ENTRIES[state.done]) {
 				await stream.cancel().catch(() => undefined);

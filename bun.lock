@@ -198,10 +198,15 @@
     "packages/postgres-backup": {
       "name": "@softistx/postgres-backup",
       "version": "0.1.0",
+      "bin": {
+        "nxgt-postgres-backup": "./dist/cli.js",
+      },
+      "dependencies": {
+        "age-encryption": "~0.4.0",
+      },
       "devDependencies": {
         "@softistx/backup": "workspace:^",
         "@types/bun": "^1.5.0",
-        "age-encryption": "~0.4.0",
       },
       "peerDependencies": {
         "@softistx/backup": "workspace:^",

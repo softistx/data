@@ -1,7 +1,7 @@
 import { type Session, withSession } from '../connection/client';
 import type { PostgresConnection } from '../connection/options';
 import { quoteName } from '../connection/quote';
-import { PostgresBackupError } from '../errors';
+import { aborted, PostgresBackupError } from '../errors';
 import type { PostgresBackupManifest } from '../format/manifest';
 import { readExtensions, readSchemas } from '../inspect/catalog';
 import { readServer } from '../inspect/server';
@@ -22,6 +22,10 @@ export interface Destination {
 	connection: PostgresConnection;
 	maintenanceDatabase: string;
 	template?: string | undefined;
+	/** Refuse a database that is already there. */
+	mustCreate?: boolean | undefined;
+	/** Called once the server has confirmed it created the database. */
+	created(): void;
 	signal?: AbortSignal | undefined;
 }
 
@@ -58,6 +62,36 @@ const installedIn = (
 		to.signal,
 	);
 
+const alreadyThere = (sqlState?: string) =>
+	new PostgresBackupError(
+		`${WHERE}: the database is already there, and this restore has to create it`,
+		'EXISTS',
+		{ sqlState },
+	);
+
+/**
+ * `CREATE DATABASE`, over a connection the signal does not close: an abort
+ * in the middle would leave nobody knowing whether the database was made.
+ */
+async function create(to: Destination, statement: string): Promise<void> {
+	if (to.signal?.aborted) throw aborted(WHERE);
+	const admin = { ...to.connection, database: to.maintenanceDatabase };
+	try {
+		await withSession(admin, WHERE, (session) =>
+			createDatabase(session, statement),
+		);
+	} catch (error) {
+		const state =
+			error instanceof PostgresBackupError ? error.sqlState : undefined;
+		// Made by someone else since it was looked for.
+		if (to.mustCreate && (state === '42P04' || state === '23505')) {
+			throw alreadyThere(state);
+		}
+		throw error;
+	}
+	to.created();
+}
+
 /** Everything that can be refused is, before the database is created or written. */
 async function check(
 	admin: Session,
@@ -73,6 +107,7 @@ async function check(
 		[to.connection.database],
 	);
 	const exists = found !== undefined;
+	if (exists && to.mustCreate) throw alreadyThere();
 	if (!exists && !server.account.canCreateDatabases) {
 		throw new PostgresBackupError(
 			`${WHERE}: the database is not there and the account may not create it`,
@@ -120,24 +155,24 @@ export async function prepare(
 	findTool: (major: number) => Promise<string>,
 ): Promise<Prepared> {
 	const admin = { ...to.connection, database: to.maintenanceDatabase };
-	const major = await withSession(
+	const { major, exists } = await withSession(
 		admin,
 		WHERE,
 		async (session) => {
 			const { server, exists } = await check(session, to, manifest);
 			await findTool(server.major);
-			if (!exists) {
-				await createDatabase(
-					session,
-					to.template === undefined
-						? createStatement(to.connection.database, manifest.locale)
-						: `CREATE DATABASE ${quoteName(to.connection.database)} ` +
-								`TEMPLATE ${quoteName(to.template)}`,
-				);
-			}
-			return server.major;
+			return { major: server.major, exists };
 		},
 		to.signal,
 	);
+	if (!exists) {
+		await create(
+			to,
+			to.template === undefined
+				? createStatement(to.connection.database, manifest.locale)
+				: `CREATE DATABASE ${quoteName(to.connection.database)} ` +
+						`TEMPLATE ${quoteName(to.template)}`,
+		);
+	}
 	return { major, present: await inDatabase(to, manifest) };
 }

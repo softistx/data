@@ -70,7 +70,8 @@ The backup holds a transaction open for as long as it lasts, with an
 
 ## Restoring
 
-`postgresTarget` takes a database that is **empty**, or not there yet. An
+`postgresTarget` takes a database that is **empty**, or not there yet
+(`mustCreate: true` [takes only the second](scheduled-backups.md#requiring-a-new-database-from-postgrestarget)). An
 absent one is created with the backed-up encoding and locale, which needs
 `CREATEDB` and, on the server, that locale. An existing one must be owned by
 the restoring account and have the same encoding.
@@ -131,6 +132,8 @@ extensions, schemas, tables (with exact rows unless `rows: false`), large
 objects, and what the account can do: `canReadEverything`, `unreadable`,
 `rowSecurity`, `unreadableLargeObjects`, `canCreateDatabases`, `ownerMember`.
 Both only read, and report rather than refuse: build your own checks on them.
+Both take a `signal` (`ABORTED`), and a database that is not there is
+`NO_DATABASE`.
 
 ```ts
 const found = await inspectDatabase(connection, { rows: false });

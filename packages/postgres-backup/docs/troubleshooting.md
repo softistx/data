@@ -2,7 +2,9 @@
 
 This package throws `PostgresBackupError`, told apart by its `code`, with
 `sqlState` or `exitCode` when there is one. A wrong option is a plain
-`TypeError`. No message holds a row, a password or what a tool printed; to
+`TypeError`. `cause` holds the underlying system or network error when there
+is one, never an error the server sent; it may name a path or an address, so
+do not log it whole. No message holds a row, a password or what a tool printed; to
 learn why a tool or a query failed, read the server's log at that time.
 
 A failure in the repository, the keys or the altered bytes of a backup is
@@ -20,7 +22,32 @@ you connect to. Connect by a name the certificate holds, or give your CA:
 
 ## `CONNECTION`: the server cannot be reached
 
-Host, port, firewall, or no such database.
+Host, port or firewall. The error's `cause` says more.
+
+## `NO_DATABASE`: the database is not there
+
+SQLSTATE `3D000`: the `database` of the connection, or the
+`maintenanceDatabase`, does not exist on that server. Check the name, or create
+it. Before 0.2.0 this was `QUERY`.
+
+## `EXISTS`: the database is already there, and this restore has to create it
+
+`restore({ into })`, or a target with `mustCreate: true`, was given a database
+that exists. Nothing was written. Give a new name, or drop it first with
+[`dropDatabase`](guide/scheduled-backups.md#the-database-helpers).
+
+## `NOT_FOUND`: the repository holds no backup yet
+
+Or `no backup was made at or before that time`: `drill` or `restore` found
+nothing to restore. Call `run` first, give a later `at`, and check that
+`repository` and `name` are the ones `run` uses. A backup signed with another
+key file is not listed.
+
+## `KEY_FILE`: there is no key file there; write one with nxgt-postgres-backup keygen
+
+Also `others than its owner can read or write the key file; chmod 600 it`,
+and `the key file is not one keygen wrote`. Use the file the backups were made
+with: another one cannot read them.
 
 ## `UNSUPPORTED_VERSION`: PostgreSQL 14 is not supported; 15 to 19 are
 
@@ -78,8 +105,9 @@ version did not write.
 ## `DUMP_FAILED` / `RESTORE_FAILED`
 
 `pg_dump` or `pg_restore` exited with `exitCode`. Its output is kept out of the
-error because it can quote rows; the server's log has it. A restore that
-failed leaves a partial database: drop it.
+error because it can quote rows; the server's log has it. There is no
+`sqlState`: the tools do not report one. A restore that failed leaves a partial
+database: drop it.
 
 ## `INCOMPLETE`: the restore is not complete: 2 of 4 entries
 

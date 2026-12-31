@@ -1,7 +1,26 @@
+export type { BackupKeys } from './backups/key-file';
+export { generateKeyFile, readKeyFile } from './backups/key-file';
+export type {
+	DrillReport,
+	RestoreReport,
+	RunReport,
+} from './backups/operations';
+export type {
+	PostgresBackupsOptions,
+	RestoreIntoOptions,
+} from './backups/options';
+export { DEFAULT_KEEP } from './backups/options';
+export type { PostgresBackups } from './backups/postgres-backups';
+export { postgresBackups } from './backups/postgres-backups';
 export type {
 	PostgresConnection,
 	PostgresTls,
 } from './connection/options';
+export type {
+	DatabaseOptions,
+	DropDatabaseOptions,
+} from './database/manage';
+export { databaseExists, dropDatabase } from './database/manage';
 export type { PostgresBackupErrorCode } from './errors';
 export { PostgresBackupError } from './errors';
 export type { PostgresBackupManifest } from './format/manifest';

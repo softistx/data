@@ -17,6 +17,14 @@ export type PostgresBackupErrorCode =
 	| 'MISSING_ROLE'
 	/** The target cannot hold the backed-up encoding or locale. */
 	| 'ENCODING'
+	/** The database connected to is not there (SQLSTATE `3D000`). */
+	| 'NO_DATABASE'
+	/** The database the restore had to create is already there. */
+	| 'EXISTS'
+	/** The repository holds no backup to restore or drill. */
+	| 'NOT_FOUND'
+	/** The key file is not there, is readable by others, or is not one `keygen` wrote. */
+	| 'KEY_FILE'
 	/** The database to restore into already holds objects. */
 	| 'NOT_EMPTY'
 	/** An entry is not one this version wrote, or came out of order. */
@@ -41,6 +49,12 @@ export interface PostgresBackupErrorOptions {
 	exitCode?: number | undefined;
 	/** The names of the refused extensions, for `EXTENSION`. */
 	extensions?: readonly string[] | undefined;
+	/**
+	 * The underlying system or network error, never one the server sent. It
+	 * may hold what the message leaves out, such as a path or an address: do
+	 * not log it whole.
+	 */
+	cause?: unknown;
 }
 
 /**
@@ -61,7 +75,10 @@ export class PostgresBackupError extends Error {
 		code: PostgresBackupErrorCode,
 		options?: PostgresBackupErrorOptions,
 	) {
-		super(message);
+		super(
+			message,
+			options?.cause === undefined ? undefined : { cause: options.cause },
+		);
 		this.code = code;
 		this.sqlState = options?.sqlState;
 		this.exitCode = options?.exitCode;

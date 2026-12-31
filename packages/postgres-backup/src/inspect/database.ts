@@ -20,6 +20,8 @@ import type { PostgresInspection, PostgresTable } from './types';
 export interface InspectOptions {
 	/** Count each table's rows, exactly. `true` by default; it reads every table. */
 	rows?: boolean | undefined;
+	/** Ends the inspection with `ABORTED` and closes its connection. */
+	signal?: AbortSignal | undefined;
 }
 
 export const qualified = (table: { schema: string; name: string }): string =>
@@ -105,9 +107,14 @@ export async function inspectDatabase(
 	options: InspectOptions = {},
 ): Promise<PostgresInspection> {
 	checkConnection(connection, 'inspectDatabase');
-	return withSession(connection, 'inspectDatabase', async (session) => {
-		await session.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-		await session.query('SET LOCAL search_path = pg_catalog');
-		return readDatabase(session, connection.database, options);
-	});
+	return withSession(
+		connection,
+		'inspectDatabase',
+		async (session) => {
+			await session.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+			await session.query('SET LOCAL search_path = pg_catalog');
+			return readDatabase(session, connection.database, options);
+		},
+		options.signal,
+	);
 }

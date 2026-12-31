@@ -176,6 +176,7 @@ PostgreSQL for @softistx/backup: a whole database read from one snapshot with pg
 - Shipped docs:
   - `node_modules/@softistx/postgres-backup/docs/README.md`: `@softistx/postgres-backup`
   - `node_modules/@softistx/postgres-backup/docs/guide/backup-and-restore.md`: Backing up and restoring
+  - `node_modules/@softistx/postgres-backup/docs/guide/scheduled-backups.md`: Scheduled backups, drills and restores
   - `node_modules/@softistx/postgres-backup/docs/roadmap.md`: Roadmap
   - `node_modules/@softistx/postgres-backup/docs/troubleshooting.md`: Troubleshooting
 
