@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/postgres-backup",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"description": "PostgreSQL for @softistx/backup: a whole database read from one snapshot with pg_dump, and a restore with pg_restore into an empty database, checked before anything is written and verified after",
 	"license": "MIT",
 	"type": "module",
