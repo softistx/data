@@ -1,5 +1,11 @@
 # @softistx/backup
 
+## 0.11.2
+
+### Patch Changes
+
+- [#567](https://github.com/softistx/data/pull/567) [`f29e802`](https://github.com/softistx/data/commit/f29e8028b12d90545a5e162a0104e3d747e1c89b) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Docs: the PostgreSQL recipe and roadmap point to `@softistx/postgres-backup`.
+
 ## 0.11.1
 
 ### Patch Changes
