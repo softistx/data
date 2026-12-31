@@ -107,7 +107,7 @@ not restore a backup you do not trust with a superuser.
 | `generateKeyFile(path)`, `readKeyFile(path, where?)` | the key file; the bin `nxgt-postgres-backup keygen <path>` calls the first |
 | `DEFAULT_KEEP` | what `run` keeps: `{ last: 24, daily: 14, weekly: 8, monthly: 12 }` |
 | `postgresSource({ connection })` | a source of `@softistx/backup` |
-| `postgresTarget({ connection, template?, mustCreate?, maintenanceDatabase?, toolsDirectory?, tmpDir? })` | a target, with `verify()` and `created` |
+| `postgresTarget({ connection, role?, template?, mustCreate?, maintenanceDatabase?, toolsDirectory?, tmpDir? })` | a target, with `verify()` and `created` |
 | `inspectServer(connection, { signal? })`, `inspectDatabase(connection, { rows?, signal? })` | read-only inspection |
 | `databaseExists(connection, database, { maintenanceDatabase?, signal? })` | whether a database is there |
 | `dropDatabase(connection, database, { force?, maintenanceDatabase?, signal? })` | **destroys** a database |
@@ -123,7 +123,8 @@ not restore a backup you do not trust with a superuser.
 - `pg_read_all_data` alone does not pass row-level security, nor read large
   objects before PostgreSQL 19: see
   [the account](docs/guide/backup-and-restore.md#the-account-that-backs-up).
-- Roles, grants and database settings are not backed up.
+- Roles, grants and database settings are not backed up. Restored objects
+  belong to the account, or to the `role` you pass to `postgresTarget`.
 - A backup holds `ACCESS SHARE` locks until it ends: schema changes wait.
 
 ## Docs

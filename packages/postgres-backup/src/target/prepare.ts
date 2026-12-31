@@ -17,11 +17,14 @@ import {
 	refuseNotEmpty,
 	refuseOlder,
 } from './preflight';
+import { actingAs } from './role';
 
 export interface Destination {
 	connection: PostgresConnection;
 	maintenanceDatabase: string;
 	template?: string | undefined;
+	/** The role that owns what is restored. */
+	role?: string | undefined;
 	/** Refuse a database that is already there. */
 	mustCreate?: boolean | undefined;
 	/** Called once the server has confirmed it created the database. */
@@ -56,7 +59,7 @@ const installedIn = (
 				await refuseNotEmpty(session, what);
 				await refuseEncoding(session, manifest, what);
 			}
-			await checkExtensionData(session, manifest);
+			await checkExtensionData(session, manifest, to.role);
 			return readExtensions(session);
 		},
 		to.signal,
@@ -98,9 +101,12 @@ async function check(
 	to: Destination,
 	manifest: PostgresBackupManifest,
 ): Promise<{ server: PostgresServer; exists: boolean }> {
-	const server = await readServer(admin);
-	supportedMajor(server.major, WHERE);
-	refuseOlder(server, manifest);
+	const account = await readServer(admin);
+	supportedMajor(account.major, WHERE);
+	refuseOlder(account, manifest);
+	// What follows asks what the restore may do, as the role it runs as.
+	const server =
+		to.role === undefined ? account : await actingAs(admin, account, to.role);
 	await checkRights(admin, server, manifest);
 	const [found] = await admin.query<{ n: number }>(
 		'SELECT 1 AS n FROM pg_catalog.pg_database WHERE datname = $1',
@@ -166,13 +172,14 @@ export async function prepare(
 		to.signal,
 	);
 	if (!exists) {
-		await create(
-			to,
+		const statement =
 			to.template === undefined
 				? createStatement(to.connection.database, manifest.locale)
 				: `CREATE DATABASE ${quoteName(to.connection.database)} ` +
-						`TEMPLATE ${quoteName(to.template)}`,
-		);
+					`TEMPLATE ${quoteName(to.template)}`;
+		const owner =
+			to.role === undefined ? '' : ` OWNER ${quoteName(to.role)}`;
+		await create(to, `${statement}${owner}`);
 	}
 	return { major, present: await inDatabase(to, manifest) };
 }

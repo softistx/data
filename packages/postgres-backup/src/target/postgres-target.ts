@@ -5,6 +5,7 @@ import {
 	checkConnection,
 	type PostgresConnection,
 } from '../connection/options';
+import { checkRoleName } from '../database/name';
 import { aborted, PostgresBackupError } from '../errors';
 import {
 	ENTRIES,
@@ -30,6 +31,12 @@ export interface PostgresTargetOptions {
 	connection: PostgresConnection;
 	/** Create it from this database, one an administrator prepared with its extensions. */
 	template?: string | undefined;
+	/**
+	 * Who owns what is restored, the database included when this restore
+	 * creates it: `pg_restore --role`. The account must be allowed to
+	 * `SET ROLE` to it, else `DENIED`. The account itself by default.
+	 */
+	role?: string | undefined;
 	/**
 	 * Require that this restore creates the database: one that is already
 	 * there, even empty, is `EXISTS`. `false` by default.
@@ -105,6 +112,7 @@ async function restoreEntry(
 			connection: options.connection,
 			maintenanceDatabase: options.maintenanceDatabase ?? 'postgres',
 			template: options.template,
+			role: options.role,
 			mustCreate: options.mustCreate,
 			created: () => {
 				state.created = true;
@@ -123,6 +131,7 @@ async function restoreEntry(
 	const to: Restoring = {
 		pgRestore,
 		connection: options.connection,
+		role: options.role,
 		tmpDir: options.tmpDir ?? tmpdir(),
 		signal,
 	};
@@ -141,6 +150,7 @@ export function postgresTarget(options: PostgresTargetOptions): PostgresTarget {
 	if (options.tmpDir !== undefined && !isAbsolute(options.tmpDir)) {
 		throw new TypeError(`${WHERE}: tmpDir must be an absolute path`);
 	}
+	if (options.role !== undefined) checkRoleName(options.role, WHERE);
 	const state: State = { done: 0, busy: false, created: false };
 	return {
 		get created() {
@@ -176,7 +186,10 @@ export function postgresTarget(options: PostgresTargetOptions): PostgresTarget {
 					'INCOMPLETE',
 				);
 			}
-			return compareRestored(options.connection, manifest, signal);
+			return compareRestored(options.connection, manifest, {
+				role: options.role,
+				signal,
+			});
 		},
 	};
 }

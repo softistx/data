@@ -58,8 +58,9 @@ each). The repository compresses and encrypts them.
 
 **Not kept**: roles and their memberships, ownership and grants, database
 settings (`ALTER DATABASE … SET`), publications, subscriptions, security
-labels and tablespaces. Restored objects belong to the restoring account.
-Re-create roles and grants from your own migrations.
+labels and tablespaces. Restored objects belong to the restoring account, or
+to [the role you name](#restoring-for-the-applications-own-role). Re-create
+roles and grants from your own migrations.
 
 The rows are those of one moment. Sequence values are not transactional in
 PostgreSQL: a sequence may be ahead of the rows, never behind them.
@@ -91,6 +92,50 @@ Then call `verify()`. It throws `INCOMPLETE` when an entry did not arrive and
 
 It reads every row, so it takes a signal: `target.verify({ signal })` ends in
 `ABORTED`.
+
+## Restoring for the application's own role
+
+A restore keeps no ownership. When the restored database takes the place of
+the original, name the role the application connects as:
+
+```ts
+const target = postgresTarget({
+	connection, // the restoring account
+	role: 'shop', // who owns what comes back
+});
+await backups.restore(id, target, { identities: [identity] });
+await target.verify();
+```
+
+The database is created with `OWNER shop` (with `template` too), and
+`pg_restore` runs with `--role=shop`: tables, views, sequences, functions,
+types, schemas, large objects and trusted extensions belong to `shop`, which
+reads and writes them as before. `verify()` counts as `shop` and lifts a
+forced row-level security for the count, so no row is hidden from it.
+
+The account needs `CREATEDB` and to be allowed to `SET ROLE shop`:
+
+```sql
+CREATE ROLE restorer LOGIN PASSWORD '…' CREATEDB;
+GRANT shop TO restorer; -- from 16 on, WITH SET TRUE, the default
+```
+
+An account that may not is `DENIED`, and a role the server lacks is
+`MISSING_ROLE`, both before the database is created. What the restore may
+create is then what `shop` may: a superuser account does not lend `shop` its
+rights, so an untrusted extension or an event trigger still needs a template
+or a superuser role.
+
+Restoring into a database that is already there does not change its owner:
+it must let `shop` create objects in it (make `shop` its owner), or the
+restore ends in `RESTORE_FAILED`.
+
+A materialized view that reads a table with **forced** row-level security is
+refreshed by the restore with row security off, which PostgreSQL refuses for a
+role under a policy: `RESTORE_FAILED`, with or without `role`. The restoring
+role (`shop` here, or the account) needs `BYPASSRLS` for the restore.
+
+Without `role`, nothing changes: everything belongs to the account.
 
 ## Extensions and templates
 

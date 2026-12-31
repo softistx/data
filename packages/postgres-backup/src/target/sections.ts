@@ -8,6 +8,8 @@ import { filterList, type Present } from './list';
 export interface Restoring {
 	pgRestore: string;
 	connection: PostgresConnection;
+	/** Who `pg_restore` runs as, once connected. */
+	role?: string | undefined;
 	tmpDir: string;
 	signal?: AbortSignal | undefined;
 }
@@ -22,6 +24,8 @@ const flags = (to: Restoring) => [
 	'--no-tablespaces',
 	'--no-password',
 	`--dbname=${databaseArgument(to.connection.database)}`,
+	// `pg_restore` quotes the name itself.
+	...(to.role === undefined ? [] : [`--role=${to.role}`]),
 ];
 
 const run = (to: Restoring, args: string[]) => ({

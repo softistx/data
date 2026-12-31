@@ -2,7 +2,7 @@
 const MAX_BYTES = 63;
 
 /** Refuses a name the server would not take as it is. */
-export function checkDatabaseName(name: unknown, where: string): void {
+function checkName(name: unknown, where: string, what: string): void {
 	if (
 		typeof name !== 'string' ||
 		name.length === 0 ||
@@ -10,7 +10,13 @@ export function checkDatabaseName(name: unknown, where: string): void {
 		Buffer.byteLength(name) > MAX_BYTES
 	) {
 		throw new TypeError(
-			`${where}: database must be a name of 1 to ${MAX_BYTES} bytes`,
+			`${where}: ${what} must be a name of 1 to ${MAX_BYTES} bytes`,
 		);
 	}
 }
+
+export const checkDatabaseName = (name: unknown, where: string): void =>
+	checkName(name, where, 'database');
+
+export const checkRoleName = (name: unknown, where: string): void =>
+	checkName(name, where, 'role');
