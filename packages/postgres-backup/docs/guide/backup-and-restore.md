@@ -22,6 +22,34 @@ The password reaches `pg_dump` and `pg_restore` in `PGPASSWORD`, never on a
 command line. The tools get an environment of their own: none of the host's
 `PG*` variables applies, and no `.pgpass` is read.
 
+## Session settings
+
+Settings of the database or of the role (`ALTER DATABASE … SET`,
+`ALTER ROLE … SET`) do not reach a backup or a restore. Each session the
+package opens sends these in its startup packet, which wins over both:
+
+| setting | value |
+| --- | --- |
+| `search_path` | `pg_catalog` |
+| `default_transaction_read_only` | `off` |
+| `statement_timeout` | `0` |
+| `lock_timeout` | `0` |
+| `idle_in_transaction_session_timeout` | `0` |
+
+From PostgreSQL 17 it also sets `transaction_timeout` to `0`, right after
+connecting, since an older server refuses the name.
+
+`pg_dump` and `pg_restore` set their own `search_path` and timeouts. The one
+thing `pg_restore` leaves alone is `default_transaction_read_only`, so the
+package passes it `PGOPTIONS=-c default_transaction_read_only=off`.
+
+No limit of the server's therefore ends a long backup or restore: give the call
+a `signal` to bound it, such as `AbortSignal.timeout(ms)`.
+
+Connect to the server itself, not through a connection pooler. PgBouncer in its
+default configuration refuses these startup parameters: see
+[troubleshooting](../troubleshooting.md#query-a-query-failed-sqlstate-08p01-behind-a-connection-pooler).
+
 ## The account that backs up
 
 It has to read the whole database, or `create` fails with `DENIED` before

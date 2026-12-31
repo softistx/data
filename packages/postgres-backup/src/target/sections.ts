@@ -1,7 +1,7 @@
 import { mkdtemp, open, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { PostgresConnection } from '../connection/options';
-import { databaseArgument, toolEnv } from '../tools/env';
+import { databaseArgument, restoreEnv } from '../tools/env';
 import { restoreFile, restoreStream, tableOfContents } from '../tools/restore';
 import { filterList, type Present } from './list';
 
@@ -30,7 +30,7 @@ const flags = (to: Restoring) => [
 
 const run = (to: Restoring, args: string[]) => ({
 	command: [to.pgRestore, ...args],
-	env: toolEnv(to.connection),
+	env: restoreEnv(to.connection),
 	signal: to.signal,
 });
 

@@ -126,6 +126,10 @@ not restore a backup you do not trust with a superuser.
 - Roles, grants and database settings are not backed up. Restored objects
   belong to the account, or to the `role` you pass to `postgresTarget`.
 - A backup holds `ACCESS SHARE` locks until it ends: schema changes wait.
+- The sessions set their own `search_path`, `default_transaction_read_only` and
+  timeouts at startup, whatever the database or the role says. A connection
+  pooler may refuse that: connect to the server itself. See
+  [session settings](docs/guide/backup-and-restore.md#session-settings).
 
 ## Docs
 

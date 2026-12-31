@@ -34,6 +34,18 @@ export function toolEnv(
 	};
 }
 
+/**
+ * `pg_restore`'s environment. It sets its own `search_path` and timeouts once
+ * connected, but not this one, which the database or the role can turn on and
+ * which would refuse its first write. `pg_dump` needs nothing: it only reads.
+ */
+export const restoreEnv = (
+	connection: PostgresConnection,
+): Record<string, string> => ({
+	...toolEnv(connection),
+	PGOPTIONS: '-c default_transaction_read_only=off',
+});
+
 /** `database` as a `-d` argument that is a name and nothing else. */
 export const databaseArgument = (database: string): string =>
 	`dbname='${database.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
