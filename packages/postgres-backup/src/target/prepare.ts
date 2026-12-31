@@ -3,7 +3,7 @@ import type { PostgresConnection } from '../connection/options';
 import { quoteName } from '../connection/quote';
 import { PostgresBackupError } from '../errors';
 import type { PostgresBackupManifest } from '../format/manifest';
-import { readExtensions, readLocale, readSchemas } from '../inspect/catalog';
+import { readExtensions, readSchemas } from '../inspect/catalog';
 import { readServer } from '../inspect/server';
 import type { PostgresServer } from '../inspect/types';
 import { supportedMajor } from '../tools/locate';
@@ -13,6 +13,7 @@ import {
 	checkExtensionData,
 	checkExtensions,
 	checkRights,
+	refuseEncoding,
 	refuseNotEmpty,
 	refuseOlder,
 } from './preflight';
@@ -31,16 +32,26 @@ export interface Prepared {
 
 const WHERE = 'postgresTarget';
 
-/** What the database, or its template, holds, once its tables are writable. */
+/**
+ * The extensions of the database, or of the template it will be made from,
+ * once their tables are writable. A `template` is also checked here to be
+ * empty and of the backup's encoding: after `CREATE DATABASE` is too late.
+ */
 const installedIn = (
 	to: Destination,
 	database: string,
 	manifest: PostgresBackupManifest,
+	template: boolean,
 ) =>
 	withSession(
 		{ ...to.connection, database },
 		WHERE,
 		async (session) => {
+			if (template) {
+				const what = `the template ${quoteName(database)}`;
+				await refuseNotEmpty(session, what);
+				await refuseEncoding(session, manifest, what);
+			}
 			await checkExtensionData(session, manifest);
 			return readExtensions(session);
 		},
@@ -70,7 +81,7 @@ async function check(
 	}
 	const from = exists ? to.connection.database : to.template;
 	const installed =
-		from === undefined ? [] : await installedIn(to, from, manifest);
+		from === undefined ? [] : await installedIn(to, from, manifest, !exists);
 	// A database from template0 holds plpgsql and nothing else.
 	const assumed =
 		from === undefined
@@ -89,14 +100,7 @@ async function inDatabase(
 		WHERE,
 		async (session) => {
 			await refuseNotEmpty(session);
-			const { encoding } = await readLocale(session);
-			if (encoding !== manifest.locale.encoding) {
-				throw new PostgresBackupError(
-					`${WHERE}: the database is ${encoding}, the backed-up one ` +
-						manifest.locale.encoding,
-					'ENCODING',
-				);
-			}
+			await refuseEncoding(session, manifest);
 			const there = await readSchemas(session);
 			const extensions = await readExtensions(session);
 			return {

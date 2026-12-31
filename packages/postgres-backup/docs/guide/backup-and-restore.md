@@ -88,6 +88,9 @@ after a failure, drop the database and start again.
 Then call `verify()`. It throws `INCOMPLETE` when an entry did not arrive and
 `MISMATCH` when a table or the large objects do not count as backed up.
 
+It reads every row, so it takes a signal: `target.verify({ signal })` ends in
+`ABORTED`.
+
 ## Extensions and templates
 
 An account that is not a superuser creates only the extensions PostgreSQL
@@ -112,7 +115,13 @@ those tables belong to whoever created the extension. A restore that may not
 write one fails with `DENIED` before the database is created.
 
 The restore then leaves those extensions as they are. The database is created
-from the template, so it has the template's encoding and locale.
+from the template, so it has the template's encoding and locale. A template that
+is not empty, or of another encoding, is refused (`NOT_EMPTY`, `ENCODING`)
+before the database is created.
+
+An extension the restore cannot have (missing from the server, installed in
+another schema, or not the account's to create) fails with `EXTENSION`, and
+`error.extensions` holds every such name, in the backup's order.
 
 ## Inspecting a database
 

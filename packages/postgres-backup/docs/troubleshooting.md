@@ -50,8 +50,9 @@ superuser creates.
 
 The server lacks the extension (install its package), or the account may not
 create it: [prepare a template](guide/backup-and-restore.md#extensions-and-templates).
+The error's `extensions` lists their names.
 
-## `MISSING_ROLE`: roles the row-level security policies name are not on the server
+## `MISSING_ROLE`: roles the row-level security policies name are not on the target
 
 Roles are not backed up: create them first.
 
@@ -59,11 +60,15 @@ Roles are not backed up: create them first.
 
 The server cannot make a database with the backed-up encoding or locale, or
 the existing one differs. Install the locale, or restore into a database
-created with it.
+created with it. With `template`, a template of another encoding is refused
+before the database is made: `the template "…" is LATIN1, the backed-up one UTF8`.
 
 ## `NOT_EMPTY`: the database to restore into is not empty
 
 Give a new database name, or drop and recreate it.
+
+`the template "…" is not empty`: a template holds extensions and grants, no
+objects of its own. It is refused before the database is made.
 
 ## `MALFORMED`: an entry came out of order, twice, or after one that failed
 
@@ -88,7 +93,8 @@ restore again.
 
 ## `ABORTED`: the call was aborted
 
-The `signal` was aborted; the tool was stopped.
+The `signal` was aborted: the tool was stopped, or the connection closed. The
+server may finish the statement it was running before it notices.
 
 ## The backup blocks a migration
 

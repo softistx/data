@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { SQL } from 'bun';
-import { PostgresBackupError } from '../errors';
+import { aborted, PostgresBackupError } from '../errors';
 import type { PostgresConnection } from './options';
 
 /** One connection to one database: what each query is sent over. */
@@ -44,8 +44,16 @@ function codeOf(sqlState: string | undefined, error: unknown) {
 	return TLS_FAILURE.test(`${code} ${message}`) ? 'TLS' : 'CONNECTION';
 }
 
-/** `error` as this package's, keeping the SQLSTATE and nothing the server said. */
-function typed(error: unknown, where: string): PostgresBackupError {
+/**
+ * `error` as this package's, keeping the SQLSTATE and nothing the server said.
+ * Once the signal is aborted, the closed connection is what failed: `ABORTED`.
+ */
+function typed(
+	error: unknown,
+	where: string,
+	signal: AbortSignal | undefined,
+): PostgresBackupError {
+	if (signal?.aborted) return aborted(where);
 	const errno = (error as { errno?: unknown } | null)?.errno;
 	const sqlState =
 		typeof errno === 'string' && /^[0-9A-Z]{5}$/.test(errno)
@@ -74,6 +82,7 @@ export async function openSession(
 	where: string,
 	signal?: AbortSignal,
 ): Promise<Session> {
+	if (signal?.aborted) throw aborted(where);
 	const sql = new SQL({
 		adapter: 'postgres',
 		hostname: connection.host,
@@ -91,25 +100,30 @@ export async function openSession(
 	const onAbort = () => void shut();
 	signal?.addEventListener('abort', onAbort, { once: true });
 	try {
+		if (signal?.aborted) throw aborted(where);
 		const reserved = await sql.reserve();
 		return {
 			async query<T>(text: string, values?: unknown[]) {
 				try {
 					return [...(await reserved.unsafe(text, values))] as T[];
 				} catch (error) {
-					throw typed(error, where);
+					throw typed(error, where, signal);
 				}
 			},
 			async close() {
 				signal?.removeEventListener('abort', onAbort);
-				await reserved.release();
+				try {
+					await reserved.release();
+				} catch {
+					// An aborted connection is already gone.
+				}
 				await shut();
 			},
 		};
 	} catch (error) {
 		signal?.removeEventListener('abort', onAbort);
 		await shut();
-		throw typed(error, where);
+		throw typed(error, where, signal);
 	}
 }
 

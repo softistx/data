@@ -41,9 +41,12 @@ export interface PostgresTargetOptions {
 export interface PostgresTarget extends RestoreTarget {
 	/**
 	 * After the restore: every entry arrived, and each table holds the rows
-	 * the backup counted. Throws `INCOMPLETE` or `MISMATCH`.
+	 * the backup counted. Throws `INCOMPLETE` or `MISMATCH`. It reads every
+	 * row: `signal` stops it, with `ABORTED`.
 	 */
-	verify(): Promise<PostgresRestoreCheck>;
+	verify(options?: {
+		signal?: AbortSignal | undefined;
+	}): Promise<PostgresRestoreCheck>;
 }
 
 /** The longest `database` entry read: names and counts, never rows. */
@@ -132,7 +135,10 @@ export function postgresTarget(options: PostgresTargetOptions): PostgresTarget {
 					'an entry came out of order, twice, or after one that failed',
 				);
 			}
-			if (signal?.aborted) throw aborted(WHERE);
+			if (signal?.aborted) {
+				await stream.cancel().catch(() => undefined);
+				throw aborted(WHERE);
+			}
 			state.busy = true;
 			await restoreEntry(
 				options,
@@ -144,7 +150,7 @@ export function postgresTarget(options: PostgresTargetOptions): PostgresTarget {
 			state.done++;
 			state.busy = false;
 		},
-		async verify() {
+		async verify({ signal } = {}) {
 			const { manifest, done } = state;
 			if (!manifest || done !== ENTRIES.length) {
 				throw new PostgresBackupError(
@@ -152,7 +158,7 @@ export function postgresTarget(options: PostgresTargetOptions): PostgresTarget {
 					'INCOMPLETE',
 				);
 			}
-			return compareRestored(options.connection, manifest);
+			return compareRestored(options.connection, manifest, signal);
 		},
 	};
 }

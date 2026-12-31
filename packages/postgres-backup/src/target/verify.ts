@@ -61,8 +61,9 @@ async function compare(
 export function compareRestored(
 	connection: PostgresConnection,
 	manifest: PostgresBackupManifest,
+	signal?: AbortSignal,
 ): Promise<PostgresRestoreCheck> {
-	return withSession(connection, 'postgresTarget', async (session) => {
+	const work = async (session: Session) => {
 		await session.query('BEGIN');
 		await session.query('SET LOCAL row_security = off');
 		await session.query('SET LOCAL statement_timeout = 0');
@@ -71,5 +72,6 @@ export function compareRestored(
 		} finally {
 			await session.query('ROLLBACK').catch(() => undefined);
 		}
-	});
+	};
+	return withSession(connection, 'postgresTarget', work, signal);
 }

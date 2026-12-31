@@ -1,6 +1,7 @@
 import type { Session } from '../connection/client';
 import { PostgresBackupError } from '../errors';
 import type { PostgresBackupManifest } from '../format/manifest';
+import { readLocale } from '../inspect/catalog';
 import type { PostgresExtension, PostgresServer } from '../inspect/types';
 
 const WHERE = 'postgresTarget';
@@ -44,21 +45,22 @@ export async function checkExtensions(
 	const available = new Map(rows.map((row) => [row.name, row]));
 	const refused = manifest.extensions.flatMap((wanted) => {
 		const there = installed.find((e) => e.name === wanted.name);
-		if (there) {
-			return there.schema === wanted.schema
-				? []
-				: [`${wanted.name} (installed in another schema)`];
-		}
 		const found = available.get(wanted.name);
-		if (!found) return [`${wanted.name} (not available on the server)`];
-		return server.account.superuser || found.trusted || !found.superuser
-			? []
-			: [`${wanted.name} (not trusted: the account may not create it)`];
+		let why: string | undefined;
+		if (there) {
+			if (there.schema !== wanted.schema) why = 'installed in another schema';
+		} else if (!found) why = 'not available on the server';
+		else if (!server.account.superuser && !found.trusted && found.superuser) {
+			why = 'not trusted: the account may not create it';
+		}
+		return why === undefined ? [] : [{ name: wanted.name, why }];
 	});
 	if (refused.length > 0) {
+		const list = refused.map((r) => `${r.name} (${r.why})`).join(', ');
 		throw new PostgresBackupError(
-			`${WHERE}: extensions the restore cannot have: ${refused.join(', ')}`,
+			`${WHERE}: extensions the restore cannot have: ${list}`,
 			'EXTENSION',
+			{ extensions: refused.map((r) => r.name) },
 		);
 	}
 }
@@ -132,8 +134,27 @@ const ON_ITS_OWN = {
 		(SELECT 1 FROM pg_catalog.pg_type e WHERE e.typarray = t.oid)`,
 } as const;
 
+/** Refuses a database, or a template, of another encoding than the backup's. */
+export async function refuseEncoding(
+	session: Session,
+	manifest: PostgresBackupManifest,
+	what = 'the database',
+): Promise<void> {
+	const { encoding } = await readLocale(session);
+	if (encoding !== manifest.locale.encoding) {
+		throw new PostgresBackupError(
+			`${WHERE}: ${what} is ${encoding}, the backed-up one ` +
+				manifest.locale.encoding,
+			'ENCODING',
+		);
+	}
+}
+
 /** Refuses a database holding anything a restore would not have put there. */
-export async function refuseNotEmpty(session: Session): Promise<void> {
+export async function refuseNotEmpty(
+	session: Session,
+	what = 'the database to restore into',
+): Promise<void> {
 	const own = (
 		catalog: keyof typeof ON_ITS_OWN,
 		alias: string,
@@ -153,7 +174,7 @@ export async function refuseNotEmpty(session: Session): Promise<void> {
 	);
 	if (row?.found) {
 		throw new PostgresBackupError(
-			`${WHERE}: the database to restore into is not empty`,
+			`${WHERE}: ${what} is not empty`,
 			'NOT_EMPTY',
 		);
 	}

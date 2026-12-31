@@ -39,6 +39,8 @@ export interface PostgresBackupErrorOptions {
 	sqlState?: string | undefined;
 	/** The tool's exit code, when `pg_dump` or `pg_restore` failed. */
 	exitCode?: number | undefined;
+	/** The names of the refused extensions, for `EXTENSION`. */
+	extensions?: readonly string[] | undefined;
 }
 
 /**
@@ -51,6 +53,8 @@ export class PostgresBackupError extends Error {
 	readonly code: PostgresBackupErrorCode;
 	readonly sqlState: string | undefined;
 	readonly exitCode: number | undefined;
+	/** On `EXTENSION`, every refused extension by name, in the backup's order. */
+	readonly extensions: readonly string[] | undefined;
 
 	constructor(
 		message: string,
@@ -61,6 +65,7 @@ export class PostgresBackupError extends Error {
 		this.code = code;
 		this.sqlState = options?.sqlState;
 		this.exitCode = options?.exitCode;
+		this.extensions = options?.extensions;
 	}
 }
 

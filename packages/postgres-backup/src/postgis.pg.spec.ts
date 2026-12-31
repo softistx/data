@@ -54,7 +54,10 @@ describe.skipIf(!process.env['POSTGRES_BACKUP_SERVERS'])(
 			const target = postgresTarget({ connection: to('no_template') });
 			const error = await rejection(repo.restore(id, target));
 			expect(String(error)).toContain('postgis');
-			expect(error).toMatchObject({ code: 'EXTENSION' });
+			expect(error).toMatchObject({
+				code: 'EXTENSION',
+				extensions: ['postgis'],
+			});
 		}, 60_000);
 
 		test('comes from a prepared template', async () => {
@@ -100,9 +103,12 @@ describe.skipIf(!process.env['POSTGRES_BACKUP_SERVERS'])(
 		test('a server without it names it', async () => {
 			const target = postgresTarget({ connection: connectionOf(19, 'never') });
 			await startServer(19);
-			expect(String(await rejection(repo.restore(id, target)))).toContain(
-				'postgis',
-			);
+			const error = await rejection(repo.restore(id, target));
+			expect(String(error)).toContain('not available on the server');
+			expect(error).toMatchObject({
+				code: 'EXTENSION',
+				extensions: ['postgis'],
+			});
 		}, 60_000);
 	},
 );
