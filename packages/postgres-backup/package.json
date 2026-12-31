@@ -1,0 +1,64 @@
+{
+	"name": "@softistx/postgres-backup",
+	"version": "0.0.0",
+	"description": "PostgreSQL for @softistx/backup: a whole database read from one snapshot with pg_dump, and a restore with pg_restore into an empty database, checked before anything is written and verified after",
+	"license": "MIT",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"files": [
+		"dist",
+		"docs",
+		"README.md",
+		"package.json",
+		"LICENSE"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"keywords": [
+		"postgres",
+		"postgresql",
+		"backup",
+		"restore",
+		"pg_dump",
+		"pg_restore",
+		"snapshot",
+		"bun",
+		"typescript"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/softistx/data.git",
+		"directory": "packages/postgres-backup"
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org",
+		"access": "public"
+	},
+	"scripts": {
+		"build": "bun run ../../build.ts",
+		"test": "bun test --timeout 30000 src",
+		"test:servers": "bun run test/servers.ts",
+		"typecheck": "bun check --no-script"
+	},
+	"nxgt": {
+		"entrypoints": [
+			"src/index.ts"
+		]
+	},
+	"devDependencies": {
+		"@softistx/backup": "workspace:^",
+		"@types/bun": "^1.5.0",
+		"age-encryption": "~0.4.0"
+	},
+	"peerDependencies": {
+		"@softistx/backup": "workspace:^",
+		"typescript": "^6.0.3 || ^7.0.0"
+	}
+}
