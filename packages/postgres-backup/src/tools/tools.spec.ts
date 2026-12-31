@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { rejection } from '../../test/rejection';
 import { dumpStream } from './dump';
-import { databaseArgument, toolEnv } from './env';
+import { databaseArgument, restoreEnv, toolEnv } from './env';
 import { toolPath } from './locate';
 import { restoreStream } from './restore';
 
@@ -46,6 +46,14 @@ describe('toolEnv', () => {
 		const plain = toolEnv({ ...connection, tls: false });
 		expect(plain['PGSSLMODE']).toBe('disable');
 		expect(plain['PGSSLROOTCERT']).toBeUndefined();
+	});
+
+	test('only a restore is told that it may write', () => {
+		expect(toolEnv(connection)['PGOPTIONS']).toBeUndefined();
+		expect(restoreEnv(connection)).toEqual({
+			...toolEnv(connection),
+			PGOPTIONS: '-c default_transaction_read_only=off',
+		});
 	});
 
 	test('a database name is never read as a connection string', () => {

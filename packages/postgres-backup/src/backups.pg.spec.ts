@@ -258,7 +258,7 @@ describe.skipIf(!process.env['POSTGRES_BACKUP_SERVERS'])(
 			const lock = await openSession(connectionOf(MAJOR, 'bound_shop'), 'lock');
 			try {
 				await lock.query('BEGIN');
-				await lock.query('LOCK TABLE customer IN ACCESS EXCLUSIVE MODE');
+				await lock.query('LOCK TABLE public.customer IN ACCESS EXCLUSIVE MODE');
 				const signal = AbortSignal.timeout(500);
 				const call = inspectDatabase(as('bound_shop'), { rows: true, signal });
 				expect(await rejection(call)).toMatchObject({ code: 'ABORTED' });

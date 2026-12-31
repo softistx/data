@@ -53,12 +53,7 @@ let account: { user: string; password: string };
 
 const target = (major: number, database: string, more = {}) =>
 	postgresTarget({
-		connection: connectionOf(
-			major,
-			database,
-			account.user,
-			account.password,
-		),
+		connection: connectionOf(major, database, account.user, account.password),
 		role: OWNER,
 		...more,
 	});
@@ -80,7 +75,7 @@ const asOwner = (major: number, database: string) =>
 				"INSERT INTO sales.orders (state) VALUES ('open') RETURNING id",
 			);
 			const [seen] = await session.query<{ n: number; total: number }>(
-				`SELECT (SELECT count(*)::int FROM note) AS n,
+				`SELECT (SELECT count(*)::int FROM public.note) AS n,
 					sales.total()::int AS total`,
 			);
 			return { ...made, ...seen };

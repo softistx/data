@@ -38,6 +38,27 @@ async function tlsOf(connection: PostgresConnection) {
 	};
 }
 
+/**
+ * Sent in the startup packet, so they hold from the first statement and win
+ * over `ALTER DATABASE … SET` and `ALTER ROLE … SET`: names resolve in
+ * `pg_catalog` alone, a restore may write, and no limit of the server's ends a
+ * long read.
+ */
+const SESSION_SETTINGS = {
+	search_path: 'pg_catalog',
+	default_transaction_read_only: 'off',
+	statement_timeout: '0',
+	lock_timeout: '0',
+	idle_in_transaction_session_timeout: '0',
+};
+
+/**
+ * `transaction_timeout` is from PostgreSQL 17: a server before it refuses a
+ * startup packet naming it, so it is set once connected, where it exists.
+ */
+const NO_TRANSACTION_TIMEOUT = `SELECT set_config(name, '0', false)
+	FROM pg_catalog.pg_settings WHERE name = 'transaction_timeout'`;
+
 const TLS_FAILURE = /certificate|CERT_|SELF_SIGNED|ALTNAME|SSL|TLS/i;
 
 function codeOf(sqlState: string | undefined, error: unknown) {
@@ -105,6 +126,7 @@ export async function openSession(
 		idleTimeout: 0,
 		maxLifetime: 0,
 		connectionTimeout: 30,
+		connection: SESSION_SETTINGS,
 	});
 	const shut = () => sql.close({ timeout: 0 }).catch(() => undefined);
 	const onAbort = () => void shut();
@@ -112,6 +134,7 @@ export async function openSession(
 	try {
 		if (signal?.aborted) throw aborted(where);
 		const reserved = await sql.reserve();
+		await reserved.unsafe(NO_TRANSACTION_TIMEOUT);
 		return {
 			async query<T>(text: string, values?: unknown[]) {
 				try {

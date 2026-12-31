@@ -183,7 +183,7 @@ describe.skipIf(!process.env['POSTGRES_BACKUP_SERVERS'])(
 			const lock = await openSession(connectionOf(17, 'counted'), 'lock');
 			try {
 				await lock.query('BEGIN');
-				await lock.query('LOCK TABLE note IN ACCESS EXCLUSIVE MODE');
+				await lock.query('LOCK TABLE public.note IN ACCESS EXCLUSIVE MODE');
 				const signal = AbortSignal.timeout(500);
 				const late = target.verify({ signal });
 				expect(await rejection(late)).toMatchObject({ code: 'ABORTED' });

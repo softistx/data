@@ -24,6 +24,24 @@ you connect to. Connect by a name the certificate holds, or give your CA:
 
 Host, port or firewall. The error's `cause` says more.
 
+## `QUERY`: a query failed (SQLSTATE 08P01), behind a connection pooler
+
+The first call, such as `inspectServer: a query failed (SQLSTATE 08P01)`,
+fails through PgBouncer in its default configuration: the sessions send
+[startup parameters](guide/backup-and-restore.md#session-settings) it does not
+accept, and its log names the one it refused. Connect to the server's own host
+and port.
+
+If the pooler is the only way in, use session mode and name the parameters in
+`ignore_startup_parameters`:
+
+```ini
+ignore_startup_parameters = search_path,default_transaction_read_only,statement_timeout,lock_timeout,idle_in_transaction_session_timeout,options
+```
+
+The pooler then drops them, so the database's and the role's settings apply
+again: a read-only default or a short timeout can fail a backup or a restore.
+
 ## `NO_DATABASE`: the database is not there
 
 SQLSTATE `3D000`: the `database` of the connection, or the
