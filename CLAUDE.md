@@ -5,10 +5,10 @@ It deliberately holds no guidance of its own.
 
 ## Read AGENTS.md first
 
-**[AGENTS.md](./AGENTS.md) is the single source of truth.** Everything that
-applies to any coding agent working here lives there: the layering and how
-siblings reach each other in tests, the build and the artifact check, how
-releasing works, and the duplications that are deliberate.
+**[AGENTS.md](./AGENTS.md) is the single source of truth.** What every task
+needs is there, and its table names the `docs/agents/` topic file to read for
+the rest: layering, the build and the artifact check, tests, releasing and the
+deliberate duplications.
 
 ## Skills
 
@@ -31,5 +31,6 @@ A skill that is genuinely only about this repository goes in
 
 ## Keeping it that way
 
-Add new agent guidance to `AGENTS.md`, never here. This file should only ever
+Add new agent guidance to its `docs/agents/` topic file (or `AGENTS.md` when
+every task needs it), never here. This file should only ever
 grow content that is genuinely Claude Code-specific.

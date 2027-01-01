@@ -55,7 +55,7 @@ export async function whileHolding<T>(
  * transaction waits for the call, and the spec runs out of time with no
  * error to show for it.
  *
- * A bare `TypeError`, not `ArgumentError`. The rule in `AGENTS.md` splits on
+ * A bare `TypeError`, not `ArgumentError`. The rule in `docs/agents/errors.md` splits on
  * where the value came from, and a repository bound to the wrong database is
  * wiring: no request can produce it, and no handler should answer it with a
  * 400. Giving it `ArgumentError` cost a `error.argument === 'db' ? 500 : 400`

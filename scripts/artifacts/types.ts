@@ -148,7 +148,7 @@ export async function typesReachConsumer(
 			`\n${typeless} package(s) ship declarations importing a package whose ` +
 				'types no\nconsumer installs: tsc reports TS7016, or under ' +
 				'skipLibCheck the type is a\nsilent `any`. Declare its @types ' +
-				'package in dependencies. See AGENTS.md.',
+				'package in dependencies. See docs/agents/build-and-artifacts.md.',
 		);
 		return false;
 	}

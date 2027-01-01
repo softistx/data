@@ -26,7 +26,7 @@ export async function subpathsLoad(
 	if (result.exitCode !== 0) {
 		console.error(
 			`\n${result.exitCode} subpath(s) failed to load from the built artifact.\n` +
-				'A build exiting 0 is not evidence the artifact loads. See AGENTS.md.',
+				'A build exiting 0 is not evidence the artifact loads. See docs/agents/build-and-artifacts.md.',
 		);
 		return false;
 	}

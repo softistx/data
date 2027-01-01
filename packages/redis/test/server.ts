@@ -17,7 +17,7 @@ import {
  * `redis-memory-server` does not download a binary: neither redis/redis nor
  * valkey publishes one, so it **compiles** Redis from source on the first
  * start. **This is the one place that measurement is written down**, and
- * `scripts/redis.ts`, `AGENTS.md` and the CI cache step all point here
+ * `scripts/redis.ts`, `docs/agents/testing-redis.md` and the CI cache step all point here
  * rather than repeat it (`buildTestRedis`'s comment quotes it for consumers):
  *
  * - building 7.4.1 the first time: **about two minutes**;

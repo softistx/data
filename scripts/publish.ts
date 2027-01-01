@@ -130,7 +130,7 @@ async function main(): Promise<void> {
 	if (failed > 0) {
 		console.error(
 			'\nA publish failed. A 401 or 403 means NPM_TOKEN (npmjs) lacks\n' +
-				'publish access to the @softistx scope. See AGENTS.md.',
+				'publish access to the @softistx scope. See docs/agents/releasing.md.',
 		);
 		process.exit(1);
 	}

@@ -49,7 +49,7 @@ export interface RestoreIntoOptions {
 	signal?: AbortSignal | undefined;
 }
 
-// A copy of @softistx/backup's checkPolicy rule list (AGENTS.md, duplication):
+// A copy of @softistx/backup's checkPolicy rule list (docs/agents/duplication.md):
 // tied to KeepPolicy so a rule added there fails the typecheck here.
 const RULES = [
 	'last',

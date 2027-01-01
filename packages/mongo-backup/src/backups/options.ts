@@ -66,7 +66,7 @@ interface RestoreDocuments extends RestoreCommon {
 	replace?: never;
 }
 
-// A copy of @softistx/backup's checkPolicy rule list (AGENTS.md, duplication):
+// A copy of @softistx/backup's checkPolicy rule list (docs/agents/duplication.md):
 // tied to KeepPolicy so a rule added there fails the typecheck here.
 const RULES = [
 	'last',

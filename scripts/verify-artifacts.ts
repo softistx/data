@@ -78,7 +78,7 @@ async function tarballsSound(
 			'`workspace:` spec produces, an exact pin on a sibling, a package that\n' +
 			'lists itself, a license other than MIT or no LICENSE shipped, a\n' +
 			'`files` entry the tarball does not hold, test code or an `.aot.ts`\n' +
-			'shipped, or a scoped package not published as public. See AGENTS.md.',
+			'shipped, or a scoped package not published as public. See docs/agents/build-and-artifacts.md.',
 	);
 	return false;
 }
