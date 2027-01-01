@@ -147,7 +147,7 @@ export async function importsDeclared(
 			`\n${undeclared} package(s) import a package their manifest does not ` +
 				'declare. It loads\nhere only because every sibling is installed ' +
 				'beside it; a consumer gets\n"Cannot find package". Declare it as a ' +
-				'peer (and devDependency), or stop\nimporting it. See AGENTS.md.',
+				'peer (and devDependency), or stop\nimporting it. See docs/agents/build-and-artifacts.md.',
 		);
 		return false;
 	}

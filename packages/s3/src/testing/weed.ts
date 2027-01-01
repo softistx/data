@@ -26,7 +26,7 @@ export function identities(): string {
 
 /**
  * `weed server -s3` on free ports. Each flag is a measured trap; see
- * AGENTS.md, Tests.
+ * docs/agents/testing-s3.md.
  */
 export function spawnWeed(
 	binary: string,

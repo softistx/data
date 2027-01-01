@@ -68,7 +68,7 @@ jobs:
             echo
             cat "$RUNNER_TEMP/outdated.txt"
             echo
-            echo 'Bump each devDependency, commit `bun.lock` with it, and run the suites that use it; AGENTS.md says which, and whether the bump needs a changeset.'
+            echo 'Bump each devDependency, commit `bun.lock` with it, and run the suites that use it; docs/agents/releasing.md says which, and whether the bump needs a changeset.'
             echo
             echo "Found by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           } > "$RUNNER_TEMP/body.md"

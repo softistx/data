@@ -88,7 +88,7 @@ export async function declarationsEmit(
 			`\n${broken} package(s)' fixtures do not emit their declarations.\n` +
 				'A TS2883 names a type the package entry must export; a TS2305\n' +
 				'under nodenext only, a declaration import Node cannot resolve;\n' +
-				'any other error is a fixture that no longer compiles. See AGENTS.md.',
+				'any other error is a fixture that no longer compiles. See docs/agents/build-and-artifacts.md.',
 		);
 		return false;
 	}

@@ -36,7 +36,7 @@ const indexNames = async (name: string) =>
 	).map((index) => index.name);
 
 /**
- * The rejection of a promise, held where the promise is made: see AGENTS.md,
+ * The rejection of a promise, held where the promise is made: see docs/agents/testing.md,
  * "A spec that watches a promise reject".
  */
 const rejection = (promise: Promise<unknown>): Promise<unknown> =>

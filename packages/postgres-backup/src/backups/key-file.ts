@@ -5,7 +5,7 @@ import { generateSigningKeys } from '@softistx/backup';
 import { generateX25519Identity, identityToRecipient } from 'age-encryption';
 import { PostgresBackupError } from '../errors';
 
-// A copy of @softistx/mongo-backup's key file (AGENTS.md, duplication).
+// A copy of @softistx/mongo-backup's key file (docs/agents/duplication.md).
 
 /** The keys a backup job needs, all read from one file. */
 export interface BackupKeys {
