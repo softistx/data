@@ -2,6 +2,7 @@ import type { BigIntStats } from 'node:fs';
 import { link, lstat, readdir, rename, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { codeOf, makeFoldersInside, syncPath, walkFiles } from '../files/files';
+import { byBytes } from '../format/fields';
 import type { BackupSource, RestoreTarget, SourceEntry } from './types';
 
 export interface DirectoryOptions {
@@ -11,7 +12,7 @@ export interface DirectoryOptions {
 
 /**
  * Every regular file under a folder, named by its path relative to it with
- * `/` between segments, in sorted order. Symbolic links — to a file or to a
+ * `/` between segments, in the order of their names' UTF-8 bytes. Symbolic links — to a file or to a
  * folder — are skipped, not followed: a link could lead anywhere, including
  * back into the folder.
  * Empty folders are not recorded.
@@ -37,7 +38,9 @@ export function directorySource(options: DirectoryOptions): BackupSource {
 			for await (const segments of walkFiles(root, [], () => false)) {
 				names.push(segments.join('/'));
 			}
-			names.sort();
+			// By UTF-8 bytes, as format 2's catalog is ordered: `sort()` alone
+			// orders UTF-16 units, which differs past U+D7FF.
+			names.sort(byBytes);
 			for (const name of names) {
 				const file = join(root, ...name.split('/'));
 				const stats = await lstat(file, { bigint: true }).catch(

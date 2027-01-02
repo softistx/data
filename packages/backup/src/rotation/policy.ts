@@ -1,4 +1,6 @@
 import { CALENDAR, periodOf } from './periods';
+import { reach } from './reach';
+import { droppable, sizeOf } from './size';
 
 /**
  * Which backups to keep. Rules add up: a backup any rule keeps is kept.
@@ -39,6 +41,13 @@ export interface Candidate {
 	 * but no rule counts it, so it takes no backup's place.
 	 */
 	standIn?: boolean | undefined;
+	/**
+	 * Format 2: the backups whose objects it references, kept whole while it
+	 * is. Absent for format 1.
+	 */
+	holders?: readonly string[] | undefined;
+	/** Format 2: a holder is missing or differs. */
+	unusable?: boolean | undefined;
 }
 
 /** One backup's fate, and why. */
@@ -54,6 +63,8 @@ export interface Plan {
 	removed: Decision[];
 	/** `maxTotalSize` is set, and what is kept is still over it. */
 	overSize: boolean;
+	/** Ids a kept backup references, there or not. */
+	needed: Set<string>;
 }
 
 const RULES = ['last', ...CALENDAR, 'within', 'maxTotalSize'] as const;
@@ -123,57 +134,24 @@ function byRules(
 	return reasons;
 }
 
-/** The reasons, with every backup a kept one builds on kept too. */
-function withParents(
-	newest: readonly Candidate[],
-	byRule: ReadonlyMap<string, readonly string[]>,
-	dropped: ReadonlySet<string>,
-): Map<string, string[]> {
-	const reasons = new Map<string, string[]>(
-		newest.map((c) => [
-			c.id,
-			dropped.has(c.id) ? [] : [...(byRule.get(c.id) ?? [])],
-		]),
-	);
-	const byId = new Map(newest.map((c) => [c.id, c]));
-	const pending = newest.filter((c) => reasons.get(c.id)?.length);
-	while (pending.length > 0) {
-		const child = pending.pop() as Candidate;
-		const parent = child.parent === null ? undefined : byId.get(child.parent);
-		if (!parent) continue;
-		const why = reasons.get(parent.id) as string[];
-		const first = why.length === 0;
-		why.push(`parent of ${child.id}`);
-		if (first) pending.push(parent);
-	}
-	return reasons;
-}
-
 /**
- * The oldest kept backup the size rule may drop: not the floor — the
- * newest `last`, or the newest — not a held one, not one newer than now,
- * and not one a kept backup builds on.
+ * The rules over every backup, and again over the usable ones alone: a broken
+ * backup then takes no good one's place, and an accidental loss removes
+ * nothing more than before it.
  */
-function droppable(
+function byRulesTwice(
 	newest: readonly Candidate[],
-	reasons: ReadonlyMap<string, readonly string[]>,
 	policy: KeepPolicy,
 	now: Date,
-): Candidate | undefined {
-	const past = newest.filter(
-		(c) => !c.standIn && c.createdAt.getTime() <= now.getTime(),
-	);
-	const floor = new Set(past.slice(0, policy.last ?? 1).map((c) => c.id));
-	const kept = newest.filter((c) => reasons.get(c.id)?.length);
-	return [...kept]
-		.reverse()
-		.find(
-			(c) =>
-				!floor.has(c.id) &&
-				!c.held &&
-				c.createdAt.getTime() <= now.getTime() &&
-				!kept.some((k) => k.parent === c.id),
-		);
+): Map<string, string[]> {
+	const reasons = byRules(newest, policy, now);
+	if (!newest.some((c) => c.unusable)) return reasons;
+	const usable = newest.filter((c) => !c.unusable);
+	for (const [id, why] of byRules(usable, policy, now)) {
+		const known = reasons.get(id) as string[];
+		known.push(...why.filter((reason) => !known.includes(reason)));
+	}
+	return reasons;
 }
 
 /** Which backups the policy keeps, which it removes, and why. */
@@ -181,30 +159,34 @@ export function plan(
 	candidates: readonly Candidate[],
 	policy: KeepPolicy,
 	now: Date,
+	blind: readonly string[] = [],
 ): Plan {
 	const newest = [...candidates].sort(
 		(a, b) =>
 			b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : -1),
 	);
-	const byRule = byRules(newest, policy, now);
+	const byRule = byRulesTwice(newest, policy, now);
 	const dropped = new Set<string>();
-	let reasons = withParents(newest, byRule, dropped);
+	const without = (id?: string) =>
+		reach(
+			newest,
+			byRule,
+			id === undefined ? dropped : new Set([...dropped, id]),
+			blind,
+		);
+	let current = without();
 	let overSize = false;
 	const max = policy.maxTotalSize;
 	// Recomputed after each drop: a parent kept only for a child that went
 	// stops being kept, and may go in turn.
-	while (max !== undefined) {
-		const total = newest
-			.filter((c) => reasons.get(c.id)?.length)
-			.reduce((sum, c) => sum + c.storedSize, 0);
-		if (total <= max) break;
-		const next = droppable(newest, reasons, policy, now);
+	while (max !== undefined && sizeOf(newest, current) > max) {
+		const next = droppable(newest, current, policy, now, without);
 		if (!next) {
 			overSize = true;
 			break;
 		}
 		dropped.add(next.id);
-		reasons = withParents(newest, byRule, dropped);
+		current = without();
 	}
 	const decision = (c: Candidate, why: string[]): Decision => ({
 		id: c.id,
@@ -215,11 +197,11 @@ export function plan(
 	const kept: Decision[] = [];
 	const removed: Decision[] = [];
 	for (const c of newest) {
-		const why = reasons.get(c.id) as string[];
+		const why = current.reasons.get(c.id) as string[];
 		if (why.length > 0) kept.push(decision(c, why));
 		else if (dropped.has(c.id) || (byRule.get(c.id)?.length ?? 0) > 0)
 			removed.push(decision(c, ['over maxTotalSize']));
 		else removed.push(decision(c, ['no rule keeps it']));
 	}
-	return { kept, removed, overSize };
+	return { kept, removed, overSize, needed: current.needed };
 }

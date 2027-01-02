@@ -232,6 +232,16 @@ function abortableRepository(gate: Gate, repository: Repository): Repository {
 			return stream && gate.stream(stream);
 		},
 		list: (prefix) => gate.iterate(repository.list(prefix)),
+		...(repository.listSized
+			? {
+					listSized: (prefix: string) =>
+						gate.iterate(
+							(
+								repository.listSized as NonNullable<Repository['listSized']>
+							).call(repository, prefix),
+						),
+				}
+			: {}),
 		delete: (key) => repository.delete(key),
 	};
 }

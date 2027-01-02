@@ -12,12 +12,13 @@ import { openFile } from '../crypto/seal';
 import { BackupError } from '../errors/backup-error';
 import type { CatalogEntry } from '../format/catalog';
 import type { Manifest, StoredObject } from '../format/manifest';
+import { holdersOf } from './holders';
 
 /**
- * A backup's manifest and the manifest of every backup it builds on, by
- * id, newest first — each fetched and checked as `fetchManifest` does.
- * Each parent is older than its child, so the walk ends. One that is gone
- * is `INTEGRITY`: the backup cannot be restored whole without it.
+ * A backup's manifest and the manifest of every backup it reads from, by
+ * id, newest first: its holders for format 2, its parents for format 1 —
+ * each fetched and checked as `fetchManifest` does. One that is gone is
+ * `INTEGRITY`: the backup cannot be restored whole without it.
  */
 export async function chainOf(
 	ctx: BackupContext,
@@ -25,6 +26,12 @@ export async function chainOf(
 	manifest: Manifest,
 ): Promise<Map<string, Manifest>> {
 	const chain = new Map<string, Manifest>([[manifest.id, manifest]]);
+	if (manifest.format === 'nxgt-backup/2') {
+		for (const [id, holder] of await holdersOf(ctx, at, manifest)) {
+			chain.set(id, holder);
+		}
+		return chain;
+	}
 	let child = manifest;
 	while (child.parent !== null) {
 		let parent: Manifest;
@@ -36,10 +43,40 @@ export async function chainOf(
 			}
 			throw error;
 		}
+		if (parent.format !== manifest.format) {
+			throw failure(
+				ctx,
+				at,
+				'INTEGRITY',
+				'it builds on a backup of another format',
+			);
+		}
 		chain.set(parent.id, parent);
 		child = parent;
 	}
 	return chain;
+}
+
+/**
+ * The object stored under `key`. The numbers of a manifest's objects ascend,
+ * with gaps in format 2, so it is searched for rather than indexed.
+ */
+export function objectOf(
+	manifest: Manifest,
+	key: string,
+): StoredObject | undefined {
+	const wanted = Number.parseInt(key, 10);
+	let low = 0;
+	let high = manifest.objects.length - 1;
+	while (low <= high) {
+		const middle = (low + high) >> 1;
+		const object = manifest.objects[middle] as StoredObject;
+		const number = Number.parseInt(object.key, 10);
+		if (number === wanted) return object.key === key ? object : undefined;
+		if (number < wanted) low = middle + 1;
+		else high = middle - 1;
+	}
+	return undefined;
 }
 
 /**
@@ -63,8 +100,8 @@ export function locate(
 			'the catalog names a backup outside its chain',
 		);
 	}
-	const object = manifest.objects[Number.parseInt(entry.object, 10)];
-	if (object?.key !== entry.object) {
+	const object = objectOf(manifest, entry.object);
+	if (!object) {
 		throw failure(
 			ctx,
 			at,
@@ -91,6 +128,14 @@ export async function openEntry(
 	seen: { ended: boolean } = { ended: false },
 ): Promise<{ stream: ReadableStream<Uint8Array>; object: StoredObject }> {
 	const holder = locate(ctx, at, chain, entry);
+	if (entry.member !== undefined) {
+		throw failure(
+			ctx,
+			holder.at,
+			'INTEGRITY',
+			'an entry is in a pack, which this version does not read',
+		);
+	}
 	await stage(ctx, holder.at, holder.object, file);
 	const plain = await decrypted(ctx, holder.at, () =>
 		openFile(file, decrypter, entry, () =>

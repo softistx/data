@@ -1,11 +1,31 @@
 import { join } from 'node:path';
 import { signBytes } from '../crypto/signing';
-import { MANIFEST_MAX_BYTES, type Manifest } from '../format/manifest';
+import {
+	MANIFEST_MAX_BYTES,
+	type Manifest,
+	readManifest,
+} from '../format/manifest';
+import { serializeManifest2 } from '../format/manifest-2';
 import type { Lease } from '../lock/record';
 import { keyOf } from './context';
 import { nowhereLeft } from './entries';
 import { MANIFEST, SIGNATURE } from './read';
 import { putAll, type Run } from './run';
+
+/** The manifest as written. A format 2 one this version refuses is not put. */
+function textOf(run: Run, manifest: Manifest): string {
+	if (manifest.format !== 'nxgt-backup/2') {
+		return `${JSON.stringify(manifest, null, '\t')}\n`;
+	}
+	const text = serializeManifest2(manifest);
+	const read = readManifest(text);
+	if (typeof read === 'string') {
+		throw new TypeError(
+			`create on "${run.ctx.backup}": the manifest would not read back: ${read}`,
+		);
+	}
+	return text;
+}
 
 /**
  * Puts the manifest, preceded by its signature when there is a signing
@@ -13,9 +33,8 @@ import { putAll, type Run } from './run';
  * that a manifest — which makes a backup exist — never stands unsigned.
  */
 export async function putManifest(run: Run, manifest: Manifest): Promise<void> {
-	const bytes = new TextEncoder().encode(
-		`${JSON.stringify(manifest, null, '\t')}\n`,
-	);
+	const text = textOf(run, manifest);
+	const bytes = new TextEncoder().encode(text);
 	if (bytes.length > MANIFEST_MAX_BYTES) {
 		throw new TypeError(
 			`create on "${run.ctx.backup}": the manifest would be larger than 64 MiB; ` +

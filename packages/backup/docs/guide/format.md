@@ -1,7 +1,8 @@
 # Format
 
 This page says what a backup leaves in a repository, what is readable there
-without a key and what is not, and how to open it without this package.
+without a key and what is not, and how to open it without this package. It
+describes format 1, the default; see [format 2](format-2.md) for what differs.
 
 ```text
 /mnt/backups/                          ← localRepository({ path: '/mnt/backups' })

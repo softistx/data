@@ -772,6 +772,10 @@ await backups.restore(id, target, { identities, from: 'nas' });
 
 ## Writing a repository
 
+Besides what follows, `listSized(prefix)` is optional: every key under
+`prefix` with its size. A [light verify](format-2.md#light-verify) reads
+everything without it.
+
 A repository is four methods and a name, plus two optional members. Keys are relative, `/`-separated
 paths that this package builds — `uploads/20261003T221500123Z-9f3a61c0/0.age`
 — and a repository stores the bytes it is given under them, as they are.

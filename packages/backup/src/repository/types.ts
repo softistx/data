@@ -40,6 +40,12 @@ export interface Repository {
 	get(key: string): Promise<ReadableStream<Uint8Array> | undefined>;
 	/** Every key that starts with `prefix`, in any order. */
 	list(prefix: string): AsyncIterable<string>;
+	/**
+	 * Every key that starts with `prefix` with its size in bytes, in any
+	 * order. Optional: a light `verify` checks with it the objects it does not
+	 * read, and without it reads them all.
+	 */
+	listSized?(prefix: string): AsyncIterable<{ key: string; size: number }>;
 	/** Removes `key`. Removing a key that is not there is not an error. */
 	delete(key: string): Promise<void>;
 	/**

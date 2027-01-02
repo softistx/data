@@ -98,8 +98,8 @@ async function removeBackup(
  * Applies `keep` to one repository: reads every manifest — no key needed —
  * plans what stays and what goes, and, unless `dryRun`, removes the rest
  * under the lock, with every backup that never got a manifest and is older
- * than `incompleteAfter`. A held backup, one a kept backup builds on, and
- * one whose manifest does not read are never removed.
+ * than `incompleteAfter`. A held backup, one a kept backup builds on or
+ * references, and one whose manifest does not read are never removed.
  */
 export async function pruneBackups(
 	ctx: BackupContext,
@@ -125,18 +125,23 @@ async function prune(
 			byId.get(id)?.includes(`${ctx.backup}/${id}/${MANIFEST}`),
 		);
 		const held = await heldIds(ctx, repository);
-		const { candidates, unreadable } = await candidatesOf(
+		const { candidates, unreadable, blind, format2 } = await candidatesOf(
 			ctx,
 			repository,
 			complete.sort(),
 			held,
 			gate,
 		);
+		const planned = plan(candidates, options.keep, now, blind);
+		// A folder with no manifest a kept backup references stays, and so
+		// does an older one where what a format 2 backup needs cannot be told.
+		const latest = format2 ? [...blind].sort().at(-1) : undefined;
 		const incomplete = [...byId.keys()]
 			.filter((id) => !complete.includes(id))
+			.filter((id) => !planned.needed.has(id))
+			.filter((id) => latest === undefined || id > latest)
 			.filter((id) => Date.now() - timeOfId(id).getTime() >= incompleteAfter)
 			.sort();
-		const planned = plan(candidates, options.keep, now);
 		const shown = (d: Decision) => !unreadable.includes(d.id);
 		return {
 			byId,

@@ -6,6 +6,7 @@ import { chainOf, openEntry } from '../chain/view';
 import { decrypterFor } from '../crypto/keys';
 import type { Manifest, StoredObject } from '../format/manifest';
 import { type BackupContext, repositoryOf } from './context';
+import { checkLight, type Rotation } from './light';
 import { type At, fetchCatalog, fetchManifest, stage } from './read';
 
 export interface VerifyOptions {
@@ -18,6 +19,19 @@ export interface VerifyOptions {
 	 * decrypted, decompressed and checked against what the source gave.
 	 */
 	identities?: readonly string[] | undefined;
+	/**
+	 * `full`, the default, reads every object. `light` checks the signatures
+	 * and the pinned manifests, lists each backup read from once for the sizes
+	 * of its objects, and reads only this backup's objects, every catalog and
+	 * a share of the others. It takes no key: nothing is decrypted.
+	 */
+	depth?: 'full' | 'light' | undefined;
+	/**
+	 * With `depth: 'light'`, which older objects to read this time: those whose
+	 * first 8 digest hex digits leave `slot` modulo `of`. Running every slot
+	 * from 0 to `of - 1` reads each once. All of them by default.
+	 */
+	rotation?: { slot: number; of: number } | undefined;
 	/** Ends the call with `ABORTED`, even while a repository does not answer. */
 	signal?: AbortSignal | undefined;
 }
@@ -27,8 +41,8 @@ export interface Verified {
 	id: string;
 	repository: string;
 	/**
-	 * The backups it read: this one, then each one it builds on, newest
-	 * first. Just this one for a full backup.
+	 * The backups it read: this one, then each one it builds on (format 1)
+	 * or references (format 2), newest first. Just this one for a full backup.
 	 */
 	chain: string[];
 	/** Objects checked, the catalog included. */
@@ -87,6 +101,33 @@ async function openAll(
 	return checked;
 }
 
+/** The rotation of a light verify, or nothing for a full one. */
+function lightOf(
+	ctx: BackupContext,
+	{ depth = 'full', rotation, identities }: VerifyOptions,
+): Rotation | undefined {
+	const refuse = (what: string): never => {
+		throw new TypeError(`verify on "${ctx.backup}": ${what}`);
+	};
+	if (depth !== 'full' && depth !== 'light') {
+		refuse('depth must be full or light');
+	}
+	if (depth === 'full') {
+		return rotation === undefined
+			? undefined
+			: refuse('rotation goes with depth: light');
+	}
+	if (identities !== undefined) refuse('depth: light takes no identities');
+	const { slot, of } = rotation ?? { slot: 0, of: 1 };
+	if (!Number.isSafeInteger(of) || of < 1) {
+		refuse('rotation.of must be a whole number, 1 or more');
+	}
+	if (!Number.isSafeInteger(slot) || slot < 0 || slot >= of) {
+		refuse('rotation.slot must be a whole number from 0 to of - 1');
+	}
+	return { slot, of };
+}
+
 /**
  * Reads a whole backup back from one repository and checks it, rejecting
  * with `INTEGRITY` at the first object that differs — with the backups it
@@ -115,6 +156,7 @@ async function verify(
 		id,
 		repository: repositoryOf(ctx, options.from, 'verify'),
 	};
+	const light = lightOf(ctx, options);
 	const decrypter =
 		options.identities === undefined
 			? undefined
@@ -124,9 +166,11 @@ async function verify(
 	const folder = await mkdtemp(join(ctx.tmpDir, 'nxgt-verify-'));
 	try {
 		const file = join(folder, 'object.age');
-		const checked = decrypter
-			? await openAll(ctx, at, chain, decrypter, file, gate)
-			: await stageAll(ctx, at, chain, file);
+		const checked = light
+			? await checkLight(ctx, at, chain, file, light)
+			: decrypter
+				? await openAll(ctx, at, chain, decrypter, file, gate)
+				: await stageAll(ctx, at, chain, file);
 		return {
 			id,
 			repository: at.repository.name,

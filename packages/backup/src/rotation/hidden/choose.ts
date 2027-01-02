@@ -42,10 +42,25 @@ export async function choose(
 	at: At,
 	reader: Reader,
 	choice: string | undefined,
+	/** The digest of the manifest a referrer was made with, which settles it. */
+	pinned?: string,
 ): Promise<Candidate> {
 	const { candidates, versions, refusal } = await reader.evaluate(at);
 	if (versions.length === 0) {
 		throw failure(ctx, at, 'NOT_FOUND', 'no backup with that id');
+	}
+	if (pinned !== undefined) {
+		const made = candidates.find((c) => c.digest === pinned);
+		if (made && !made.missing) return made;
+		throw (
+			made?.missing ??
+			failure(
+				ctx,
+				at,
+				'INTEGRITY',
+				'no version the store keeps is the one referenced',
+			)
+		);
 	}
 	if (choice !== undefined) {
 		const chosen = candidates.find((c) =>

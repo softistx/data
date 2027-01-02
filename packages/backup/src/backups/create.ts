@@ -4,13 +4,8 @@ import { type Gate, gateOf, underGate } from '../abort/gate';
 import { type Base, baseOf } from '../chain/base';
 import { decrypterFor } from '../crypto/keys';
 import { BackupError, type RepositoryOutcome } from '../errors/backup-error';
-import { CATALOG_FORMAT, type Catalog } from '../format/catalog';
 import { newBackupId } from '../format/ids';
-import {
-	type BackupKind,
-	MANIFEST_FORMAT,
-	type Manifest,
-} from '../format/manifest';
+import type { BackupKind } from '../format/manifest';
 import { lockAll, releaseAll } from '../lock/run-locks';
 import type { BackupSource } from '../source/types';
 import { putManifest } from './commit';
@@ -19,6 +14,7 @@ import type { Created, CreateOptions } from './create-options';
 import { nowhereLeft, type Stored, store, storeEntries } from './entries';
 import { progressOf } from './progress';
 import type { Run } from './run';
+import { catalogText, manifestFor } from './written';
 
 function bytes(text: string): ReadableStream<Uint8Array> {
 	return new Response(text).body as ReadableStream<Uint8Array>;
@@ -64,35 +60,17 @@ async function finish(
 	stored: Stored,
 	base: Base | undefined,
 ): Promise<Created> {
-	const catalog: Catalog = {
-		format: CATALOG_FORMAT,
-		source: { kind: source.kind },
-		entries: stored.entries,
-		...(stored.position === undefined ? {} : { position: stored.position }),
-	};
 	const catalogObject = await store(
 		run,
 		'catalog.age',
-		bytes(JSON.stringify(catalog)),
+		bytes(catalogText(run, source, stored)),
 	);
-	const kind = run.kind;
-	const manifest: Manifest = {
-		format: MANIFEST_FORMAT,
-		backup: run.ctx.backup,
-		id: run.id,
-		createdAt: createdAt.toISOString(),
-		kind,
-		parent: base?.manifest.id ?? null,
-		recipients: [...run.ctx.recipients],
-		compression: 'zstd',
-		catalog: catalogObject,
-		objects: stored.objects,
-	};
+	const manifest = manifestFor(run, createdAt, stored, base, catalogObject);
 	await putManifest(run, manifest);
 	return settle(run, {
 		id: run.id,
 		createdAt,
-		kind,
+		kind: run.kind,
 		parent: manifest.parent,
 		entries: stored.entries.length,
 		reused: stored.reused,

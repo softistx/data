@@ -110,6 +110,7 @@ Each rule is stated once, in the docs the package ships.
   is `searchIndexes.unavailable` in the report (`requireSearch: true` throws a
   `SearchUnavailableError`): `docs/guide/search.md`.
 - **`appendOnly` relies on the bucket.** `@softistx/backup`'s `s3Repository({ appendOnly: true })` hides only on a versioned bucket, and `prune` still needs `s3:DeleteObject`, with `s3:DeleteObjectVersion` denied: `docs/guide/repositories.md`, "Append-only". `s3Repository` never checks the bucket: call `checkS3Bucket(target, { prefix })` when the storage is configured. A bucket with a default Object Lock retention refuses a `PUT` with no `Content-MD5` (Amazon S3, Backblaze B2): backup sends it from the release after 0.10.0, so upgrade rather than removing the retention.
+- **Daily incrementals keep too much in format 1.** `@softistx/backup`'s `bindBackup({ format: 2 })` lets `prune` keep only what kept backups read from (from 0.12). Upgrade every reader and pruner first; the source's names must ascend by UTF-8 bytes: `docs/guide/format-2.md`.
 - **A stall limit comes from `onProgress`.** `@softistx/backup`'s `create(source, { signal, onProgress })` reports bytes read and uploaded (from 0.12); restart a timer on each call. Keep the limit above one multipart part's time and, on `localRepository`, a whole object's: `docs/guide/getting-started.md`, "Progress and stalls".
 - **Time is explicit.** Deadlines, TTLs and timeouts have units that differ by
   package (`redis` cache seconds, lock milliseconds; `s3` `timeoutMs`): read

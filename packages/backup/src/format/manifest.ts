@@ -1,5 +1,7 @@
 import { isBackupName } from '../definition/define-backup';
+import { isRecord, SHA256 } from './fields';
 import { isBackupId } from './ids';
+import { MANIFEST_2_FORMAT, type Manifest2, readManifest2 } from './manifest-2';
 
 export const MANIFEST_FORMAT = 'nxgt-backup/1';
 
@@ -35,7 +37,7 @@ export interface StoredObject {
  * catalog, which is encrypted — so a repository's listing, its integrity
  * check and its rotation all work without a key.
  */
-export interface Manifest {
+export interface Manifest1 {
 	format: typeof MANIFEST_FORMAT;
 	backup: string;
 	id: string;
@@ -51,14 +53,12 @@ export interface Manifest {
 	objects: StoredObject[];
 }
 
+/** A manifest of either format, as read. */
+export type Manifest = Manifest1 | Manifest2;
+
 const OBJECT_KEY = /^(?:\d{1,9}|catalog)\.age$/;
-const SHA256 = /^[0-9a-f]{64}$/;
 
 type Problem = string;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function objectProblem(value: unknown): Problem | undefined {
 	if (!isRecord(value)) return 'an object is not a record';
@@ -147,6 +147,7 @@ export function readManifest(text: string): Manifest | Problem {
 		return 'it is not JSON';
 	}
 	if (!isRecord(value)) return 'it is not a JSON object';
+	if (value['format'] === MANIFEST_2_FORMAT) return readManifest2(value, text);
 	const problem = shapeProblem(value) ?? objectsProblem(value);
 	if (problem) return problem;
 	const keep = (object: StoredObject): StoredObject => ({

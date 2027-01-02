@@ -462,7 +462,7 @@ const settings: BackupSource = {
 | Function | |
 | --- | --- |
 | `defineBackup({ name })` | describes a backup; touches nothing. Frozen. A name that could not be a path segment is a bare `TypeError` |
-| `bindBackup(definition, { repositories, recipients, tmpDir?, signing?, trusted?, lock? })` | binds it to where it is kept, who can read it, and who signs it. `lock: { lease }` is the lock's lease in milliseconds: 5 minutes by default, 1 second to 1 day. No I/O; a list, a key or a lease that could never work is a bare `TypeError` |
+| `bindBackup(definition, { repositories, recipients, format?, maxHolders?, tmpDir?, signing?, trusted?, lock? })` | binds it to where it is kept, who can read it, and who signs it. `format: 2` writes [format 2](docs/guide/format-2.md), which lets `prune` remove the middle of a chain; 1 by default. `lock: { lease }` is the lock's lease in milliseconds: 5 minutes by default, 1 second to 1 day. No I/O; a list, a key or a lease that could never work is a bare `TypeError` |
 | `generateSigningKeys()` | a new Ed25519 key pair for `signing` and `trusted`: `{ privateKey, publicKey }`, PEM |
 | `localRepository({ path, name? })` | a repository in a local folder — a disk, a mounted volume, a share. `name` is `local` by default |
 | `s3Repository({ client, prefix?, name?, partSize?, appendOnly?, history? })` | a repository in an S3 bucket, AWS or compatible, through your own Bun `S3Client`. `name` is `s3` by default; `partSize` 16 MiB, 5 MiB at least. `appendOnly` is for a [versioned bucket whose credentials cannot destroy](docs/guide/repositories.md#append-only-a-bucket-that-keeps-what-is-removed); `history` is what `listHidden` and `unhide` read versions with. A `prefix` or `partSize` that could never work is a bare `TypeError` |
@@ -474,8 +474,8 @@ const settings: BackupSource = {
 | --- | --- |
 | `definition`, `repositories` | the definition, and the repository names in the order given |
 | `create(source, { kind?, identities?, from?, signal?, onProgress? })` | takes the lock in every repository, reads every entry and stores a backup in each: a full one by default; with `kind: 'incremental'` or `'differential'` and `identities`, one that stores only what changed since the newest backup, or the newest full one, found in `from` — `NOT_FOUND` when there is none, and a repository lacking it is left out with a `NOT_FOUND` outcome. Resolves to `Created` — `kind`, `parent`, `entries` (its whole view), `reused` (the entries pointing to an older backup) — once each holds it; rejects with `PARTIAL` or `NOT_STORED` otherwise — a repository whose lock was held is `LOCKED` in `outcomes`, one whose lease ran out `LEASE_LOST` |
-| `list({ from? })` | the backups one repository holds, oldest first — each with `kind`, `parent` (the backup it builds on, `null` for a full one), `entries` (those it stores itself) and `held`, whether it is under a legal hold — and the ids whose manifest does not read. No key |
-| `verify(id, { from?, identities?, signal? })` | reads a backup back and checks it — without `identities`, every object of it and of every backup it builds on against their manifests; with them, every entry of its view against the catalog, wherever stored. `Verified.chain` lists the backups read, newest first |
+| `list({ from? })` | the backups one repository holds, oldest first — each with `format`, `missingHolders`, `kind`, `parent` (the backup it builds on, `null` for a full one), `entries` (those it stores itself) and `held`, whether it is under a legal hold — and the ids whose manifest does not read. No key |
+| `verify(id, { from?, identities?, depth?, rotation?, signal? })` | reads a backup back and checks it — `depth: 'light'` [reads only part of it](docs/guide/format-2.md#light-verify); without `identities`, every object of it and of every backup it builds on against their manifests; with them, every entry of its view against the catalog, wherever stored. `Verified.chain` lists the backups read, newest first |
 | `restore(id, target, { identities, from?, only?, signal? })` | writes the entries of its whole view, or those `only` picks, to `target`, each from the backup of its chain that stored it |
 | `prune({ keep, from?, dryRun?, incompleteAfter?, now?, signal? })` | applies a retention policy to one repository under its lock, and resolves to `Pruned`: `kept` and `removed`, each `Decision` with its `reasons`, the `incomplete` ids it cleaned, the `unreadable` ones it left, and `overSize`. `dryRun` removes nothing and takes no lock. No key. Rejects with `LOCKED` or `LEASE_LOST` itself |
 | `hold(id, { from? })` | puts a legal hold on a backup in every repository that has it — or in `from` alone — taking each one's lock in turn: `prune` keeps it until `unhold`. Resolves to `HoldResult` (`{ id, repositories }`, where it landed); `NOT_FOUND` when no repository has the backup, `LOCKED` while another `create`, `prune` or `hold` runs there |
@@ -667,6 +667,8 @@ Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com
   drill.
 - [docs/guide/format.md](docs/guide/format.md) — the repository layout, the
   manifest, its signature and the catalog, ids, and opening a backup by hand.
+- [docs/guide/format-2.md](docs/guide/format-2.md) — format 2: holders,
+  what `prune` keeps, light verify, and what to upgrade first.
 - [docs/guide/encryption.md](docs/guide/encryption.md) — recipients and
   identities, post-quantum keys, and what age does and does not prove.
 - [docs/guide/signing.md](docs/guide/signing.md) — signed manifests:

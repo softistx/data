@@ -1,6 +1,6 @@
-import { access, copyFile, rename, rm, rmdir } from 'node:fs/promises';
+import { access, copyFile, rename, rm, rmdir, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { makeFolders, syncPath, walkFiles } from '../files/files';
+import { codeOf, makeFolders, syncPath, walkFiles } from '../files/files';
 import { isKeyPath } from './keys';
 import type { Repository } from './types';
 
@@ -24,6 +24,27 @@ function segmentsOf(key: string): string[] {
 
 function fileOf(root: string, key: string): string {
 	return join(root, ...segmentsOf(key));
+}
+
+function keysUnder(root: string, prefix: string): AsyncIterable<string> {
+	const under = prefix.endsWith('/') ? segmentsOf(prefix.slice(0, -1)) : [];
+	return (async function* () {
+		const partial = (name: string) => name.includes(PARTIAL);
+		for await (const segments of walkFiles(root, under, partial)) {
+			const key = segments.join('/');
+			if (key.startsWith(prefix)) yield key;
+		}
+	})();
+}
+
+/** A file's size, or nothing when it is gone since it was listed. */
+async function sizeOf(path: string): Promise<number | undefined> {
+	try {
+		return (await stat(path)).size;
+	} catch (error) {
+		if (codeOf(error) === 'ENOENT') return undefined;
+		throw error;
+	}
 }
 
 /**
@@ -63,13 +84,13 @@ export function localRepository(options: LocalRepositoryOptions): Repository {
 			const file = Bun.file(fileOf(root, key));
 			return (await file.exists()) ? file.stream() : undefined;
 		},
-		list(prefix) {
-			const under = prefix.endsWith('/') ? segmentsOf(prefix.slice(0, -1)) : [];
+		list: (prefix) => keysUnder(root, prefix),
+		listSized(prefix) {
+			const keys = keysUnder(root, prefix);
 			return (async function* () {
-				const partial = (name: string) => name.includes(PARTIAL);
-				for await (const segments of walkFiles(root, under, partial)) {
-					const key = segments.join('/');
-					if (key.startsWith(prefix)) yield key;
+				for await (const key of keys) {
+					const size = await sizeOf(join(root, ...key.split('/')));
+					if (size !== undefined) yield { key, size };
 				}
 			})();
 		},

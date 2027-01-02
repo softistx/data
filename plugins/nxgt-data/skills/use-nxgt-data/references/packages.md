@@ -16,6 +16,7 @@ Encrypted, verifiable backups on Bun: zstd then age encryption, a manifest writt
   - `node_modules/@softistx/backup/docs/guide/chains.md`: Chains
   - `node_modules/@softistx/backup/docs/guide/encryption.md`: Encryption
   - `node_modules/@softistx/backup/docs/guide/errors.md`: Errors
+  - `node_modules/@softistx/backup/docs/guide/format-2.md`: Format 2
   - `node_modules/@softistx/backup/docs/guide/format.md`: Format
   - `node_modules/@softistx/backup/docs/guide/getting-started.md`: Getting started
   - `node_modules/@softistx/backup/docs/guide/locking.md`: Locking

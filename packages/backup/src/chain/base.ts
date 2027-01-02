@@ -1,22 +1,14 @@
 import type { Decrypter } from 'age-encryption';
 import { manifestIds } from '../backups/list';
-import { type At, failure, fetchCatalog, fetchManifest } from '../backups/read';
+import { type At, failure, fetchPinned } from '../backups/read';
 import type { Run } from '../backups/run';
 import { BackupError } from '../errors/backup-error';
 import type { BackupKind, Manifest } from '../format/manifest';
 import type { Repository } from '../repository/types';
 import type { Since } from '../source/types';
+import { evictedHolders } from './evict';
+import { catalogOf, type Known, knownOf } from './known';
 import { chainOf } from './view';
-
-/** An entry of the backup built on, and where its object is. */
-export interface Known {
-	size: number;
-	sha256: string;
-	fingerprint: string | undefined;
-	/** The backup holding its object, and the object's key there. */
-	in: string;
-	object: string;
-}
 
 /** The backup a new one builds on, and what it recorded. */
 export interface Base {
@@ -25,6 +17,10 @@ export interface Base {
 	since: Since;
 	/** Its entries by name, with where each object is. */
 	known: ReadonlyMap<string, Known>;
+	/** Format 2: the manifest digest of every backup an entry can point to. */
+	pins: ReadonlyMap<string, string>;
+	/** Format 2: the backups whose entries are stored again. */
+	evicted: ReadonlySet<string>;
 }
 
 export interface BaseOptions {
@@ -39,23 +35,31 @@ export interface BaseOptions {
 
 /**
  * The newest backup a `kind` backup builds on, in `repository`, older than
- * the new one: the newest readable one for an incremental, the newest
- * readable full one for a differential. One that does not read is passed
- * over, not built on.
+ * the new one and of the format being written: the newest readable one for an
+ * incremental, the newest readable full one for a differential. One that does
+ * not read is passed over, not built on — and, in format 2, one whose holders
+ * are not all there as pinned.
  */
 async function newestFor(
 	run: Run,
 	repository: Repository,
 	kind: BaseOptions['kind'],
-): Promise<Manifest> {
+): Promise<{ manifest: Manifest; sha256: string }> {
+	const wanted = `nxgt-backup/${run.ctx.format}`;
 	const ids = (await manifestIds(run.ctx, repository)).filter(
 		(id) => id < run.id,
 	);
 	for (const id of ids.reverse()) {
 		try {
 			const at: At = { call: 'create', id, repository };
-			const manifest = await fetchManifest(run.ctx, at);
-			if (kind === 'incremental' || manifest.kind === 'full') return manifest;
+			const read = await fetchPinned(run.ctx, at);
+			const { manifest } = read;
+			if (manifest.format !== wanted) continue;
+			if (kind === 'differential' && manifest.kind !== 'full') continue;
+			if (manifest.format === 'nxgt-backup/2') {
+				await chainOf(run.ctx, at, manifest);
+			}
+			return read;
 		} catch (error) {
 			if (!(error instanceof BackupError)) throw error;
 		}
@@ -80,6 +84,7 @@ async function newestFor(
 async function requireEverywhere(
 	run: Run,
 	base: Manifest,
+	sha256: string,
 	from: Repository,
 ): Promise<void> {
 	await Promise.all(
@@ -88,7 +93,16 @@ async function requireEverywhere(
 			.map(async (repository) => {
 				const at: At = { call: 'create', id: base.id, repository };
 				try {
-					await chainOf(run.ctx, at, await fetchManifest(run.ctx, at));
+					const read = await fetchPinned(run.ctx, at);
+					if (base.format === 'nxgt-backup/2' && read.sha256 !== sha256) {
+						throw failure(
+							run.ctx,
+							at,
+							'INTEGRITY',
+							'the backup it builds on differs in this repository',
+						);
+					}
+					await chainOf(run.ctx, at, read.manifest);
 				} catch (error) {
 					run.failed.set(
 						repository.name,
@@ -128,49 +142,27 @@ function sameRecipients(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * Finds the backup a new one builds on, checks its whole chain is there,
- * and reads its catalog: what the source gets as `since`, and where each
- * entry's object already is. A base encrypted to other recipients is
+ * Finds the backup a new one builds on, checks everything it reads from is
+ * there, and reads its catalog: what the source gets as `since`, and where
+ * each entry's object already is. A base encrypted to other recipients is
  * refused: pointing to its objects would keep a removed key able to read
  * the new backup, and a new one unable to.
  */
 export async function baseOf(run: Run, options: BaseOptions): Promise<Base> {
 	const repository = sourceRepository(run, options.from);
-	const manifest = await newestFor(run, repository, options.kind);
+	const { manifest, sha256 } = await newestFor(run, repository, options.kind);
 	const at: At = { call: 'create', id: manifest.id, repository };
-	await chainOf(run.ctx, at, manifest);
+	const chain = await chainOf(run.ctx, at, manifest);
 	if (!sameRecipients(manifest.recipients, run.ctx.recipients)) {
 		throw new TypeError(
 			`create on "${run.ctx.backup}": the backup it builds on is encrypted ` +
 				'to other recipients; make a full backup first',
 		);
 	}
-	const catalog = await fetchCatalog(
-		run.ctx,
-		at,
-		manifest,
-		options.decrypter,
-		options.path,
-	);
-	if (catalog.source.kind !== options.sourceKind) {
-		throw new TypeError(
-			`create on "${run.ctx.backup}": the source is not of the kind the ` +
-				'backup it builds on was made from',
-		);
-	}
-	await requireEverywhere(run, manifest, repository);
-	const entries = new Map<string, Known>(
-		catalog.entries.map((entry) => [
-			entry.name,
-			{
-				size: entry.size,
-				sha256: entry.sha256,
-				fingerprint: entry.fingerprint,
-				in: entry.in ?? manifest.id,
-				object: entry.object,
-			},
-		]),
-	);
+	const catalog = await catalogOf(run, options, at, manifest, chain);
+	await requireEverywhere(run, manifest, sha256, repository);
+	const known = knownOf(manifest.id, catalog.entries);
+	const holds = manifest.format === 'nxgt-backup/2' ? manifest.holders : [];
 	return {
 		manifest,
 		since: {
@@ -178,12 +170,20 @@ export async function baseOf(run: Run, options: BaseOptions): Promise<Base> {
 			position: catalog.position,
 			// What a source may see: not where the objects are.
 			entries: new Map(
-				[...entries].map(([name, k]) => [
+				[...known].map(([name, k]) => [
 					name,
 					{ size: k.size, sha256: k.sha256, fingerprint: k.fingerprint },
 				]),
 			),
 		},
-		known: entries,
+		known,
+		pins: new Map([
+			...holds.map((h) => [h.id, h.sha256] as const),
+			[manifest.id, sha256],
+		]),
+		evicted:
+			run.ctx.format === 2
+				? evictedHolders(known, run.ctx.maxHolders)
+				: new Set(),
 	};
 }

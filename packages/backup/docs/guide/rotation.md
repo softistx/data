@@ -378,7 +378,7 @@ considered; `locks/` and `holds/` never are.
   signing was on; prune those from a binding without `trusted`, which reads
   them — [upgrading](../upgrading.md#backups-made-before-signing-was-on).
 - **A held backup**, and **a backup newer than `now`**.
-- **A backup a kept backup builds on.**
+- **A backup a kept backup builds on**, or, in format 2, reads from.
 - Anything outside `<backup>/`: other definitions in the same repository are
   untouched.
 
@@ -433,6 +433,9 @@ repository, so a prune never removes a backup still being made, and never
 races another prune.
 
 ## Chains
+
+This section is about format 1. A [format 2](format-2.md#what-prune-keeps)
+backup keeps its holders, not its chain of parents.
 
 An [incremental or differential](chains.md) backup points to entries stored
 in older backups, so it restores only while each backup it builds on is

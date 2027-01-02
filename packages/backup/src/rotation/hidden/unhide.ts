@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { type BackupContext, repositoryOf } from '../../backups/context';
-import type { At } from '../../backups/read';
 import { isBackupId } from '../../format/ids';
 import { withLock } from '../../lock/run-locks';
+import type { Repository, RepositoryHistory } from '../../repository/types';
 import type { HiddenOptions } from './list';
 import { type Plan, planOf } from './plan';
 import { historyOf } from './states';
@@ -28,7 +28,7 @@ export interface Unhidden {
 	id: string;
 	repository: string;
 	/**
-	 * The backups it wrote to, oldest first: `id` and every one it builds on
+	 * The backups it wrote to, oldest first: `id` and every one it reads from
 	 * that was not whole. Empty when nothing was missing.
 	 */
 	restored: string[];
@@ -39,6 +39,46 @@ export interface Unhidden {
 	 * written back: no trusted key, and the signatures written differ.
 	 */
 	signaturesLeft: string[];
+}
+
+/**
+ * What to write, oldest first: the backup, and every holder it references
+ * (format 2) or every backup it builds on (format 1). Not the holders of
+ * holders, nor a format 2 backup's parent.
+ */
+async function plansOf(
+	ctx: BackupContext,
+	repository: Repository,
+	history: RepositoryHistory,
+	id: string,
+	options: UnhideOptions,
+): Promise<Plan[]> {
+	const of = (next: string, pinned?: string) =>
+		planOf(
+			ctx,
+			{ call: 'unhide', id: next, repository },
+			history,
+			options.manifests?.[next],
+			pinned,
+		);
+	const first = await of(id);
+	const { manifest } = first.candidate;
+	const plans = [first];
+	if (manifest.format === 'nxgt-backup/2') {
+		for (const holder of [...manifest.holders].reverse()) {
+			plans.unshift(await of(holder.id, holder.sha256));
+		}
+		return plans;
+	}
+	const seen = new Set([id]);
+	let next = manifest.parent;
+	while (next !== null && !seen.has(next)) {
+		seen.add(next);
+		const plan = await of(next);
+		plans.unshift(plan);
+		next = plan.candidate.manifest.parent;
+	}
+	return plans;
 }
 
 /**
@@ -67,16 +107,7 @@ export async function unhideBackup(
 		'prune',
 		'unhide',
 		async (lease) => {
-			const plans: Plan[] = [];
-			const seen = new Set<string>();
-			let next: string | null = id;
-			while (next !== null && !seen.has(next)) {
-				seen.add(next);
-				const at: At = { call: 'unhide', id: next, repository };
-				const plan = await planOf(ctx, at, history, options.manifests?.[next]);
-				plans.unshift(plan);
-				next = plan.candidate.manifest.parent;
-			}
+			const plans = await plansOf(ctx, repository, history, id, options);
 			const folder = await mkdtemp(join(ctx.tmpDir, 'nxgt-backup-unhide-'));
 			const restored: string[] = [];
 			try {

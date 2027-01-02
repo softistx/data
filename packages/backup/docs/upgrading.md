@@ -5,6 +5,13 @@ the next. Each minor is a `0.x` release, so each can ask for something; the
 [changelog](https://github.com/softistx/data/blob/develop/packages/backup/CHANGELOG.md)
 has every change, and this page has only what you have to do.
 
+## 0.11 → 0.12
+
+Nothing to change to keep format 1. Before `format: 2`, upgrade every process
+that reads, writes or prunes the repository — [format 2](guide/format-2.md).
+`BackupInfo` gains `format` and `missingHolders`, and a repository may give
+`listSized`.
+
 ## 0.7 → 0.8
 
 Nothing to change for code that calls `bindBackup`, unless it reads an error's

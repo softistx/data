@@ -130,6 +130,41 @@ async function upload(
 	await writer.end();
 }
 
+/** Every object under `listed`, page by page, keys without `base`. */
+function listing(
+	client: S3Client,
+	base: string,
+	listed: string,
+): AsyncIterable<{ key: string; size: number | undefined }> {
+	const trimmed = listed.endsWith('/') ? listed.slice(0, -1) : listed;
+	if (trimmed !== '' && !isKeyPath(trimmed)) {
+		throw new TypeError('s3 repository: a key is not a relative path');
+	}
+	const wanted = `${base}${listed}`;
+	return (async function* () {
+		let continuationToken: string | undefined;
+		do {
+			const page = await client.list({
+				prefix: wanted,
+				...(continuationToken ? { continuationToken } : {}),
+			});
+			for (const found of page.contents ?? []) {
+				if (found.key)
+					yield { key: found.key.slice(base.length), size: found.size };
+			}
+			if (page.isTruncated && !page.nextContinuationToken) {
+				// Stopping here would be a listing that looks whole.
+				throw new Error(
+					's3 repository: a listing page was cut short with no way to go on',
+				);
+			}
+			continuationToken = page.isTruncated
+				? page.nextContinuationToken
+				: undefined;
+		} while (continuationToken);
+	})();
+}
+
 /**
  * A repository in an S3 bucket — AWS, or any S3-compatible store — on
  * Bun's own `S3Client`. Up to 64 MiB an object goes in one PUT with its
@@ -159,6 +194,7 @@ export function s3Repository(options: S3RepositoryOptions): Repository {
 		}
 		return `${base}${key}`;
 	};
+	const objects = (listed: string) => listing(client, base, listed);
 	return {
 		name: options.name ?? 's3',
 		appendOnly: options.appendOnly ?? false,
@@ -182,31 +218,20 @@ export function s3Repository(options: S3RepositoryOptions): Repository {
 			return present(client.file(keyOf(key)).stream());
 		},
 		list(listed) {
-			const trimmed = listed.endsWith('/') ? listed.slice(0, -1) : listed;
-			if (trimmed !== '' && !isKeyPath(trimmed)) {
-				throw new TypeError('s3 repository: a key is not a relative path');
-			}
-			const wanted = `${base}${listed}`;
+			const found = objects(listed);
 			return (async function* () {
-				let continuationToken: string | undefined;
-				do {
-					const page = await client.list({
-						prefix: wanted,
-						...(continuationToken ? { continuationToken } : {}),
-					});
-					for (const found of page.contents ?? []) {
-						if (found.key) yield found.key.slice(base.length);
+				for await (const { key } of found) yield key;
+			})();
+		},
+		listSized(listed) {
+			const found = objects(listed);
+			return (async function* () {
+				for await (const { key, size } of found) {
+					if (size === undefined) {
+						throw new Error('s3 repository: a listing gave no size');
 					}
-					if (page.isTruncated && !page.nextContinuationToken) {
-						// Stopping here would be a listing that looks whole.
-						throw new Error(
-							's3 repository: a listing page was cut short with no way to go on',
-						);
-					}
-					continuationToken = page.isTruncated
-						? page.nextContinuationToken
-						: undefined;
-				} while (continuationToken);
+					yield { key, size };
+				}
 			})();
 		},
 		async delete(key) {
