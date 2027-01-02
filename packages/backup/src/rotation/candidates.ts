@@ -1,11 +1,12 @@
 import type { Gate } from '../abort/gate';
-import { type BackupContext, keyOf } from '../backups/context';
-import { type At, fetchManifest, MANIFEST } from '../backups/read';
+import type { BackupContext } from '../backups/context';
+import { type At, fetchPinned } from '../backups/read';
 import { BackupError } from '../errors/backup-error';
-import { upTo } from '../files/streams';
 import { isBackupId, timeOfId } from '../format/ids';
-import { MANIFEST_MAX_BYTES } from '../format/manifest';
+import type { Manifest } from '../format/manifest';
+import type { Holder } from '../format/manifest-2';
 import type { Repository } from '../repository/types';
+import { needsOfUnreadable } from './needs';
 import type { Candidate } from './policy';
 
 /** Every key under `<backup>/`, grouped by backup id. */
@@ -25,30 +26,47 @@ export async function scan(
 	return byId;
 }
 
+/** What the repository's manifests give the plan. */
+export interface Candidates {
+	candidates: Candidate[];
+	unreadable: string[];
+	/** Backups whose needs cannot be told: older format 2 ones stay. */
+	blind: string[];
+	/** Whether anything there is, or calls itself, format 2. */
+	format2: boolean;
+}
+
+function candidateOf(manifest: Manifest, id: string, held: boolean): Candidate {
+	return {
+		id,
+		createdAt: new Date(manifest.createdAt),
+		storedSize: [manifest.catalog, ...manifest.objects].reduce(
+			(sum, o) => sum + o.size,
+			0,
+		),
+		// Format 2 keeps its holders; its parent is information only.
+		...(manifest.format === 'nxgt-backup/2'
+			? { parent: null, holders: manifest.holders.map((h) => h.id) }
+			: { parent: manifest.parent }),
+		held,
+	};
+}
+
 /**
- * The `parent` an unreadable manifest names, read from its raw bytes, or
- * nothing. Untrusted — the manifest did not read, or was not signed — but
- * it only ever keeps more: a backup this version cannot read, or one a
- * newer kind made, must not lose what it builds on.
+ * Marks the format 2 candidates that are not usable: a holder whose manifest
+ * is not there, does not read, or is not the one pinned. The rules are applied
+ * to the usable ones too, so that a broken backup takes no good one's place.
  */
-async function parentOfUnreadable(
-	ctx: BackupContext,
-	repository: Repository,
-	id: string,
-	gate: Gate,
-): Promise<string | undefined> {
-	const stream = await repository.get(keyOf(ctx, id, MANIFEST));
-	if (!stream) return undefined;
-	try {
-		const value: unknown = JSON.parse(
-			new TextDecoder().decode(await upTo(stream, MANIFEST_MAX_BYTES)),
-		);
-		const parent = (value as { parent?: unknown } | null)?.parent;
-		return isBackupId(parent) && parent < id ? parent : undefined;
-	} catch {
-		// An aborted read is not a manifest that names no parent.
-		gate.check();
-		return undefined;
+function markUnusable(
+	candidates: Candidate[],
+	pinned: ReadonlyMap<string, readonly Holder[]>,
+	digests: ReadonlyMap<string, string>,
+): void {
+	for (const candidate of candidates) {
+		const holders = pinned.get(candidate.id);
+		if (holders?.some((h) => digests.get(h.id) !== h.sha256)) {
+			candidate.unusable = true;
+		}
 	}
 }
 
@@ -58,38 +76,50 @@ export async function candidatesOf(
 	ids: readonly string[],
 	held: ReadonlySet<string>,
 	gate: Gate,
-): Promise<{ candidates: Candidate[]; unreadable: string[] }> {
-	const candidates: Candidate[] = [];
-	const unreadable: string[] = [];
+): Promise<Candidates> {
+	const found: Candidates = {
+		candidates: [],
+		unreadable: [],
+		blind: [],
+		format2: ctx.format === 2,
+	};
+	/** The digest of each format 2 manifest that reads, and what it pins. */
+	const digests = new Map<string, string>();
+	const pinned = new Map<string, readonly Holder[]>();
 	for (const id of ids) {
 		const at: At = { call: 'prune', id, repository };
 		try {
-			const manifest = await fetchManifest(ctx, at);
-			candidates.push({
-				id,
-				createdAt: new Date(manifest.createdAt),
-				storedSize: [manifest.catalog, ...manifest.objects].reduce(
-					(sum, o) => sum + o.size,
-					0,
-				),
-				parent: manifest.parent,
-				held: held.has(id),
-			});
+			const { manifest, sha256 } = await fetchPinned(ctx, at);
+			if (manifest.format === 'nxgt-backup/2') {
+				found.format2 = true;
+				digests.set(id, sha256);
+				pinned.set(id, manifest.holders);
+			}
+			found.candidates.push(candidateOf(manifest, id, held.has(id)));
 		} catch (error) {
 			if (!(error instanceof BackupError)) throw error;
-			if (error.code === 'NOT_FOUND') continue;
+			// Listed, yet not there to read: what it needs cannot be told.
+			if (error.code === 'NOT_FOUND') {
+				found.blind.push(id);
+				continue;
+			}
 			if (error.code !== 'INTEGRITY' && error.code !== 'SIGNATURE') throw error;
-			unreadable.push(id);
-			// Stands in for it, held, so that the plan keeps its parent.
-			candidates.push({
+			found.unreadable.push(id);
+			const needs = await needsOfUnreadable(ctx, repository, id, error, gate);
+			if (!needs.complete) found.blind.push(id);
+			if (needs.format2) found.format2 = true;
+			// Stands in for it, held, so that the plan keeps what it names.
+			found.candidates.push({
 				id,
 				createdAt: timeOfId(id),
 				storedSize: 0,
-				parent: (await parentOfUnreadable(ctx, repository, id, gate)) ?? null,
+				parent: needs.parent,
+				holders: needs.holders,
 				held: true,
 				standIn: true,
 			});
 		}
 	}
-	return { candidates, unreadable };
+	markUnusable(found.candidates, pinned, digests);
+	return found;
 }

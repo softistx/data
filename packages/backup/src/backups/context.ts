@@ -7,6 +7,7 @@ import {
 	type BackupDefinition,
 	isBackupName,
 } from '../definition/define-backup';
+import { HOLDERS_MAX, RECIPIENTS_MAX } from '../format/manifest-2';
 import type { Repository } from '../repository/types';
 
 export interface BindBackupOptions {
@@ -18,6 +19,18 @@ export interface BindBackupOptions {
 	repositories: readonly [Repository, ...Repository[]];
 	/** The age public keys every backup is encrypted to: `age1…`, `age1pq1…`. */
 	recipients: readonly [string, ...string[]];
+	/**
+	 * The format `create` writes: 1 by default. Format 2 names the backups it
+	 * still reads from, so that `prune` can remove the others; versions before
+	 * it cannot read it. Each format builds only on backups of its own.
+	 */
+	format?: 1 | 2 | undefined;
+	/**
+	 * Format 2: the most older backups a new one reads from, 100 by default,
+	 * 1 to 1000. Past it, the entries of those with the fewest live bytes are
+	 * read and stored again.
+	 */
+	maxHolders?: number | undefined;
 	/**
 	 * Where each object is staged between the source and the repositories,
 	 * and between a repository and a restore. One object at a time, removed
@@ -61,6 +74,9 @@ export interface BackupContext {
 	trusted: readonly KeyObject[];
 	/** How long a lock lasts unless renewed, in milliseconds. */
 	lease: number;
+	/** The format `create` writes. */
+	format: 1 | 2;
+	maxHolders: number;
 }
 
 export function createContext(
@@ -86,14 +102,40 @@ export function createContext(
 	if (!isAbsolute(tmpDir)) {
 		throw new TypeError('bindBackup: tmpDir must be an absolute path');
 	}
+	const recipients = checkRecipients(options.recipients, 'bindBackup');
 	return {
 		backup: definition.name,
 		repositories: [...repositories],
-		recipients: checkRecipients(options.recipients, 'bindBackup'),
+		recipients,
+		...formatOf(options, recipients),
 		tmpDir,
 		...signingOf(options),
 		lease: leaseOf(options),
 	};
+}
+
+function formatOf(
+	options: BindBackupOptions,
+	recipients: readonly string[],
+): Pick<BackupContext, 'format' | 'maxHolders'> {
+	const format = options.format ?? 1;
+	if (format !== 1 && format !== 2) {
+		throw new TypeError('bindBackup: format must be 1 or 2');
+	}
+	const maxHolders = options.maxHolders ?? 100;
+	if (
+		!Number.isInteger(maxHolders) ||
+		maxHolders < 1 ||
+		maxHolders > HOLDERS_MAX
+	) {
+		throw new TypeError(
+			'bindBackup: maxHolders must be a whole number from 1 to 1000',
+		);
+	}
+	if (format === 2 && recipients.length > RECIPIENTS_MAX) {
+		throw new TypeError('bindBackup: format 2 takes 256 recipients at most');
+	}
+	return { format, maxHolders };
 }
 
 const DEFAULT_LEASE = 5 * 60 * 1000;

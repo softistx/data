@@ -89,7 +89,12 @@ export function versionedS3() {
 		/** A bound backup, and what another one of the same keys needs. */
 		async bind(
 			repository: Repository,
-			options: { signed?: boolean; with?: Keys; lease?: number } = {},
+			options: {
+				signed?: boolean;
+				with?: Keys;
+				lease?: number;
+				format?: 2;
+			} = {},
 		) {
 			const keys = options.with ?? {
 				age: await keyPair(),
@@ -99,6 +104,7 @@ export function versionedS3() {
 				repositories: [repository],
 				recipients: [keys.age.recipient],
 				tmpDir: tmp.path,
+				...(options.format ? { format: options.format } : {}),
 				...(keys.signing ? { signing: { key: keys.signing.privateKey } } : {}),
 				...(options.lease ? { lock: { lease: options.lease } } : {}),
 			});

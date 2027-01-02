@@ -1,3 +1,4 @@
+import { isRecord, SHA256 } from './fields';
 import { isBackupId } from './ids';
 
 export const CATALOG_FORMAT = 'nxgt-backup-catalog/1';
@@ -25,6 +26,12 @@ export interface CatalogEntry {
 	sha256: string;
 	/** What the source said of it without reading it: see `SourceEntry`. */
 	fingerprint?: string | undefined;
+	/** Format 2: its place in the pack `object`, and only then. */
+	member?: number | undefined;
+	/** Format 2: what the source said of it besides its bytes. */
+	attributes?: Readonly<Record<string, string>> | undefined;
+	/** Format 2: the previous copy, kept because the change could not be read. */
+	stale?: true | undefined;
 }
 
 /**
@@ -34,19 +41,14 @@ export interface CatalogEntry {
  * It lists every entry the backup restores, wherever its object is.
  */
 export interface Catalog {
-	format: typeof CATALOG_FORMAT;
-	source: { kind: string };
+	format: typeof CATALOG_FORMAT | 'nxgt-backup-catalog/2';
+	source: { kind: string; id?: string | undefined };
 	entries: CatalogEntry[];
 	/** Where the source was when it was read: see `BackupSource.position`. */
 	position?: string | undefined;
 }
 
-const SHA256 = /^[0-9a-f]{64}$/;
 const OBJECT = /^\d{1,9}\.age$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Whether `name` can name an entry: not empty, at most 4096 characters, no NUL. */
 export function isEntryName(name: unknown): name is string {

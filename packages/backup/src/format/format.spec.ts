@@ -51,7 +51,7 @@ describe('readManifest', () => {
 		['an array', '[]', 'it is not a JSON object'],
 		[
 			'a newer format',
-			edit({ format: 'nxgt-backup/2' }),
+			edit({ format: 'nxgt-backup/3' }),
 			'its format is one this version does not read',
 		],
 		[

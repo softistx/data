@@ -5,6 +5,7 @@ import { signedByAny } from '../crypto/signing';
 import { BackupError } from '../errors/backup-error';
 import { upTo } from '../files/streams';
 import { type Catalog, readCatalog } from '../format/catalog';
+import { readCatalog2 } from '../format/catalog-2';
 import { isBackupId } from '../format/ids';
 import {
 	MANIFEST_MAX_BYTES,
@@ -56,6 +57,14 @@ export async function fetchManifest(
 	ctx: BackupContext,
 	at: At,
 ): Promise<Manifest> {
+	return (await fetchPinned(ctx, at)).manifest;
+}
+
+/** `fetchManifest`, with the SHA-256 of the bytes read: what a holder pins. */
+export async function fetchPinned(
+	ctx: BackupContext,
+	at: At,
+): Promise<{ manifest: Manifest; sha256: string }> {
 	if (!isBackupId(at.id)) {
 		throw new TypeError(
 			`${at.call} on "${ctx.backup}": the id is not a backup id`,
@@ -75,7 +84,8 @@ export async function fetchManifest(
 	if (read.backup !== ctx.backup || read.id !== at.id) {
 		throw failure(ctx, at, 'INTEGRITY', 'the manifest is another backup’s');
 	}
-	return read;
+	const sha256 = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
+	return { manifest: read, sha256 };
 }
 
 async function checkSignature(
@@ -159,7 +169,10 @@ export async function fetchCatalog(
 	} catch (cause) {
 		throw failure(ctx, at, 'INTEGRITY', 'the catalog does not decrypt', cause);
 	}
-	const read = readCatalog(text, manifest.objects.length);
+	const read =
+		manifest.format === 'nxgt-backup/2'
+			? readCatalog2(text, manifest)
+			: readCatalog(text, manifest.objects.length);
 	if (typeof read === 'string') {
 		throw failure(ctx, at, 'INTEGRITY', `the catalog is unreadable: ${read}`);
 	}

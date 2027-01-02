@@ -36,6 +36,9 @@ item shipped in is the only number on this page.
 
 ## Shipped
 
+- **Backup format 2** — 0.12.0: `format: 2` names the backups each one reads
+  from, so `prune` removes the others; `verify` with `depth: 'light'` —
+  [format 2](guide/format-2.md).
 - **Upload progress** — 0.12.0: `create(source, { onProgress })` tells bytes
   read and bytes the repositories accepted, so a stalled backup is told from a
   slow one —

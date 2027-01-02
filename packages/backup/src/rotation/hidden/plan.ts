@@ -25,6 +25,7 @@ export async function planOf(
 	at: At,
 	history: RepositoryHistory,
 	choice: string | undefined,
+	pinned?: string,
 ): Promise<Plan> {
 	const states = await statesOf(history, `${ctx.backup}/${at.id}/`);
 	const reader = createReader(
@@ -35,7 +36,7 @@ export async function planOf(
 		at.call,
 		at.repository.name,
 	);
-	const candidate = await choose(ctx, at, reader, choice);
+	const candidate = await choose(ctx, at, reader, choice, pinned);
 	const writes: Write[] = [];
 	const differs = (state: KeyState | undefined, version: ObjectVersion) => {
 		const current = visible(state);

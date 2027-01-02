@@ -2,6 +2,7 @@
 // typecheck the day the refusal stops compiling as one.
 import {
 	type BackupSource,
+	type BindBackupOptions,
 	bindBackup,
 	defineBackup,
 	directorySource,
@@ -9,6 +10,7 @@ import {
 	generateSigningKeys,
 	localRepository,
 	s3Repository,
+	type VerifyOptions,
 } from '../../src/index';
 
 const app = defineBackup({ name: 'app' });
@@ -133,3 +135,12 @@ backups.create(source, { kind: 'differential' });
 backups.create(source, { identities: ['AGE-SECRET-KEY-1'] });
 // @ts-expect-error — no such kind
 backups.create(source, { kind: 'snapshot', identities: [] });
+
+// @ts-expect-error — there are two formats
+const _format: BindBackupOptions['format'] = 3;
+// @ts-expect-error — a verify is full or light
+const _depth: VerifyOptions = { depth: 'quick' };
+// @ts-expect-error — a rotation says which slot of how many
+const _rotation: VerifyOptions = { depth: 'light', rotation: { of: 4 } };
+
+export { _depth, _format, _rotation };

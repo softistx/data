@@ -1,10 +1,11 @@
 import { BackupError } from '../errors/backup-error';
 import { isBackupId } from '../format/ids';
 import type { BackupKind } from '../format/manifest';
+import type { Holder } from '../format/manifest-2';
 import type { Repository } from '../repository/types';
 import { heldIds } from '../rotation/holds';
 import { type BackupContext, repositoryOf } from './context';
-import { type At, fetchManifest, MANIFEST } from './read';
+import { type At, fetchPinned, MANIFEST } from './read';
 
 export interface ListOptions {
 	/** The repository to list, by name. The first one by default. */
@@ -16,8 +17,19 @@ export interface BackupInfo {
 	id: string;
 	createdAt: Date;
 	kind: BackupKind;
-	/** The backup it builds on: `null` for a full one. */
+	/** The format it was written in. */
+	format: 1 | 2;
+	/**
+	 * The backup it builds on: `null` for a full one. In format 2 it is
+	 * information only, and may be gone.
+	 */
 	parent: string | null;
+	/**
+	 * Format 2: the backups it references that are gone, do not read or are
+	 * not the ones it was made with: it then cannot be restored. Empty
+	 * otherwise.
+	 */
+	missingHolders: string[];
 	/** How many entries it stores itself: an incremental one points to the rest. */
 	entries: number;
 	/** The bytes the repository holds for it, manifest apart. */
@@ -66,22 +78,31 @@ export async function listBackups(
 	const held = await heldIds(ctx, repository);
 	const backups: BackupInfo[] = [];
 	const unreadable: string[] = [];
+	const digests = new Map<string, string>();
+	const pinned: [BackupInfo, readonly Holder[]][] = [];
 	for (const id of ids) {
 		const at: At = { call: 'list', id, repository };
 		try {
-			const manifest = await fetchManifest(ctx, at);
-			backups.push({
+			const { manifest, sha256 } = await fetchPinned(ctx, at);
+			const info: BackupInfo = {
 				id,
 				createdAt: new Date(manifest.createdAt),
 				kind: manifest.kind,
+				format: manifest.format === 'nxgt-backup/2' ? 2 : 1,
 				parent: manifest.parent,
+				missingHolders: [],
 				entries: manifest.objects.length,
 				storedSize: [manifest.catalog, ...manifest.objects].reduce(
 					(sum, o) => sum + o.size,
 					0,
 				),
 				held: held.has(id),
-			});
+			};
+			backups.push(info);
+			if (manifest.format === 'nxgt-backup/2') {
+				digests.set(id, sha256);
+				pinned.push([info, manifest.holders]);
+			}
 		} catch (error) {
 			if (!(error instanceof BackupError)) throw error;
 			// Gone between the listing and the read — pruned meanwhile: a
@@ -90,6 +111,11 @@ export async function listBackups(
 			if (error.code !== 'INTEGRITY' && error.code !== 'SIGNATURE') throw error;
 			unreadable.push(id);
 		}
+	}
+	for (const [info, holders] of pinned) {
+		info.missingHolders = holders
+			.filter((holder) => digests.get(holder.id) !== holder.sha256)
+			.map((holder) => holder.id);
 	}
 	return { repository: repository.name, backups, unreadable };
 }

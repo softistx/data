@@ -1562,6 +1562,31 @@ does not list — an index past its end, a key spelled another way (`05.age`).
 As above, this package never writes that.
 **Fix:** as above: another repository's copy.
 
+## Format 2
+
+### `create on "app": format 2 needs entry names that are well-formed Unicode and given in ascending order of their UTF-8 bytes`
+
+Your source yields names out of order. Sort them by their UTF-8 bytes
+(`Buffer.compare`), which differs from JavaScript's default sort beyond the
+Basic Multilingual Plane.
+
+### `restore on "app": a backup it references is missing (repository "local")`
+
+A holder's manifest is gone, or (`is not the one it was made with`) differs.
+`list` names them in `missingHolders`. A backup kept only because another
+reads from it may lose its own holders: restore a newer one.
+
+### `prune` removes no older format 2 backup
+
+Its reasons say `older than <id>, whose manifest does not say what it needs`.
+Run `verify` on `<id>`, then repair or delete it.
+
+### `verify on "app": depth: light takes no identities`
+
+A light verify decrypts nothing. Drop `identities`, or `depth`. Likewise
+`rotation goes with depth: light`, and `rotation.slot` runs from 0 to
+`of - 1`.
+
 ## Pruning
 
 `prune`, `hold` and `unhold` work on one repository — the first, or `from` —
