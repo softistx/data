@@ -158,6 +158,43 @@ it stay in the repository without a manifest: no call sees them, and
 [`prune`](rotation.md#incomplete-backups) removes them once they are a day
 old.
 
+### Progress and stalls
+
+`create(source, { onProgress })` is told how far it has got:
+
+```ts
+interface CreateProgress {
+	read: number;     // bytes read from the source's entries, before compression
+	uploaded: number; // bytes the repositories accepted, added over all of them
+}
+```
+
+Both only grow. `read` ends at `Created.size` for a full backup. `uploaded`
+counts what is stored, compressed and encrypted, and the manifest and its
+signature, once per repository. An entry an incremental backup reads and finds
+unchanged counts in `read` only. A repository that fails keeps what it had
+counted.
+
+It says something only when bytes move, so a stall limit is the longest silence
+you accept before you abort `signal`. A healthy backup is silent:
+
+| While | For as long as |
+| --- | --- |
+| one part of a multipart upload is sent (`s3Repository`, an object over 64 MiB) | `partSize` takes to send: 16 MiB at 100 KiB/s is under 3 minutes. The last, shorter part is counted when the object is stored |
+| a single `PUT` is sent (up to 64 MiB) | 256 KiB takes to leave. It counts what the connection took, a little ahead of what the store received; then nothing until the store answers |
+| `localRepository`, or a repository that reports nothing, stores an object | the whole object takes: it is counted at once |
+| the source lists its entries or answers `position`, a lock is taken, an incremental reads the backup it builds on | that takes |
+
+The callback may be called very often. An error it throws does not fail the
+backup: it is a `process` warning, `NxgtBackupProgress`, once per call. After an
+abort it is not called again.
+
+The abort ends the call with `ABORTED`, leaves no listed backup (but for [one
+aborted while the manifest is put](errors.md#an-aborted-backup-that-stays-listed))
+and releases the lock, so the next backup runs. A single `PUT` is cancelled.
+A multipart part already sent is not: Bun's writer has no abort, so that request
+goes on until the store or Bun ends it, and what it then stores is deleted.
+
 ## Storing only what changed
 
 Once a full backup is there, an **incremental** one stores only the entries

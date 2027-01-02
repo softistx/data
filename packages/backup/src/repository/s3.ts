@@ -94,18 +94,22 @@ async function present(
  * writer held +680 MB whether or not it was flushed; fed one `slice` of
  * `partSize` at a time, each followed by `flush` — which waits for the parts
  * in flight, since `write` only queues — it held +80 MB at 16 MiB parts.
+ * `onProgress` is told after each `flush` of a whole part: the store answered
+ * it. What is left under one part is sent by `end`, and counted with the put.
  * A part S3 refuses is retried, then
  * the upload is aborted by Bun and `end()` rejects. A local read that fails
  * — or an aborted `signal` — is the other way out, and there Bun has no abort: `end()` completes what
  * it was given, so that object is deleted straight after.
+ * Nor can the writer cut a part already sent: an abort is seen between two.
  */
 async function upload(
 	client: S3Client,
 	key: string,
 	file: string,
 	partSize: number,
-	signal: AbortSignal | undefined,
+	options: Parameters<Repository['put']>[2],
 ): Promise<void> {
+	const signal = options?.signal;
 	const source = Bun.file(file);
 	if (partSize >= source.size) partSize = Math.ceil(source.size / 2);
 	const writer = client.file(key).writer({ partSize });
@@ -114,6 +118,9 @@ async function upload(
 			signal?.throwIfAborted();
 			void writer.write(await source.slice(start, start + partSize).bytes());
 			await writer.flush();
+			// A short last part waits in the writer for `end`: not yet taken.
+			const sent = start + partSize;
+			if (sent <= source.size) options?.onProgress?.(sent);
 		}
 	} catch (error) {
 		await Promise.resolve(writer.end()).catch(() => undefined);
@@ -162,9 +169,9 @@ export function s3Repository(options: S3RepositoryOptions): Repository {
 			const target = keyOf(key);
 			const size = Bun.file(file).size;
 			if (size <= SINGLE_PUT_MAX_BYTES) {
-				await putWhole(client, target, file, options?.signal);
+				await putWhole(client, target, file, options);
 			} else {
-				await upload(client, target, file, partSize, options?.signal);
+				await upload(client, target, file, partSize, options);
 			}
 			const stored = await client.file(target).stat();
 			if (stored.size !== size) {
