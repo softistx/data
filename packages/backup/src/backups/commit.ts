@@ -44,10 +44,12 @@ async function commit(run: Run, manifestFile: string): Promise<void> {
 	const { gate } = run;
 	gate.check();
 	const puts: { lease: Lease; put: Promise<void> }[] = [];
-	await putAll(run, MANIFEST, manifestFile, (repository, key, file) => {
+	await putAll(run, MANIFEST, manifestFile, (repository, key, file, report) => {
 		// `putAll` puts only where the lease is held.
 		const lease = run.leases.get(repository.name) as Lease;
-		const put = lease.awaiting(repository.put(key, file));
+		const put = lease.awaiting(
+			repository.put(key, file, report && { onProgress: report }),
+		);
 		puts.push({ lease, put });
 		return gate.bounded(put);
 	});

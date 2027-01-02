@@ -4,6 +4,7 @@ import type { Lease } from '../lock/record';
 import { leaseLost } from '../lock/run-locks';
 import type { Repository } from '../repository/types';
 import { type BackupContext, keyOf } from './context';
+import type { OnAccepted, Progress } from './progress';
 
 /** One backup being written: the repositories that have not failed yet. */
 export interface Run {
@@ -16,6 +17,7 @@ export interface Run {
 	/** What it stores. */
 	kind: BackupKind;
 	gate: Gate;
+	progress: Progress;
 }
 
 /**
@@ -34,6 +36,7 @@ export async function putAll(
 	file: string,
 	put: Put = abandonable(run),
 ): Promise<void> {
+	const size = Bun.file(file).size;
 	await Promise.all(
 		run.ctx.repositories
 			.filter((repository) => !run.failed.has(repository.name))
@@ -46,7 +49,10 @@ export async function putAll(
 					return;
 				}
 				try {
-					await put(repository, keyOf(run.ctx, run.id, key), file);
+					const accepted = run.progress.upload(size);
+					await put(repository, keyOf(run.ctx, run.id, key), file, accepted);
+					// All of it, for a repository that reports nothing on the way.
+					accepted?.(size);
 				} catch (error) {
 					run.failed.set(repository.name, error);
 				}
@@ -59,12 +65,21 @@ export type Put = (
 	repository: Repository,
 	key: string,
 	file: string,
+	onProgress: OnAccepted | undefined,
 ) => Promise<void>;
 
 function abandonable({ gate }: Run): Put {
-	return (repository, key, file) =>
+	return (repository, key, file, onProgress) =>
 		gate.race(
-			() => repository.put(key, file, gate.options),
+			() => repository.put(key, file, putOptions(gate, onProgress)),
 			() => repository.delete(key),
 		);
+}
+
+/** What a `put` is given: nothing when there is nothing to say. */
+export function putOptions(
+	gate: Gate,
+	onProgress: OnAccepted | undefined,
+): Parameters<Repository['put']>[2] {
+	return onProgress ? { ...gate.options, onProgress } : gate.options;
 }

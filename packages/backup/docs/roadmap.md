@@ -36,6 +36,10 @@ item shipped in is the only number on this page.
 
 ## Shipped
 
+- **Upload progress** — 0.12.0: `create(source, { onProgress })` tells bytes
+  read and bytes the repositories accepted, so a stalled backup is told from a
+  slow one —
+  [progress and stalls](guide/getting-started.md#progress-and-stalls).
 - **Check that a bucket is set up for append-only backups** — 0.11.0:
   `checkS3Bucket(target, { prefix, signal })` answers each point, rights,
   versioning, default retention and whether a version can be deleted —

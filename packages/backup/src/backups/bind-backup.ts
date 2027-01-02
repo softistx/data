@@ -22,7 +22,8 @@ import {
 } from '../rotation/prune';
 import type { BackupSource, RestoreTarget } from '../source/types';
 import { type BindBackupOptions, createContext } from './context';
-import { type Created, type CreateOptions, createBackup } from './create';
+import { createBackup } from './create';
+import type { Created, CreateOptions } from './create-options';
 import { type Listing, type ListOptions, listBackups } from './list';
 import { type Restored, type RestoreOptions, restoreBackup } from './restore';
 import { type Verified, type VerifyOptions, verifyBackup } from './verify';

@@ -406,6 +406,29 @@ one may stay: check `list()` for `error.id` before treating it as absent. Once `
 confirms it makes the backup, and the call resolves (or rejects with
 `PARTIAL`) as usual. [What an abort leaves](docs/guide/errors.md#aborting-a-call).
 
+## Tell a stalled upload from a slow one: `onProgress`
+
+`create` takes `onProgress`, told each time the backup advances: `read`, the
+bytes read from the source, and `uploaded`, the bytes the repositories
+accepted. Both only grow. Restart a timer on each call, and abort when it
+fires:
+
+```ts
+const stalled = new AbortController();
+const limit = setTimeout(() => stalled.abort(new Error('stalled')), 10 * 60_000);
+try {
+	await backups.create(directorySource({ path: '/srv/uploads' }), {
+		signal: stalled.signal,
+		onProgress: () => limit.refresh(),
+	});
+} finally {
+	clearTimeout(limit);
+}
+```
+
+Set the limit well above the longest silence of a healthy backup —
+[how often it advances](docs/guide/getting-started.md#progress-and-stalls).
+
 ## Your own source, target or repository
 
 A source is a `kind` and an async iterable of `{ name, open }` — plus, for
@@ -450,7 +473,7 @@ const settings: BackupSource = {
 | `BoundBackup<Name>` | |
 | --- | --- |
 | `definition`, `repositories` | the definition, and the repository names in the order given |
-| `create(source, { kind?, identities?, from?, signal? })` | takes the lock in every repository, reads every entry and stores a backup in each: a full one by default; with `kind: 'incremental'` or `'differential'` and `identities`, one that stores only what changed since the newest backup, or the newest full one, found in `from` — `NOT_FOUND` when there is none, and a repository lacking it is left out with a `NOT_FOUND` outcome. Resolves to `Created` — `kind`, `parent`, `entries` (its whole view), `reused` (the entries pointing to an older backup) — once each holds it; rejects with `PARTIAL` or `NOT_STORED` otherwise — a repository whose lock was held is `LOCKED` in `outcomes`, one whose lease ran out `LEASE_LOST` |
+| `create(source, { kind?, identities?, from?, signal?, onProgress? })` | takes the lock in every repository, reads every entry and stores a backup in each: a full one by default; with `kind: 'incremental'` or `'differential'` and `identities`, one that stores only what changed since the newest backup, or the newest full one, found in `from` — `NOT_FOUND` when there is none, and a repository lacking it is left out with a `NOT_FOUND` outcome. Resolves to `Created` — `kind`, `parent`, `entries` (its whole view), `reused` (the entries pointing to an older backup) — once each holds it; rejects with `PARTIAL` or `NOT_STORED` otherwise — a repository whose lock was held is `LOCKED` in `outcomes`, one whose lease ran out `LEASE_LOST` |
 | `list({ from? })` | the backups one repository holds, oldest first — each with `kind`, `parent` (the backup it builds on, `null` for a full one), `entries` (those it stores itself) and `held`, whether it is under a legal hold — and the ids whose manifest does not read. No key |
 | `verify(id, { from?, identities?, signal? })` | reads a backup back and checks it — without `identities`, every object of it and of every backup it builds on against their manifests; with them, every entry of its view against the catalog, wherever stored. `Verified.chain` lists the backups read, newest first |
 | `restore(id, target, { identities, from?, only?, signal? })` | writes the entries of its whole view, or those `only` picks, to `target`, each from the backup of its chain that stored it |
@@ -467,6 +490,7 @@ const settings: BackupSource = {
 | `SigningKeys` | what `generateSigningKeys` gives back |
 | `Created`, `Listing`, `BackupInfo`, `Verified`, `Restored` | what `create`, `list`, `verify` and `restore` resolve to |
 | `CreateOptions`, `ListOptions`, `VerifyOptions`, `RestoreOptions` | their options |
+| `CreateProgress` | `{ read, uploaded }`, what `onProgress` is given |
 | `BackupKind` | `'full' \| 'incremental' \| 'differential'`: `Created.kind`, `BackupInfo.kind` |
 | `KeepPolicy`, `PruneOptions`, `Pruned`, `Decision`, `HoldOptions`, `HoldResult` | what `prune` takes and resolves to, one backup's fate in it, and what `hold` and `unhold` take and resolve to |
 | `Repository`, `LocalRepositoryOptions`, `S3RepositoryOptions` | where backups are kept, the shipped repositories' options, and the contract to write your own |
@@ -532,6 +556,13 @@ Each is a `@ts-expect-error` case in [`test/types/backup.ts`](https://github.com
 
 ## Traps
 
+- **`onProgress` is not a heartbeat.** It is silent while one multipart part is
+  in flight, and `localRepository` counts a whole object at once: a stall limit
+  shorter than that cuts a healthy backup —
+  [how often it advances](docs/guide/getting-started.md#progress-and-stalls).
+- **An abort does not cut a multipart part already sent.** `create` rejects at
+  once, but Bun's writer has no abort: the request ends when the store or Bun
+  ends it.
 - **AWS S3 is not confirmed yet.** Append-only mode was tried on MinIO, and
   in part on Backblaze B2 — [what has been tried](docs/guide/repositories.md#what-has-been-tried).
 - **`appendOnly` does not version the bucket.** On a bucket without

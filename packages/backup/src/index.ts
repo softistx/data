@@ -1,8 +1,9 @@
 export type { BoundBackup } from './backups/bind-backup';
 export { bindBackup } from './backups/bind-backup';
 export type { BindBackupOptions } from './backups/context';
-export type { Created, CreateOptions } from './backups/create';
+export type { Created, CreateOptions } from './backups/create-options';
 export type { BackupInfo, Listing, ListOptions } from './backups/list';
+export type { CreateProgress } from './backups/progress';
 export type { Restored, RestoreOptions } from './backups/restore';
 export type { Verified, VerifyOptions } from './backups/verify';
 export type { SigningKeys } from './crypto/signing';

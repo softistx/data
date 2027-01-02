@@ -22,11 +22,19 @@ export interface Repository {
 	 * `options.signal` is the caller's: a put may stop when it aborts, and
 	 * reject. One that cannot is left to answer on its own — it is no longer
 	 * waited for, and what it then stored is deleted.
+	 *
+	 * `options.onProgress`, given when the caller of `create` asked for
+	 * progress, takes how many bytes of `file` the store has accepted so far
+	 * — a total, not an increment. A repository that cannot tell calls
+	 * nothing: the whole file is counted once `put` resolves.
 	 */
 	put(
 		key: string,
 		file: string,
-		options?: { signal?: AbortSignal | undefined },
+		options?: {
+			signal?: AbortSignal | undefined;
+			onProgress?: ((uploaded: number) => void) | undefined;
+		},
 	): Promise<void>;
 	/** The bytes under `key`, or `undefined` when there are none. */
 	get(key: string): Promise<ReadableStream<Uint8Array> | undefined>;

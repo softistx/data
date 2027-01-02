@@ -97,6 +97,9 @@ try {
 }
 ```
 
+To abort only a backup that stopped advancing, restart a timer from
+[`onProgress`](getting-started.md#progress-and-stalls).
+
 | Call | What an abort leaves |
 | --- | --- |
 | `create`, before the manifest is put | no backup is listed. Objects already stored stay under the id as an incomplete backup, which `prune` removes once it is older than `incompleteAfter`. On an [append-only](repositories.md#append-only-a-bucket-that-keeps-what-is-removed) repository, whose writer cannot delete, they stay until a `prune` with the delete right removes them |

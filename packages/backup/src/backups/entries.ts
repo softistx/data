@@ -77,7 +77,7 @@ async function storeOne(
 			(late) => late.cancel(run.gate.signal?.reason),
 		);
 		const sealed = await sealToFile(
-			run.gate.stream(opened),
+			run.progress.reading(run.gate.stream(opened)),
 			run.ctx.recipients,
 			file,
 		);
